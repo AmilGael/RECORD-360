@@ -160,6 +160,20 @@ export function PartidaWorkspace({
   const select = useCallback((id: string) => setSelectedId(id), []);
   const closePanel = useCallback(() => setSelectedId(undefined), []);
 
+  // Browser Forward onto the sheet's own entry (it carries `?p=`) opens that
+  // partida again; the sheet adopts the entry instead of pushing another
+  // (lib/ui/sheet-history.ts). Pops onto an entry without `p` are the sheet's
+  // business: a user Back closes it through its own listener, and its own
+  // deferred back() must not clear a partida opened in the meantime.
+  useEffect(() => {
+    const onPop = () => {
+      const p = new URL(window.location.href).searchParams.get("p");
+      if (p) setSelectedId(p);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   useEffect(() => {
     if (!selectedId) {
       setPreview(null);
@@ -229,6 +243,14 @@ export function PartidaWorkspace({
   }
 
   const shell = findShell(optRows.segments, optRows.ungrouped, selectedId);
+
+  // The open partida left this grid (moved to another bloque, deleted, or
+  // hidden by the filter): the sheet has closed, so drop the selection too,
+  // which also takes `?p=` out of the address bar.
+  const selectionLost = Boolean(selectedId) && !shell;
+  useEffect(() => {
+    if (selectionLost) setSelectedId(undefined);
+  }, [selectionLost]);
 
   return (
     <div className="workspace">

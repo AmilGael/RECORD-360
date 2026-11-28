@@ -122,6 +122,30 @@ for (const lang of langs) {
     expect(new URL(page.url()).searchParams.get("block")).toBeTruthy();
   });
 
+  test(`Forward reopens the sheet; closing it again leaves no extra entry (${lang})`, async ({ page }) => {
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, t);
+    const workspace = new URL(page.url());
+    await selectPartida(page, PARTIDA_A);
+    await page.goBack();
+    await expect(sheet(page, PARTIDA_A)).toHaveCount(0);
+
+    await page.goForward();
+    await expect(sheet(page, PARTIDA_A)).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("p")).toBeTruthy();
+
+    // Escape pops the adopted entry: the workspace without `p`, not a duplicate
+    // entry that would reopen the sheet.
+    await page.keyboard.press("Escape");
+    await expect(sheet(page, PARTIDA_A)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => (history.state as { sheet?: boolean } | null)?.sheet === true)).toBe(false);
+    expect(new URL(page.url()).searchParams.has("p")).toBe(false);
+    expect(new URL(page.url()).searchParams.get("block")).toBe(workspace.searchParams.get("block"));
+    await page.goBack();
+    await expect.poll(() => new URL(page.url()).searchParams.has("block"), "one Back leaves the workspace").toBe(false);
+  });
+
   test(`a ?p= deep link opens the sheet on load (${lang})`, async ({ page }) => {
     await prepare(page, lang);
     await loginAs(page, "admin");
@@ -182,6 +206,25 @@ for (const lang of langs) {
     await expect(progressInput).toHaveCount(0);
     await sheet(page, name).getByRole("button", { name: t.lifecycle.reopenPartida }).click();
     await expect(progressInput).toBeVisible();
+  });
+
+  test(`moving the open partida to another bloque closes its sheet and clears ?p= (${lang})`, async ({ page }) => {
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, t);
+    const name = `Movida ${lang} ${Date.now()}`;
+    await createPartidaInWorkspace(page, t, name);
+    await selectPartida(page, name);
+    const open = sheet(page, name);
+    await open.getByText(t.project.editPartida).click();
+    const moveForm = open.locator("form").filter({ has: page.getByLabel(t.project.moveTo) });
+    await moveForm.getByLabel(t.project.moveTo).selectOption({ label: "Sala" });
+    await moveForm.getByRole("button").click();
+
+    // It left this bloque's grid: the sheet closes with it and the address bar forgets it.
+    await expect(open).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.getByRole("button", { name: startsWith(name) })).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).searchParams.has("p")).toBe(false);
   });
 
   test(`progress save updates the sheet and the card (${lang})`, async ({ page }) => {

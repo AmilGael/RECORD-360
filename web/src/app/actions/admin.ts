@@ -467,3 +467,13 @@ export async function createProjectForm(_prev: FormError | null, formData: FormD
 export async function updateProjectCoverForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
   return formResult("updateProjectCover", () => updateProjectCover(formData));
 }
+
+// The side-sheet create forms: a closed bloque (or any other refusal) comes
+// back as a sentence shown in the sheet, not a throw that replaces the page.
+export async function createPartidaForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("createPartida", () => createPartida(formData));
+}
+
+export async function createSegmentForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("createSegment", () => createSegment(formData));
+}
