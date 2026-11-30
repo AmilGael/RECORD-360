@@ -143,4 +143,44 @@ describe("createSheetHistory", () => {
     expect(h.index).toBe(0);
     expect(onPop).not.toHaveBeenCalled();
   });
+
+  it("(f) opening while already on a sheet entry adopts it instead of pushing a second", () => {
+    const h = fakeWindow();
+    h.win.history.pushState({ sheet: true }); // browser Forward / Back onto the sheet's entry
+    const onPop = vi.fn();
+    const sheet = createSheetHistory(h.win, onPop);
+    sheet.push();
+    expect(h.index).toBe(1);
+    expect(h.length).toBe(2);
+    // closing pops that entry, landing beneath it (not on a duplicate that would reopen the sheet)
+    sheet.release();
+    vi.runAllTimers();
+    h.settle();
+    expect(h.index).toBe(0);
+    expect(onPop).not.toHaveBeenCalled();
+    expect(h.listeners).toBe(0);
+  });
+
+  it("(g) a user Back from an adopted entry calls onPop once and leaves nothing behind", () => {
+    const h = fakeWindow();
+    h.win.history.pushState({ sheet: true });
+    const onPop = vi.fn();
+    const sheet = createSheetHistory(h.win, onPop);
+    sheet.push();
+    h.userBack();
+    expect(onPop).toHaveBeenCalledTimes(1);
+    sheet.release();
+    vi.runAllTimers();
+    h.settle();
+    expect(h.index).toBe(0);
+    expect(h.listeners).toBe(0);
+  });
+
+  it("(h) a plain entry still gets its own pushed entry", () => {
+    const h = fakeWindow();
+    const sheet = createSheetHistory(h.win, vi.fn());
+    sheet.push();
+    expect(h.length).toBe(2);
+    expect(h.win.history.state).toEqual({ sheet: true });
+  });
 });

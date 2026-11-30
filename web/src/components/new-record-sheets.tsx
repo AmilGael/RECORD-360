@@ -1,11 +1,35 @@
 "use client";
-import { createPartida, createSegment } from "@/app/actions/admin";
+import { useActionState } from "react";
+import { createPartidaForm, createSegmentForm } from "@/app/actions/admin";
+import type { FormError } from "@/lib/errors/form-result";
 import { CreateSheet } from "@/components/create-sheet";
 import { SubmitButton } from "@/components/submit-button";
 import { Plus } from "@/components/icons";
 
-// Both actions are unchanged: they throw on failure, as they did when the forms
-// posted to them directly, and the sheet closes only once they return.
+type FormAction = (prev: FormError | null, formData: FormData) => Promise<FormError | null>;
+
+/**
+ * A create form inside the side sheet. The action returns a sentence on
+ * failure (a closed bloque, say), which is shown in the sheet; the sheet
+ * closes only once the record exists.
+ */
+function SheetCreateForm({ action, close, children }: {
+  action: FormAction;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  const [state, formAction] = useActionState<FormError | null, FormData>(async (prev, formData) => {
+    const result = await action(prev, formData);
+    if (!result) close();
+    return result;
+  }, null);
+  return (
+    <form action={formAction} style={{ display: "grid", gap: 10 }}>
+      {state?.error && <p role="alert" className="form-error">{state.error}</p>}
+      {children}
+    </form>
+  );
+}
 
 /** "Nuevo bloque" on the obra overview. */
 export function NewBloqueSheet({ projectId, t }: {
@@ -20,17 +44,11 @@ export function NewBloqueSheet({ projectId, t }: {
       triggerIcon={<Plus size={12} />}
     >
       {(close) => (
-        <form
-          action={async (fd) => {
-            await createSegment(fd);
-            close();
-          }}
-          style={{ display: "grid", gap: 10 }}
-        >
+        <SheetCreateForm action={createSegmentForm} close={close}>
           <input type="hidden" name="projectId" value={projectId} />
           <input name="name" required placeholder={t.newSegment} className="input" />
           <SubmitButton className="btn btn-accent" style={{ justifySelf: "start" }}>{t.add}</SubmitButton>
-        </form>
+        </SheetCreateForm>
       )}
     </CreateSheet>
   );
@@ -45,18 +63,12 @@ export function NewPartidaSheet({ projectId, segmentName, t }: {
   return (
     <CreateSheet label={t.newPartidaButton} closeLabel={t.close} triggerIcon={<Plus size={12} />}>
       {(close) => (
-        <form
-          action={async (fd) => {
-            await createPartida(fd);
-            close();
-          }}
-          style={{ display: "grid", gap: 10 }}
-        >
+        <SheetCreateForm action={createPartidaForm} close={close}>
           <input type="hidden" name="projectId" value={projectId} />
           {segmentName && <input type="hidden" name="segment" value={segmentName} />}
           <input name="name" placeholder={t.newPartida} required className="input" />
           <SubmitButton className="btn btn-accent" style={{ justifySelf: "start" }}>{t.add}</SubmitButton>
-        </form>
+        </SheetCreateForm>
       )}
     </CreateSheet>
   );

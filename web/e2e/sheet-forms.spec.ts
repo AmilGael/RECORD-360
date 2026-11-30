@@ -120,4 +120,58 @@ for (const lang of langs) {
       await expect(page.locator(".card").filter({ hasText: name })).toHaveCount(0, { timeout: 20_000 });
     }
   });
+
+  test(`Nueva partida in a bloque closed meanwhile shows the reason in the sheet (${lang})`, async ({ page, context }) => {
+    await setLang(page, lang);
+    await loginAs(page, "admin");
+    const base = await obraPath(page);
+
+    await page.getByRole("button", { name: t.project.newBloque, exact: true }).click();
+    const bloqueSheet = dialog(page, t.project.newBloque);
+    const name = `Bloque cerrado ${lang} ${Date.now()}`;
+    await bloqueSheet.getByPlaceholder(t.project.newSegment).fill(name);
+    const created = actionAnswer(page);
+    await bloqueSheet.getByRole("button", { name: t.project.add, exact: true }).click();
+    expect((await created).status()).toBe(200);
+    const card = page.locator(".card").filter({ hasText: name });
+    await expect(card).toBeVisible({ timeout: 20_000 });
+
+    try {
+      await follow(page, startsWith(name));
+      await page.getByRole("button", { name: t.project.newPartidaButton, exact: true }).click();
+      const sheet = dialog(page, t.project.newPartidaButton);
+      await expect(sheet).toBeVisible();
+      await sheet.getByPlaceholder(t.project.newPartida).fill(`Partida tardía ${lang} ${Date.now()}`);
+
+      // Someone else closes the bloque while the sheet is open.
+      const other = await context.newPage();
+      await other.goto(base);
+      await other.waitForLoadState("networkidle");
+      const otherCard = other.locator(".card").filter({ hasText: name });
+      const closed = actionAnswer(other);
+      await otherCard.getByRole("button", { name: t.lifecycle.closeBlock }).click();
+      expect((await closed).status()).toBe(200);
+      await other.close();
+
+      const answered = actionAnswer(page);
+      await sheet.getByRole("button", { name: t.project.add, exact: true }).click();
+      expect((await answered).status()).toBe(200);
+      // The refusal is a sentence in the sheet, not the error page.
+      await expect(sheet.getByRole("alert")).toHaveText(t.serverErrors.blockClosedCreate);
+      await expect(sheet).toBeVisible();
+      await expect(page.getByText(t.errors.title)).toHaveCount(0);
+    } finally {
+      await page.goto(base);
+      await page.waitForLoadState("networkidle");
+      const reopen = card.getByRole("button", { name: t.lifecycle.reopenBlock });
+      if (await reopen.count()) {
+        const reopened = actionAnswer(page);
+        await reopen.click();
+        await reopened;
+      }
+      await card.getByRole("button", { name: t.project.deleteBloque }).click();
+      await card.getByRole("button", { name: t.project.yes, exact: true }).click();
+      await expect(page.locator(".card").filter({ hasText: name })).toHaveCount(0, { timeout: 20_000 });
+    }
+  });
 }

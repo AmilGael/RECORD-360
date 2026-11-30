@@ -74,12 +74,16 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
   useEffect(() => { acquireGps(); }, []);
 
   useEffect(() => {
-    if (state.status === "success") {
-      formRef.current?.reset();
-      setCoords(null);
-      acquireGps();
-      onSuccessRef.current?.();
+    if (state.status !== "success") return;
+    // In the side sheet the form closes now: a fresh GPS fix for a next
+    // request would start and be thrown away, so skip the reset.
+    if (onSuccessRef.current) {
+      onSuccessRef.current();
+      return;
     }
+    formRef.current?.reset();
+    setCoords(null);
+    acquireGps();
   }, [state]);
 
   const gpsMessage: Record<GpsState, string> = {

@@ -25,6 +25,7 @@ export function createSheetHistory(win: SheetHistoryWindow, onPop: () => void) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let attached = false;
 
+  const onSheetEntry = () => (win.history.state as { sheet?: boolean } | null)?.sheet === true;
   const pushEntry = () => {
     const state = win.history.state;
     win.history.pushState({ ...(state && typeof state === "object" ? state : {}), sheet: true }, "");
@@ -61,6 +62,10 @@ export function createSheetHistory(win: SheetHistoryWindow, onPop: () => void) {
         clearTimeout(timer); // closed and reopened at once: the entry is still there
         timer = null;
       } else if (ignoring) wantPush = true;
+      // Already standing on a sheet entry (browser Forward, or Back onto it
+      // from another page): adopt it. Pushing again would duplicate it, and
+      // closing would then land on the old entry, which reopens the sheet.
+      else if (!entry && onSheetEntry()) entry = true;
       else if (!entry) pushEntry();
     },
     release() {
