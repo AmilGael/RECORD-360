@@ -45,6 +45,7 @@ describe("empty states", () => {
         items: [],
         page: 1,
         hasMore: false,
+        partidasHref: "/app/projects/p1?block=s1",
         t: {
           mediaTitle: t.project.mediaTitle,
           mediaFotos: t.project.mediaFotos,
@@ -61,7 +62,7 @@ describe("empty states", () => {
       expect(html).toContain("empty-state");
       expect(html).toContain(t.project.mediaEmpty);
       expect(html).toContain(mediaHint[lang]);
-      expect(html).toContain("/app/projects/p1");
+      expect(html).toContain("/app/projects/p1?block=s1");
       expect(html).toContain(mediaAction[lang]);
     }
   });

@@ -12,12 +12,14 @@ export function isMediaTab(v: string): v is MediaTab {
   return (TABS as readonly string[]).includes(v);
 }
 
-export function MediaGalleries({ projectId, tab, items, page, hasMore, t }: {
+export function MediaGalleries({ projectId, tab, items, page, hasMore, partidasHref, t }: {
   projectId: string;
   tab: MediaTab;
   items: MediaItem[];
   page: number;
   hasMore: boolean;
+  /** A partidas workspace: files arrive with an entry, which is written there. */
+  partidasHref: string;
   t: T;
 }) {
   const labels: Record<MediaTab, string> = { fotos: t.mediaFotos, videos: t.mediaVideos, documentos: t.mediaDocumentos, audio: t.mediaAudio };
@@ -34,7 +36,7 @@ export function MediaGalleries({ projectId, tab, items, page, hasMore, t }: {
         <EmptyState
           title={t.mediaEmpty}
           hint={t.mediaEmptyHint}
-          action={{ href: `/app/projects/${projectId}`, label: t.mediaEmptyAction }}
+          action={{ href: partidasHref, label: t.mediaEmptyAction }}
         />
       )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 10 }}>

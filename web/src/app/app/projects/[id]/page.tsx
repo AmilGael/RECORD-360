@@ -21,7 +21,7 @@ import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 import { parseDayBound } from "@/lib/time/zone";
 import { getPartidaPreview, lastActivityByPartidaIds } from "@/lib/partida/preview";
 import { loadProject } from "@/lib/project/load";
-import { legacyTabTarget } from "@/lib/project/tabs";
+import { legacyTabTarget, partidasWorkspaceHref } from "@/lib/project/tabs";
 import { requestListLabels } from "@/lib/project/request-list-labels";
 import { loadChangeRequestRows } from "@/lib/project/request-rows";
 
@@ -359,7 +359,7 @@ export default async function ProjectPage({
               addSegment: P.addSegment, rename: P.rename, save: P.save,
               move: P.move, moveTo: P.moveTo, searchPartidas: P.searchPartidas,
               allBlocks: P.allBlocks, filter: P.filter, clear: P.clear,
-              noResults: P.noResults, empty: P.empty,
+              noResults: P.noResults,
               recordsOne: P.recordsOne, recordsMany: P.recordsMany,
               statusNotStarted: P.analitica.notStarted, statusInProgress: P.analitica.inProgress,
               newPartidaButton: P.newPartidaButton, close: P.panelClose,
@@ -368,6 +368,8 @@ export default async function ProjectPage({
               facetOpenCambios: P.facetOpenCambios, facetCreated: P.facetCreated,
               facetCreatedFrom: t.notifications.filters.fromLabel, facetCreatedTo: t.notifications.filters.toLabel,
               blockClosedNoCreate: t.lifecycle.blockClosedNoCreate,
+              emptyBlockTitle: P.emptyBlockTitle, emptyBlockHint: P.emptyBlockHint,
+              emptyBlockViewerHint: P.emptyBlockViewerHint, emptyBlockBack: P.emptyBlockBack,
               concluded: t.lifecycle.concluded, aging7: P.aging7, aging14: P.aging14, noActivity: P.noActivity,
             }}
             panelT={{
@@ -446,6 +448,7 @@ export default async function ProjectPage({
           blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock,
           newBloque: P.newBloque, add: P.add, close: P.panelClose,
           emptyBlocks: P.emptyBlocks, emptyBlocksHint: P.emptyBlocksHint, emptyBlocksView: P.emptyBlocksView,
+          emptyBlocksViewerHint: P.emptyBlocksViewerHint, emptyBlocksOther: P.emptyBlocksOther,
         }}
       />
       <ObraSearch
@@ -464,6 +467,7 @@ export default async function ProjectPage({
         items={mediaItems}
         page={mediaPage}
         hasMore={mediaHasMore}
+        partidasHref={partidasWorkspaceHref(project.id, segmentSummaries, project.partidas.length)}
         t={{ mediaTitle: P.mediaTitle, mediaFotos: P.mediaFotos, mediaVideos: P.mediaVideos, mediaDocumentos: P.mediaDocumentos, mediaAudio: P.mediaAudio, mediaEmpty: P.mediaEmpty, mediaEmptyHint: P.mediaEmptyHint, mediaEmptyAction: P.mediaEmptyAction, older: t.pager.older, newer: t.pager.newer }}
       />
     </>

@@ -57,6 +57,15 @@ for (const lang of langs) {
       const shot = { fullPage: true, caret: "initial" as const };
       await page.screenshot({ ...shot, path: path.join(dir, `obra-${info.project.name}-${lang}-${theme}.png`) });
 
+      // The files action leaves the overview for a workspace, which explains
+      // itself and offers one "Nueva partida".
+      await page.getByRole("link", { name: t.project.mediaEmptyAction }).click();
+      await expect(page).toHaveURL(/[?&]block=/);
+      await expect(page.getByText(t.project.emptyBlockTitle)).toBeVisible();
+      await expect(page.getByText(t.project.emptyBlockHint)).toBeVisible();
+      await expect(page.getByRole("button", { name: t.project.newPartidaButton, exact: true })).toHaveCount(1);
+      await page.screenshot({ ...shot, path: path.join(dir, `bloque-${info.project.name}-${lang}-${theme}.png`) });
+
       await page.goto(`${href}/solicitudes`);
       await expect(page.getByText(t.changes.empty)).toBeVisible();
       await expect(page.getByText(t.changes.emptyHint)).toBeVisible();

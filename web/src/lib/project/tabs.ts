@@ -16,6 +16,8 @@ export const PROJECT_TABS = [
 
 export type ProjectTabId = (typeof PROJECT_TABS)[number]["id"];
 
+import { UNGROUPED_FILTER } from "./partida-filter";
+
 type ParamValue = string | string[] | null | undefined;
 
 function segmentOf(tab: ProjectTabId): string {
@@ -44,6 +46,21 @@ export function projectTabHref(
   const segment = segmentOf(tab);
   const base = `/app/projects/${projectId}${segment ? `/${segment}` : ""}`;
   return `${base}${queryString(params)}`;
+}
+
+/**
+ * Where the partidas are, for a link from the obra overview: the first bloque
+ * that has any, then the loose ones, then somewhere one can be created.
+ */
+export function partidasWorkspaceHref(
+  projectId: string,
+  bloques: { id: string; count: number }[],
+  ungroupedCount: number,
+): string {
+  const block = bloques.find((b) => b.count > 0)?.id
+    ?? (ungroupedCount > 0 ? undefined : bloques[0]?.id)
+    ?? UNGROUPED_FILTER;
+  return projectTabHref(projectId, "partidas", { block });
 }
 
 // Legacy `?tab=` value -> tab. Any value not listed (including different

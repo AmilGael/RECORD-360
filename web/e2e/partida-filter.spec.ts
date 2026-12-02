@@ -64,7 +64,7 @@ for (const lang of langs) {
     await box.fill("zzzzzz");
     await expect(page.getByText(t.project.noResults, { exact: true })).toBeVisible();
     // A search with no match says so; it is not the "no partidas yet" label.
-    await expect(page.getByText(t.project.empty, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(t.project.emptyBlockTitle, { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: startsWith(MATCH) })).toHaveCount(0);
     expect(await marker(page)).toBe(1);
     await expect(page).toHaveURL(/[?&]q=zzzzzz/);
@@ -125,7 +125,7 @@ for (const lang of langs) {
     url.searchParams.set("block", "e2e-bloque-sin-partidas");
     await page.goto(url.toString());
     await page.waitForLoadState("networkidle");
-    await expect(page.getByText(t.project.empty, { exact: true })).toBeVisible();
+    await expect(page.getByText(t.project.emptyBlockTitle, { exact: true })).toBeVisible();
     await expect(page.getByText(t.project.noResults, { exact: true })).toHaveCount(0);
     await expect(page.locator("button.partida-card-btn")).toHaveCount(0);
   });

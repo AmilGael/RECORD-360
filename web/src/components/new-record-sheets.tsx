@@ -32,15 +32,17 @@ function SheetCreateForm({ action, close, children }: {
 }
 
 /** "Nuevo bloque" on the obra overview. */
-export function NewBloqueSheet({ projectId, t }: {
+export function NewBloqueSheet({ projectId, t, triggerClassName = "card new-bloque-trigger" }: {
   projectId: string;
+  /** The empty overview shows it as its primary button instead of a card. */
+  triggerClassName?: string;
   t: { newBloque: string; newSegment: string; add: string; close: string };
 }) {
   return (
     <CreateSheet
       label={t.newBloque}
       closeLabel={t.close}
-      triggerClassName="card new-bloque-trigger"
+      triggerClassName={triggerClassName}
       triggerIcon={<Plus size={12} />}
     >
       {(close) => (

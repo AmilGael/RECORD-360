@@ -16,6 +16,7 @@ type T = {
   blockClosed: string; closeBlock: string; reopenBlock: string;
   newBloque: string; add: string; close: string;
   emptyBlocks: string; emptyBlocksHint: string; emptyBlocksView: string;
+  emptyBlocksViewerHint: string; emptyBlocksOther: string;
 };
 
 export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwner, t }: {
@@ -26,15 +27,20 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
   isOwner: boolean;
   t: T;
 }) {
-  const newBloque = <NewBloqueSheet projectId={projectId} t={{ newBloque: t.newBloque, newSegment: t.newSegment, add: t.add, close: t.close }} />;
+  const sheetT = { newBloque: t.newBloque, newSegment: t.newSegment, add: t.add, close: t.close };
+  const newBloque = <NewBloqueSheet projectId={projectId} t={sheetT} />;
+  // A viewer cannot create one: send them to the loose partidas, or back out.
+  const viewerAction = ungroupedCount > 0
+    ? { href: `/app/projects/${projectId}?block=${UNGROUPED_FILTER}`, label: t.emptyBlocksView }
+    : { href: "/app", label: t.emptyBlocksOther };
   return (
     <div style={{ marginTop: 16 }}>
       <div className="kicker" style={{ marginBottom: 10 }}>{t.bloquesTitle}</div>
       {bloques.length === 0 && (
         <EmptyState
           title={t.emptyBlocks}
-          hint={t.emptyBlocksHint}
-          action={canEdit ? newBloque : { href: `/app/projects/${projectId}`, label: t.emptyBlocksView }}
+          hint={canEdit ? t.emptyBlocksHint : t.emptyBlocksViewerHint}
+          action={canEdit ? <NewBloqueSheet projectId={projectId} t={sheetT} triggerClassName="btn btn-accent" /> : viewerAction}
         />
       )}
       {(bloques.length > 0 || ungroupedCount > 0) && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 12 }}>
