@@ -53,10 +53,8 @@ export function formatTimestamp(date: Date, lang: Lang, now: Date = new Date()):
 }
 
 /**
- * Absolute date and time with the zone offset ("31 may 2026, 15:05 GMT-4"), for
- * times that are part of the record itself — sealing, capture, signatures,
- * conclusion, due dates — where a reader in any zone must know which clock.
- * dateStyle/timeStyle cannot be combined with timeZoneName, hence the fields.
+ * Absolute date and time for UI records ("31 may 2026, 4:42 p. m.").
+ * Seals, captures, signatures and due dates use the Santo Domingo clock.
  */
 export function formatRecordTime(date: Date, lang: Lang): string {
   return new Intl.DateTimeFormat(intlLocale(lang), {
@@ -65,7 +63,7 @@ export function formatRecordTime(date: Date, lang: Lang): string {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    timeZoneName: "shortOffset",
+    hourCycle: "h12",
     timeZone: APP_TIME_ZONE,
   }).format(date);
 }

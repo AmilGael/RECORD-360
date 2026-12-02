@@ -1,7 +1,7 @@
 import type { Page, Request } from "@playwright/test";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
-import { setLang } from "./helpers/prefs";
+import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { OBRA, follow, selectPartida, startsWith } from "./helpers/partida";
 
@@ -129,4 +129,40 @@ for (const lang of langs) {
     await expect(page.getByText(t.project.noResults, { exact: true })).toHaveCount(0);
     await expect(page.locator("button.partida-card-btn")).toHaveCount(0);
   });
+}
+
+for (const lang of langs) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`partida creation dates are localized and submit ISO bounds (${lang}, ${theme})`, async ({ page }, info) => {
+      if (info.project.name === "desktop") await page.setViewportSize({ width: 1440, height: 900 });
+      await setLang(page, lang);
+      await setTheme(page, theme);
+      await loginAs(page, "admin");
+      await openObra(page);
+      await openCocina(page);
+      const form = page.locator("form.tree-filter");
+      await form.locator("summary").click();
+      const from = form.locator('input[name="ffrom"]:visible, [data-local-date="ffrom"]');
+      const to = form.locator('input[name="fto"]:visible, [data-local-date="fto"]');
+      if (lang === "es") {
+        await expect(from).toHaveAttribute("placeholder", "dd/mm/aaaa", { timeout: 3000 });
+        await expect(to).toHaveAttribute("placeholder", "dd/mm/aaaa", { timeout: 3000 });
+        await from.fill("02/11/2026");
+        await to.fill("18/12/2026");
+      } else {
+        await expect(from).toHaveAttribute("type", "date");
+        await expect(to).toHaveAttribute("type", "date");
+        await from.fill("2026-11-02");
+        await to.fill("2026-12-18");
+      }
+      await form.getByRole("button", { name: dictionaries[lang].project.filter }).click();
+      await expect(page).toHaveURL((url) =>
+        url.searchParams.get("ffrom") === "2026-11-02" && url.searchParams.get("fto") === "2026-12-18",
+      );
+      await page.waitForLoadState("networkidle");
+      await expect(from).toHaveValue(lang === "es" ? "02/11/2026" : "2026-11-02");
+      await expect(to).toHaveValue(lang === "es" ? "18/12/2026" : "2026-12-18");
+      await page.screenshot({ caret: "initial", path: `e2e/artifacts/r-18/partida-filter-${lang}-${theme}-${info.project.name}.png` });
+    });
+  }
 }

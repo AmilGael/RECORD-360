@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import type { Lang } from "@/i18n/dictionaries";
+import { LocaleDateInput } from "@/components/locale-date-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Search } from "@/components/icons";
 import { projectTabHref } from "@/lib/project/tabs";
@@ -7,7 +9,7 @@ import { projectTabHref } from "@/lib/project/tabs";
 export type PartidaFilterBarT = {
   searchPartidas: string; filter: string; clear: string;
   facetTags: string; facetProgress: string; facetProgressMin: string; facetProgressMax: string;
-  facetOpenCambios: string; facetCreated: string;
+  facetOpenCambios: string; facetCreated: string; facetCreatedFrom: string; facetCreatedTo: string;
 };
 
 export type PartidaFacets = {
@@ -23,7 +25,7 @@ export type PartidaFacets = {
  * as a GET form to the Partidas route.
  */
 export function PartidaFilterBar({
-  projectId, block, q, onQueryChange, onClear, hasFilters, facets, t,
+  projectId, block, q, onQueryChange, onClear, hasFilters, facets, lang, t,
 }: {
   projectId: string;
   /** The workspace's bloque, kept across facet submissions. */
@@ -34,6 +36,7 @@ export function PartidaFilterBar({
   onClear: () => void;
   hasFilters: boolean;
   facets: PartidaFacets;
+  lang: Lang;
   t: PartidaFilterBarT;
 }) {
   return (
@@ -76,10 +79,26 @@ export function PartidaFilterBar({
             <input type="checkbox" name="cambios" value="open" defaultChecked={facets.selected.openCambios} />
             {t.facetOpenCambios}
           </label>
-          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <div role="group" aria-label={t.facetCreated} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
             <span className="form-label" style={{ margin: 0 }}>{t.facetCreated}</span>
-            <input name="ffrom" type="date" className="input" style={{ width: 140 }} defaultValue={facets.selected.createdFrom} />
-            <input name="fto" type="date" className="input" style={{ width: 140 }} defaultValue={facets.selected.createdTo} />
+            <LocaleDateInput
+              key={`from-${facets.selected.createdFrom}`}
+              name="ffrom"
+              lang={lang}
+              ariaLabel={t.facetCreatedFrom}
+              className="input"
+              style={{ width: 140 }}
+              defaultValue={facets.selected.createdFrom}
+            />
+            <LocaleDateInput
+              key={`to-${facets.selected.createdTo}`}
+              name="fto"
+              lang={lang}
+              ariaLabel={t.facetCreatedTo}
+              className="input"
+              style={{ width: 140 }}
+              defaultValue={facets.selected.createdTo}
+            />
           </div>
         </div>
       </details>

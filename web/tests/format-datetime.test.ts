@@ -72,14 +72,14 @@ describe("formatDate", () => {
 });
 
 describe("formatRecordTime", () => {
-  it("shows date, time and the GMT-4 offset in both languages", () => {
-    const d = new Date("2026-05-31T19:05:00.000Z");
-    expect(norm(formatRecordTime(d, "es"))).toBe("31 may 2026, 15:05 GMT-4");
-    expect(norm(formatRecordTime(d, "en"))).toBe("May 31, 2026, 3:05 PM GMT-4");
+  it("shows Santo Domingo time with localized day periods", () => {
+    const d = new Date("2026-05-31T20:42:00.000Z");
+    expect(norm(formatRecordTime(d, "es"))).toBe("31 may 2026, 4:42 p. m.");
+    expect(norm(formatRecordTime(d, "en"))).toBe("May 31, 2026, 4:42 PM");
   });
 
   it("uses the Santo Domingo day near midnight UTC", () => {
     const d = new Date("2026-06-01T03:30:00.000Z");
-    expect(norm(formatRecordTime(d, "es"))).toBe("31 may 2026, 23:30 GMT-4");
+    expect(norm(formatRecordTime(d, "es"))).toBe("31 may 2026, 11:30 p. m.");
   });
 });

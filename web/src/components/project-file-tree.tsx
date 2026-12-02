@@ -26,7 +26,7 @@ type TreeT = {
   rename: string; save: string; move: string; moveTo: string;
   searchPartidas: string; allBlocks: string; filter: string; clear: string; noResults: string; empty: string;
   facetTags: string; facetProgress: string; facetProgressMin: string; facetProgressMax: string;
-  facetOpenCambios: string; facetCreated: string;
+  facetOpenCambios: string; facetCreated: string; facetCreatedFrom: string; facetCreatedTo: string;
   blockClosedNoCreate: string;
   concluded: string; aging7: string; aging14: string; noActivity: string;
   recordsOne: string; recordsMany: string; statusNotStarted: string; statusInProgress: string;
@@ -114,6 +114,7 @@ export function ProjectFileTree({
         onClear={() => { lastWritten.current = ""; setQ(""); }}
         hasFilters={named.hasFilters}
         facets={facets}
+        lang={lang}
         t={t}
       />
       {(activeBlock || isAdmin) && (

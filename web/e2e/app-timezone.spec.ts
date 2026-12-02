@@ -17,6 +17,10 @@ const themes: Theme[] = ["dark", "light"];
 
 const shot = (name: string, info: TestInfo) => `e2e/artifacts/app-timezone/${name}-${info.project.name}.png`;
 
+test.beforeEach(async ({ page }, info) => {
+  if (info.project.name === "desktop") await page.setViewportSize({ width: 1440, height: 900 });
+});
+
 /** Wall-clock parts of an instant in a zone. */
 function wall(instant: Date, tz: string) {
   const p: Record<string, string> = {};
@@ -35,13 +39,17 @@ function wallInstant(date: string, time: string, tz: string): Date {
   return new Date(`${date}T${time}:00${offset}`);
 }
 
-/** How a record time must read in Santo Domingo, e.g. "18 oct 2026, 9:00 GMT-4". */
+/** How a record time must read in Santo Domingo, e.g. "18 oct 2026, 9:00 a. m.". */
 function sdText(instant: Date, lang: Lang): RegExp {
   const s = new Intl.DateTimeFormat(lang, {
-    timeZone: SD, year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
+    timeZone: SD, year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hourCycle: "h12",
   }).format(instant);
   // Intl may put narrow no-break spaces before AM/PM; match any whitespace.
   return new RegExp(escapeRe(s).replace(/\s/g, "\\s"));
+}
+
+function dayPeriod(lang: Lang): RegExp {
+  return lang === "es" ? /\b\d{1,2}:\d{2}\s[ap]\.\sm\./ : /\b\d{1,2}:\d{2}\s[AP]M/;
 }
 
 async function submitRegistro(page: Page, t: (typeof dictionaries)["es"], text: string, reminder: string): Promise<void> {
@@ -58,7 +66,7 @@ async function checkAndResolvePending(page: Page, t: (typeof dictionaries)["es"]
   await expect(row).toBeVisible();
   await expect(row).toContainText(`${t.pendingWork.dueLabel}:`);
   await expect(row).toContainText(due);
-  await expect(row).toContainText("GMT-4");
+  await expect(row).not.toContainText("GMT-4");
   await page.screenshot({ path: shot(name, info), fullPage: true });
   await resolvePendingRow(page, t, row);
   // A fresh load proves the resolution persisted, not just the optimistic removal.
@@ -78,7 +86,7 @@ test.describe("browser in Santo Domingo", () => {
   for (const lang of langs) {
     const t = dictionaries[lang];
 
-    test(`a reminder 2 h ahead keeps its typed time with GMT-4 (${lang})`, async ({ page }, info) => {
+    test(`a reminder 2 h ahead keeps its Santo Domingo time (${lang})`, async ({ page }, info) => {
       await prepare(page, lang);
       await loginAs(page, "resident");
       await openTestPartida(page, t);
@@ -86,7 +94,8 @@ test.describe("browser in Santo Domingo", () => {
       const text = `TZ e2e online ${lang} ${info.project.name} ${Date.now()}`;
       await submitRegistro(page, t, text, `${typed.date}T${typed.time}`);
       const card = page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" });
-      await expect(card).toContainText("GMT-4");
+      await expect(card).toContainText(dayPeriod(lang));
+      await expect(card).not.toContainText("GMT-4");
       await checkAndResolvePending(page, t, text, sdText(wallInstant(typed.date, typed.time, SD), lang), `sd-online-${lang}`, info);
     });
 
@@ -100,7 +109,7 @@ test.describe("browser in Santo Domingo", () => {
       await submitRegistro(page, t, text, `${typed.date}T${typed.time}`);
       await expect(page.getByText(t.offlineCapture.pendingOne).first()).toBeVisible();
       await context.setOffline(false);
-      await expect(page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" })).toContainText("GMT-4", { timeout: 30_000 });
+      await expect(page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" })).toContainText(dayPeriod(lang), { timeout: 30_000 });
       await checkAndResolvePending(page, t, text, sdText(wallInstant(typed.date, typed.time, SD), lang), `sd-offline-${lang}`, info);
     });
   }
@@ -124,7 +133,7 @@ test.describe("browser in Madrid", () => {
       await submitRegistro(page, t, text, `${tomorrow}T15:00`);
       // "Saved" means queued on the device; leaving before the upload lands
       // would only defer it to the next page load.
-      await expect(page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" })).toContainText("GMT-4");
+      await expect(page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" })).toContainText(dayPeriod(lang));
       await checkAndResolvePending(page, t, text, sdText(instant, lang), `madrid-${lang}`, info);
     });
   }
@@ -137,7 +146,7 @@ test.describe("record cards and notifications", () => {
     for (const theme of themes) {
       const t = dictionaries[lang];
 
-      test(`show GMT-4 times (${lang}, ${theme})`, async ({ page }, info) => {
+      test(`show localized times without offsets (${lang}, ${theme})`, async ({ page }, info) => {
         await prepare(page, lang, theme);
         await loginAs(page, "admin");
         await page.goto("/app/notifications?lane=activity");
@@ -145,12 +154,14 @@ test.describe("record cards and notifications", () => {
         // A screenshot taken before hydration edits input styles and React reports a mismatch.
         await page.waitForLoadState("networkidle");
         const firstTime = page.locator(".row").first().locator("p.text-steel").last();
-        await expect(firstTime).toContainText("GMT-4");
+        await expect(firstTime).toContainText(dayPeriod(lang));
+        await expect(firstTime).not.toContainText("GMT-4");
         await page.screenshot({ path: shot(`notifications-${lang}-${theme}`, info), fullPage: true });
 
         await openTestPartida(page, t);
         const firstCard = page.locator(".card").filter({ hasText: "HASH" }).first();
-        await expect(firstCard).toContainText("GMT-4");
+        await expect(firstCard).toContainText(dayPeriod(lang));
+        await expect(firstCard).not.toContainText("GMT-4");
         const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(width, "no horizontal scroll").toBeLessThanOrEqual(0);
         await page.screenshot({ path: shot(`partida-cards-${lang}-${theme}`, info), fullPage: true });

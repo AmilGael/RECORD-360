@@ -51,7 +51,7 @@ function wallInstant(date: string, time: string): Date {
 function sdText(instant: Date): RegExp {
   const s = new Intl.DateTimeFormat("es", {
     timeZone: SD, year: "numeric", month: "short", day: "numeric",
-    hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
+    hour: "numeric", minute: "2-digit", hourCycle: "h12",
   }).format(instant);
   return new RegExp(escapeRe(s).replace(/\s/g, "\\s"));
 }
@@ -164,7 +164,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   await expect(row).toBeVisible();
   await expect(row).toContainText(`${t.pendingWork.dueLabel}:`);
   await expect(row).toContainText(sdText(wallInstant(date, time)));
-  await expect(row).toContainText("GMT-4");
+  await expect(row).not.toContainText("GMT-4");
   await shot(page, "reminder");
   await resolvePendingRow(page, t, row);
 
@@ -229,7 +229,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   await page.waitForLoadState("networkidle");
   const search = page.getByRole("searchbox", { name: t.planos.search });
   await search.fill("electr");
-  const plano = page.getByRole("link", { name: /Eléctrica/ }).first();
+  const plano = page.getByRole("button", { name: /Eléctrica/ }).first();
   await expect(plano).toBeVisible();
   const thumb = plano.locator("img");
   await expect(thumb).toBeVisible({ timeout: 30_000 });

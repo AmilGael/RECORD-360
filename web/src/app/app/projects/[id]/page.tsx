@@ -366,6 +366,7 @@ export default async function ProjectPage({
               facetTags: P.facetTags, facetProgress: P.facetProgress,
               facetProgressMin: P.facetProgressMin, facetProgressMax: P.facetProgressMax,
               facetOpenCambios: P.facetOpenCambios, facetCreated: P.facetCreated,
+              facetCreatedFrom: t.notifications.filters.fromLabel, facetCreatedTo: t.notifications.filters.toLabel,
               blockClosedNoCreate: t.lifecycle.blockClosedNoCreate,
               concluded: t.lifecycle.concluded, aging7: P.aging7, aging14: P.aging14, noActivity: P.noActivity,
             }}
