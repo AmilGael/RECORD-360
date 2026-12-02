@@ -384,11 +384,11 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .partida-pick-link:hover { background: var(--paper-2); }
 
 /* ---------- Equipo tab (projects/[id]/equipo/page.tsx) ---------- */
-.raphel-app .team-tab { display: grid; gap: 14px; margin-top: 16px; max-width: 720px; }
+.raphel-app .team-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 16px; max-width: 720px; }
 .raphel-app .team-tab .assignment-panel { margin-top: 0; }
-.raphel-app .team-section { display: grid; gap: 10px; justify-items: start; padding: 14px; scroll-margin-top: 72px; }
-.raphel-app .team-section h2, .raphel-app .team-code { margin: 0; }
-.raphel-app .team-section .project-cover.is-hero { width: min(100%, 360px); height: 160px; }
+.raphel-app .team-tab .team-section { display: grid; gap: 10px; justify-items: start; padding: 14px; scroll-margin-top: 72px; }
+.raphel-app .team-tab .team-section h2, .raphel-app .team-tab .team-code { margin: 0; }
+.raphel-app .team-tab .team-section .project-cover.is-hero { width: min(100%, 360px); height: 160px; }
 .raphel-app .team-details { display: grid; gap: 2px; margin: 0; font-size: 0.9rem; }
 .raphel-app .team-details dt { color: var(--steel); font-size: 0.78rem; }
 .raphel-app .team-details dd { margin: 0 0 6px; overflow-wrap: anywhere; }

@@ -270,6 +270,18 @@ describe("raphel-app.css scope", () => {
     expect(btn.get("border-radius")).toBe("var(--radius-sm)");
   });
 
+  it("keeps Equipo card styles inside .team-tab so admin and operator lists stay plain", () => {
+    const teamSectionSelectors = rules
+      .filter((r) => r.atRule === null)
+      .flatMap((r) => r.selector.split(",").map((s) => s.trim()))
+      .filter((s) => s.includes(".team-section"));
+    expect(teamSectionSelectors.length).toBeGreaterThan(0);
+    for (const sel of teamSectionSelectors) {
+      expect(sel.startsWith(".raphel-app .team-tab "), sel).toBe(true);
+    }
+    expect(block(".raphel-app .team-tab").get("grid-template-columns")).toBe("minmax(0, 1fr)");
+  });
+
   it("is imported by the /app layout, which carries the class and the sheet portal root", () => {
     const layout = readFileSync(LAYOUT_PATH, "utf8");
     expect(layout).toMatch(/import\s+["']\.\/raphel-app\.css["']/);
