@@ -1,0 +1,84 @@
+import type { Locator } from "@playwright/test";
+import { test, expect } from "./helpers/guards";
+import { loginAs } from "./helpers/auth";
+import { setLang, setTheme } from "./helpers/prefs";
+import { dictionaries, type Lang } from "../src/i18n/dictionaries";
+import { OBRA, follow, startsWith } from "./helpers/partida";
+
+// R-21: the controls the critique named are at least 44x44 on a phone.
+// "Marcar leída" is now the row's Hecho button, plus Marcar leídas once a row
+// is selected. Desktop density stays as it is.
+
+const langs: Lang[] = ["es", "en"];
+
+async function expectTarget(locator: Locator, name: string) {
+  await expect(locator, name).toBeVisible();
+  const box = await locator.boundingBox();
+  expect(box, name).toBeTruthy();
+  expect(box!.width, `${name} width`).toBeGreaterThanOrEqual(44);
+  expect(box!.height, `${name} height`).toBeGreaterThanOrEqual(44);
+}
+
+for (const lang of langs) {
+  const t = dictionaries[lang];
+  for (const theme of ["dark", "light"] as const) {
+    test(`R-21 phone controls are 44px targets (${lang}, ${theme})`, async ({ page }, info) => {
+      const phone = info.project.name === "phone";
+      const width = phone ? 390 : 1440;
+      await page.setViewportSize({ width, height: phone ? 844 : 900 });
+      await setLang(page, lang);
+      await setTheme(page, theme);
+      await loginAs(page, "admin");
+
+      await page.goto("/app");
+      await follow(page, startsWith(OBRA));
+      await follow(page, startsWith("Cocina"));
+
+      const summary = page.locator(".partida-filter-bar summary");
+      if (phone) await expectTarget(summary, "Filtrar");
+      await summary.click();
+      const submit = page.locator(".partida-filter-bar button[type='submit']");
+      const clear = page.getByRole("link", { name: t.project.clear, exact: true });
+      await page.getByPlaceholder(t.project.searchPartidas).fill("a");
+      if (phone) {
+        await expectTarget(submit, "Filtrar submit");
+        await expectTarget(clear, "Limpiar");
+      }
+      await page.screenshot({ animations: "disabled", path: `e2e/artifacts/r-21/filter-${lang}-${theme}-${width}.png` });
+
+      await page.getByRole("link", { name: t.project.clear, exact: true }).click();
+      await page.waitForLoadState("networkidle");
+      const concluded = page.locator('button[aria-label$="100%"]').first();
+      await expect(concluded).toBeVisible();
+      await concluded.click();
+      const reopen = page.getByRole("button", { name: t.lifecycle.reopenPartida, exact: true });
+      const edit = page.getByRole("button", { name: t.project.editPartida, exact: true });
+      if (phone) {
+        await expectTarget(reopen, "Reabrir partida");
+        await expectTarget(edit, "Editar partida");
+      } else {
+        await expect(reopen).toBeVisible();
+        await expect(edit).toBeVisible();
+      }
+      await edit.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("textbox", { name: t.project.rename })).toBeVisible();
+      await page.screenshot({ animations: "disabled", path: `e2e/artifacts/r-21/partida-${lang}-${theme}-${width}.png` });
+
+      await page.goto("/app/notifications?lane=activity");
+      await page.waitForLoadState("networkidle");
+      const doneName = new RegExp(`^${t.notifications.done.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:`);
+      const done = page.getByRole("button", { name: doneName });
+      const rows = Math.min(await done.count(), 3);
+      expect(rows, "a row action is on the page").toBeGreaterThan(0);
+      if (phone) {
+        for (let i = 0; i < rows; i++) await expectTarget(done.nth(i), `Hecho ${i}`);
+      }
+      await page.getByRole("checkbox").first().check();
+      const markRead = page.getByRole("button", { name: t.notifications.markReadSelected, exact: true });
+      if (phone) await expectTarget(markRead, "Marcar leídas");
+      else await expect(markRead).toBeVisible();
+      await page.screenshot({ animations: "disabled", path: `e2e/artifacts/r-21/notifications-${lang}-${theme}-${width}.png` });
+    });
+  }
+}
