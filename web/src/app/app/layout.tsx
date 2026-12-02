@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { signOut } from "@/auth";
-import { prisma } from "@/lib/db";
 import { getDict } from "@/i18n/server";
 import { requireFreshSession } from "@/lib/auth/session";
 import { OfflineProvider } from "@/components/offline-provider";
@@ -28,11 +27,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // dark-first): first run lands on night shift; day is the chosen derivation.
   const theme = (await cookies()).get("r360_theme")?.value === "light" ? "light" : "dark";
 
-  const [unread, activeProjects, archivedProjects, pendingCount] = await Promise.all([
+  const [unread, pendingCount] = await Promise.all([
     // Only "Requiere acción": completions and uploads must not drive the badge.
     countActionUnread(userId),
-    prisma.project.count({ where: { companyId, archivedAt: null } }),
-    prisma.project.count({ where: { companyId, archivedAt: { not: null } } }),
     // R3 WS1: sidebar badge for the operational pending queue (/app/pending) —
     // same scope rules (projectAccessWhere) as the queue itself.
     countPendingItems({ id: userId, companyId, role }),
@@ -61,18 +58,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             isAdmin={isAdmin}
             unread={unread}
             pendingCount={pendingCount}
-            activeProjects={activeProjects}
-            archivedProjects={archivedProjects}
             currentLang={lang}
             theme={theme}
             labels={{
               nav: { sites: t.nav.sites, notifications: t.nav.notifications, team: t.nav.team, pending: t.pendingWork.navLabel },
               navigation: t.sidebar.navigation,
-              status: t.sidebar.status,
               preferences: t.sidebar.preferences,
-              activeProjects: t.sidebar.activeProjects,
-              archivedProjects: t.sidebar.archivedProjects,
-              unread: t.sidebar.unread,
               signOut: t.sidebar.signOut,
               theme: { light: t.sidebar.light, dark: t.sidebar.dark },
               brandTagline: t.common.blackBox,

@@ -10,18 +10,12 @@ type AppSidebarProps = {
   isAdmin: boolean;
   unread: number;
   pendingCount: number;
-  activeProjects: number;
-  archivedProjects: number;
   currentLang: "es" | "en";
   theme: "light" | "dark";
   labels: {
     nav: { sites: string; notifications: string; team: string; pending: string };
     navigation: string;
-    status: string;
     preferences: string;
-    activeProjects: string;
-    archivedProjects: string;
-    unread: string;
     signOut: string;
     theme: { light: string; dark: string };
     brandTagline: string;
@@ -33,8 +27,6 @@ export function AppSidebar({
   isAdmin,
   unread,
   pendingCount,
-  activeProjects,
-  archivedProjects,
   currentLang,
   theme,
   labels,
@@ -70,28 +62,6 @@ export function AppSidebar({
             </Link>
           )}
         </nav>
-      </section>
-
-      <section className="sidebar-section">
-        <div className="sidebar-heading">{labels.status}</div>
-        <div className="sidebar-stats">
-          {isAdmin && (
-            <>
-              <div className="sidebar-stat">
-                <strong>{activeProjects}</strong>
-                <span>{labels.activeProjects}</span>
-              </div>
-              <div className="sidebar-stat">
-                <strong>{archivedProjects}</strong>
-                <span>{labels.archivedProjects}</span>
-              </div>
-            </>
-          )}
-          <div className="sidebar-stat">
-            <strong>{unread}</strong>
-            <span>{labels.unread}</span>
-          </div>
-        </div>
       </section>
 
       <section className="sidebar-section">

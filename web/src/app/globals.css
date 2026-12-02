@@ -379,12 +379,7 @@ body {
   color: var(--ink); border: 1px solid var(--line-strong); border-radius: 0; padding: 2px 7px;
   flex: 0 0 auto;
 }
-.sidebar-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.sidebar-stat { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); padding: 10px; display: flex; flex-direction: column; gap: 2px; }
 /* Counts are display numerals: the stencil face, per the direction contract. */
-.sidebar-stat strong { font-family: var(--font-stencil), var(--font-archivo), sans-serif; font-size: 1.25rem; line-height: 1; }
-.sidebar-stat span { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--steel); font-family: var(--font-mono), monospace; }
-.sidebar-stat span { line-height: 1.25; }
 .sidebar-controls { display: flex; flex-direction: column; gap: 8px; }
 .sidebar-icon-button,
 .sidebar-signout {
@@ -674,6 +669,9 @@ body {
   font-family: var(--font-mono), monospace; font-size: 0.72rem; letter-spacing: 0.06em;
   color: var(--ink-soft); display: inline-flex; align-items: center; gap: 12px;
 }
+.dash-table-link { display: flex; justify-content: flex-end; font-size: 0.78rem; color: var(--ink-soft); margin: 4px 0 8px; }
+.project-risk { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 0.78rem; font-weight: 700; color: var(--state-blocked); }
+.project-risk.is-stale { color: var(--ink-soft); }
 /* The yard's count as the world's signature device: a display-scale stencil
    numeral (comp A's "02"), not a bordered mono pill. */
 .counter-stencil {
@@ -681,15 +679,6 @@ body {
   font-size: clamp(2.4rem, 5vw, 3.4rem); line-height: 1; color: var(--steel);
 }
 
-.dash-metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; }
-.dash-metric-card {
-  padding: 18px; text-decoration: none; color: inherit; display: flex;
-  align-items: center; justify-content: space-between; gap: 16px;
-  transition: border-color 0.18s var(--ease), transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
-}
-.dash-metric-card:hover { border-color: var(--line-strong); transform: translateY(-2px); box-shadow: var(--shadow-card); }
-.dash-metric-card .text-steel { color: var(--ink-soft); font-size: 0.76rem; }
-@media (max-width: 620px) { .dash-metric-grid { grid-template-columns: 1fr; } }
 
 .dash-analytics { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; margin-bottom: 24px; }
 @media (max-width: 960px) { .dash-analytics { grid-template-columns: 1fr; } }
