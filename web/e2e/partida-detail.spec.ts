@@ -1,0 +1,50 @@
+import { test, expect } from "./helpers/guards";
+import { loginAs } from "./helpers/auth";
+import { setLang, setTheme } from "./helpers/prefs";
+import { BLOQUE, OBRA, PARTIDA, follow, openCuaderno, selectPartida, startsWith } from "./helpers/partida";
+import { dictionaries } from "../src/i18n/dictionaries";
+
+for (const lang of ["es", "en"] as const) {
+  const t = dictionaries[lang];
+  for (const theme of ["dark", "light"] as const) {
+    test(`partida layout and archive confirmation (${lang}, ${theme})`, async ({ page }, info) => {
+      const phone = info.project.name === "phone";
+      if (!phone) await page.setViewportSize({ width: 1440, height: 900 });
+      await setLang(page, lang);
+      await setTheme(page, theme);
+      await loginAs(page, "admin");
+      await follow(page, startsWith(OBRA));
+      await follow(page, startsWith(BLOQUE));
+      await selectPartida(page, PARTIDA);
+      const panel = page.getByRole("dialog", { name: PARTIDA });
+      await expect(panel.getByRole("heading")).toHaveCSS("-webkit-line-clamp", "2");
+      if (phone) {
+        const edit = await panel.getByText(t.project.editPartida, { exact: true }).boundingBox();
+        expect(edit?.height).toBeGreaterThanOrEqual(44);
+      }
+      await page.screenshot({ animations: "disabled", path: `e2e/artifacts/partida-detail/sheet-${lang}-${theme}-${info.project.name}.png` });
+      await openCuaderno(page, t, PARTIDA);
+      const timeline = page.locator(".partida-timeline");
+      const rail = page.locator(".partida-details");
+      await expect(rail.getByRole("heading", { name: t.signatures.title })).toBeVisible();
+      if (!phone) expect((await rail.boundingBox())!.x).toBeGreaterThan((await timeline.boundingBox())!.x);
+      await expect(page.getByRole("button", { name: startsWith(t.composer.submit) })).toHaveClass(/btn-accent/);
+      const archive = lang === "es" ? "Archivar" : "Archive";
+      await expect(page.getByRole("button", { name: archive, exact: true })).toHaveCount(0);
+      await page.getByRole("button", { name: t.project.moreActions }).click();
+      await page.getByRole("button", { name: archive, exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      const submit = dialog.getByRole("button", { name: archive, exact: true });
+      await expect(submit).toBeDisabled();
+      await dialog.getByRole("textbox").fill("incorrect");
+      await expect(submit).toBeDisabled();
+      await dialog.getByRole("textbox").fill(archive);
+      await expect(submit).toBeEnabled();
+      await page.screenshot({ path: `e2e/artifacts/partida-detail/archive-${lang}-${theme}-${info.project.name}.png` });
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await page.keyboard.press("Escape");
+      await page.screenshot({ path: `e2e/artifacts/partida-detail/page-${lang}-${theme}-${info.project.name}.png` });
+    });
+  }
+}

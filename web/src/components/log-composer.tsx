@@ -349,7 +349,7 @@ export function LogComposer({
           <span className="mono text-steel" style={{ fontSize: "0.66rem" }}>{t.dictateUnsupported ?? "Dictation not supported"}</span>
         )}
         <FileField name="photos" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/webm" label={t.attach} />
-        <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-ink" style={{ marginLeft: "auto" }}>
+        <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-accent" style={{ marginLeft: "auto" }}>
           {pending ? t.sending : <>{t.submit} <span className="arrow">→</span></>}
         </button>
       </div>

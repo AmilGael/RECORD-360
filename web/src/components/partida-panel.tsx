@@ -182,7 +182,7 @@ export function PartidaPanelView({
                   onReopen(shell.id);
                 }}
               >
-                <button type="submit" className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.72rem" }} disabled={busy}>
+                <button type="submit" className="btn btn-ghost partida-detail-action" disabled={busy}>
                   {t.reopen}
                 </button>
               </form>
@@ -191,7 +191,7 @@ export function PartidaPanelView({
         )}
         {showEdit && (
           <details className="inline-edit" style={{ display: "block", marginTop: 12 }}>
-            <summary>{t.editPartida}</summary>
+            <summary className="btn btn-ghost partida-detail-action">{t.editPartida}</summary>
             <form
               onSubmit={(e) => {
                 e.preventDefault();

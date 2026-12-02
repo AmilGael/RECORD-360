@@ -274,6 +274,7 @@ export function PartidaWorkspace({
         title={optPreview?.name ?? shell?.name ?? ""}
         onClose={closePanel}
         closeLabel={panelT.panelClose}
+        wrapTitle
       >
         {shell && (
           <PartidaPanelView

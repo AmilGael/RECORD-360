@@ -487,3 +487,24 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
   .raphel-app .partida-card-band,
   .raphel-app .panel-progress-band { animation: none; }
 }
+
+/* ---------- partida detail ---------- */
+.raphel-app .sheet-title-wrap {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.raphel-app .partida-detail { max-width: 640px; margin-inline: auto; }
+.raphel-app .partida-detail-title { overflow-wrap: anywhere; }
+.raphel-app .partida-detail-more { margin-inline-start: auto; }
+.raphel-app .partida-details { min-width: 0; margin-top: 24px; }
+.raphel-app .partida-detail-facts { display: grid; gap: 8px; margin: 0 0 12px; }
+.raphel-app .partida-detail-facts dd { margin: 2px 0 0; }
+.raphel-app .partida-detail-action { min-height: 44px; }
+.raphel-app .inline-edit summary.partida-detail-action { color: var(--ink); }
+.raphel-app .confirm-typed { display: grid; gap: 6px; flex-basis: 100%; margin-bottom: 4px; }
+.raphel-app .confirm-typed .input { width: 100%; }
+@media (min-width: 1100px) {
+  .raphel-app .partida-detail { max-width: 1080px; }
+  .raphel-app .partida-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 30%); gap: 24px; }
+  .raphel-app .partida-details { align-self: start; margin-top: 0; padding-inline-start: 20px; border-inline-start: 1px solid var(--line); }
+}
