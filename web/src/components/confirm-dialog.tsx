@@ -23,7 +23,7 @@ export function ConfirmDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState("");
-  const canConfirm = !typedConfirmation || typed.trim() === typedConfirmation.value;
+  const canConfirm = !typedConfirmation || typed.trim().toLowerCase() === typedConfirmation.value.toLowerCase();
   const titleId = useId();
   const bodyId = useId();
   return (

@@ -38,7 +38,7 @@ for (const lang of ["es", "en"] as const) {
       await expect(submit).toBeDisabled();
       await dialog.getByRole("textbox").fill("incorrect");
       await expect(submit).toBeDisabled();
-      await dialog.getByRole("textbox").fill(archive);
+      await dialog.getByRole("textbox").fill(archive.toUpperCase());
       await expect(submit).toBeEnabled();
       await page.screenshot({ path: `e2e/artifacts/partida-detail/archive-${lang}-${theme}-${info.project.name}.png` });
       await page.keyboard.press("Escape");
