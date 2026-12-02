@@ -74,20 +74,15 @@ export function BloqueSpacesPanel({
   }, { IMAGE: [], VIDEO: [], PDF: [], AUDIO: [] });
 
   return (
-    <section className="space-panel">
-      <aside className="space-nav" aria-label="Bloque spaces">
-        <div className="space-nav-title">Bloques</div>
-        {segments.map((s) => (
-          <Link key={s.id} href={spaceHref(projectId, preserved, s.id, selectedSpace)} className={`space-block${s.id === selected.id ? " is-on" : ""}`}>
-            <span>{s.name}</span>
-            <span>{s.progress}%</span>
-          </Link>
-        ))}
+    // Spaces first, then the open space, then the other bloques: the Cuaderno
+    // is never under a long bloque list.
+    <section className="space-panel" id="bloque-cuaderno" tabIndex={-1}>
+      <nav className="space-nav space-spaces" aria-label="Espacios">
         <div className="space-nav-title">Espacios</div>
         {SPACES.map((s) => (
           <Link key={s.key} href={spaceHref(projectId, preserved, selected.id, s.key)} className={`space-link${s.key === selectedSpace ? " is-on" : ""}`}>{s.label}</Link>
         ))}
-      </aside>
+      </nav>
       <div className="space-main">
         <div className="space-head">
           <div>
@@ -137,6 +132,15 @@ export function BloqueSpacesPanel({
           />
         )}
       </div>
+      <nav className="space-nav space-bloques" aria-label="Bloques">
+        <div className="space-nav-title">Bloques</div>
+        {segments.map((s) => (
+          <Link key={s.id} href={spaceHref(projectId, preserved, s.id, selectedSpace)} className={`space-block${s.id === selected.id ? " is-on" : ""}`}>
+            <span>{s.name}</span>
+            <span>{s.progress}%</span>
+          </Link>
+        ))}
+      </nav>
     </section>
   );
 }

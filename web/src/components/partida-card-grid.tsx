@@ -1,5 +1,4 @@
 "use client";
-import { BloqueLabel } from "@/components/bloque-label";
 import type { PartidaCard } from "@/lib/partida/card-model";
 
 export type PartidaCardGridT = {
@@ -14,7 +13,7 @@ const STATUS_CLASS = { concluded: "is-concluded", inProgress: "is-active", notSt
  * The bloque workspace's partidas as a grid of wide cards. Each card is one
  * button (it opens the preview), named after the partida so the list reads by
  * name first. State is written out as text; the band and accent edge only
- * repeat it.
+ * repeat it. The grid shows one bloque, named in its header, so cards don't.
  */
 export function PartidaCardGrid({
   cards, selectedId, onSelect, emptyLabel, t, cardRef,
@@ -47,11 +46,6 @@ export function PartidaCardGrid({
               onClick={() => onSelect(c.id)}
               ref={cardRef ? (el) => cardRef(c.id, el) : undefined}
             >
-              {c.blockName && (
-                <span className="partida-card-bloque">
-                  <BloqueLabel name={c.blockName} vertical />
-                </span>
-              )}
               <span className="partida-card-body">
                 <span className="partida-card-name">{c.name}</span>
                 <span className="partida-card-meta mono">

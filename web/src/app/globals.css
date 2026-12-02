@@ -1035,7 +1035,8 @@ body {
 .reply-quote .mono { font-size: 0.62rem; color: var(--ink-soft); }
 
 .space-panel {
-  display: grid; grid-template-columns: minmax(180px, 230px) 1fr; gap: 18px;
+  display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); gap: 18px;
+  grid-template-areas: "spaces main" "bloques main"; grid-template-rows: auto 1fr;
   margin-top: 22px; border-top: 1px solid var(--line); padding-top: 22px;
 }
 .space-nav {
@@ -1054,7 +1055,9 @@ body {
 .space-link { font-family: var(--font-mono), monospace; font-size: 0.68rem; }
 .space-block, .space-link { transition: background 0.15s var(--ease), box-shadow 0.15s var(--ease); }
 .space-block:hover, .space-link:hover, .space-block.is-on, .space-link.is-on { background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.space-main { min-width: 0; }
+.space-spaces { grid-area: spaces; }
+.space-bloques { grid-area: bloques; }
+.space-main { grid-area: main; min-width: 0; }
 .space-head {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 14px;
 }
@@ -1077,8 +1080,10 @@ body {
 .indicator-grid strong { display: block; font-size: 1.55rem; }
 .indicator-grid span { color: var(--steel); font-size: 0.78rem; }
 @media (max-width: 760px) {
-  .space-panel { grid-template-columns: 1fr; }
+  .space-panel { grid-template-columns: minmax(0, 1fr); grid-template-areas: "spaces" "main" "bloques"; grid-template-rows: auto; }
   .space-nav { position: static; }
+  .space-spaces { flex-direction: row; flex-wrap: wrap; }
+  .space-spaces .space-nav-title { width: 100%; }
 }
 @media (max-width: 600px) {
   .member-actions { padding-left: 0; }
