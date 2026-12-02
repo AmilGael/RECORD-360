@@ -10,7 +10,7 @@ export type PendingRow = {
   action: { kind: "resolve"; registroId: string } | { kind: "link"; href: string };
 };
 
-const rowButtonStyle = { fontSize: "0.76rem", padding: "0.3rem 0.65rem" } as const;
+const rowButtonStyle = { fontSize: "0.76rem", padding: "0.3rem 0.65rem", whiteSpace: "nowrap", flexShrink: 0 } as const;
 
 /**
  * The pending queue. Resolve hides its row at once (optimistic, urgent
@@ -20,11 +20,12 @@ const rowButtonStyle = { fontSize: "0.76rem", padding: "0.3rem 0.65rem" } as con
  */
 export function PendingList({
   rows,
-  emptyLabel,
+  empty,
   labels,
 }: {
   rows: PendingRow[];
-  emptyLabel: string;
+  /** Shown when nothing is left, including after the last row is resolved. */
+  empty: ReactNode;
   labels: { resolve: string; viewRequest: string; resolveError: string };
 }) {
   const [visible, hideRow] = useOptimistic(rows, (current, id: string) => current.filter((r) => r.id !== id));
@@ -40,7 +41,7 @@ export function PendingList({
     }
   }
 
-  if (visible.length === 0) return <p className="text-steel">{emptyLabel}</p>;
+  if (visible.length === 0) return empty;
 
   return (
     <>

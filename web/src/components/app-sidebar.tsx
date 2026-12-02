@@ -56,13 +56,13 @@ export function AppSidebar({
           <Link href="/app" className={`sidebar-link${isOn("/app") && pathname === "/app" ? " is-on" : ""}`}>
             <Folder size={14} /> {labels.nav.sites}
           </Link>
-          <Link href="/app/notifications" className={`sidebar-link${isOn("/app/notifications") ? " is-on" : ""}`}>
-            <Bell size={14} /> {labels.nav.notifications}
-            {unread > 0 && <span className="sidebar-pill">{unread}</span>}
-          </Link>
           <Link href="/app/pending" className={`sidebar-link${isOn("/app/pending") ? " is-on" : ""}`}>
             <AlertCircle size={14} /> {labels.nav.pending}
             {pendingCount > 0 && <span className="sidebar-pill">{pendingCount}</span>}
+          </Link>
+          <Link href="/app/notifications" className={`sidebar-link${isOn("/app/notifications") ? " is-on" : ""}`}>
+            <Bell size={14} /> {labels.nav.notifications}
+            {unread > 0 && <span className="sidebar-pill">{unread}</span>}
           </Link>
           {isAdmin && (
             <Link href="/app/admin" className={`sidebar-link${isOn("/app/admin") ? " is-on" : ""}`}>

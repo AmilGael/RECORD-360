@@ -8,6 +8,7 @@ import { loadPendingItems, type PendingKind } from "@/lib/notifications/pending"
 import { SeverityMarker } from "@/components/severity-marker";
 import { PendingList } from "@/components/pending-list";
 import { FiltersSheet } from "@/components/filters-sheet";
+import { EmptyState } from "@/components/empty-state";
 import { BackButton } from "@/components/back-button";
 import { formatRecordTime } from "@/lib/format/datetime";
 import { prisma } from "@/lib/db";
@@ -87,14 +88,18 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
             <option value="overdue">{P.filterDueOverdue}</option>
           </select>
           <button type="submit" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{P.apply}</button>
-          {hasActiveFilters && (
+          {hasActiveFilters && total > 0 && (
             <Link href="/app/pending" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{P.clear}</Link>
           )}
         </form>
       </FiltersSheet>
 
       <PendingList
-        emptyLabel={hasActiveFilters ? P.noResults : P.empty}
+        empty={
+          hasActiveFilters
+            ? <EmptyState title={P.noResults} hint={P.noResultsHint} action={{ href: "/app/pending", label: P.clear }} />
+            : <EmptyState title={P.empty} hint={P.emptyHint} action={{ href: "/app", label: P.emptyAction }} />
+        }
         labels={{ resolve: P.resolve, viewRequest: P.viewRequest, resolveError: P.resolveError }}
         rows={pageItems.map((item) => ({
           id: item.id,
@@ -107,16 +112,14 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <Link href={item.deepLink} className="row-link">{item.title}</Link>
                 <SeverityMarker severity={item.severity} t={t.severity} />
-                {item.overdue && (
-                  <span className="mono" style={{ fontSize: "0.62rem", letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--state-blocked)", fontWeight: 700 }}>
-                    {P.overdue}
-                  </span>
-                )}
+                <span className={`pending-status${item.overdue ? " is-overdue" : ""}`}>
+                  {item.overdue ? P.overdue : P.open}
+                </span>
               </div>
               <p className="text-steel" style={{ margin: "3px 0 0", fontSize: "0.76rem" }}>
                 {typeLabel(item.kind)} · {item.projectName}
                 {item.partidaName ? ` · ${item.partidaName}` : ""}
-                {item.dueAt ? ` · ${P.dueLabel}: ${formatRecordTime(item.dueAt, lang)}` : ""}
+                {` · ${item.dueAt ? `${P.dueLabel}: ${formatRecordTime(item.dueAt, lang)}` : P.noDueDate}`}
                 {item.authorName ? ` · ${P.authorLabel}: ${item.authorName}` : ""}
               </p>
             </>

@@ -417,6 +417,11 @@ body {
    transition; transform is composited. Translating the children instead of the
    row itself keeps the row's own box — border-top, full-bleed hover surfaces —
    exactly where it was. */
+.empty-state { border-top: 1px solid var(--line); padding: 24px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.empty-state-title { margin: 0; font-weight: 700; color: var(--ink); max-width: 56ch; }
+.empty-state-hint { margin: 0 0 6px; color: var(--steel); font-size: 0.9rem; max-width: 56ch; }
+.pending-status { font-family: var(--font-mono), monospace; font-size: 0.62rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; color: var(--steel); }
+.pending-status.is-overdue { color: var(--state-blocked); }
 .row { border-top: 1px solid var(--line); padding: 15px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .row > * { transition: transform 0.18s var(--ease); }
 .row:hover > * { transform: translateX(6px); }
