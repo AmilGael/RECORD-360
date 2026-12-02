@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
-import { setLang } from "./helpers/prefs";
+import { setLang, setTheme } from "./helpers/prefs";
 import { assertNoHorizontalOverflow } from "./helpers/watch";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { BLOQUE, OBRA, PARTIDA, expectWorkspaceReady, follow, selectPartida, startsWith } from "./helpers/partida";
@@ -79,6 +79,89 @@ for (const lang of langs) {
       await expect(strip.locator('[aria-current="page"]')).toHaveText(labels[route.id]);
     }
   });
+}
+
+for (const lang of langs) {
+  const t = dictionaries[lang];
+  const labels = {
+    partidas: t.project.tabPartidas,
+    planos: t.project.tabPlanos,
+    solicitudes: t.project.tabSolicitudes,
+    analitica: t.project.tabAnalytics,
+    informes: t.project.tabInformes,
+    equipo: t.project.tabEquipo,
+  };
+
+  for (const theme of ["dark", "light"] as const) {
+    test(`R-19 every project tab is reachable, with a fade where the row is cut (${lang}, ${theme})`, async ({ page }, info) => {
+      const phone = info.project.name === "phone";
+      const width = phone ? 390 : 1440;
+      await page.setViewportSize({ width, height: phone ? 844 : 900 });
+      await setLang(page, lang);
+      await setTheme(page, theme);
+      await loginAs(page, "admin");
+      const base = await obraPath(page);
+      await page.goto(base);
+      await page.waitForLoadState("networkidle");
+
+      const strip = page.getByRole("navigation", { name: t.project.tabsLabel });
+      const row = strip.locator(".project-tabs");
+      await expect(row).toBeVisible();
+
+      const measure = () => row.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          overflow: el.scrollWidth - el.clientWidth,
+          mask: style.maskImage,
+        };
+      });
+
+      // Six labels do not fit a phone. The row slides, and the hidden edge fades
+      // so Analítica, Informes and Equipo are not cut off with no cue.
+      if (phone) {
+        await expect.poll(async () => (await measure()).overflow).toBeGreaterThan(4);
+        await expect.poll(async () => (await measure()).mask).toContain("linear-gradient");
+      }
+      await page.screenshot({
+        animations: "disabled",
+        path: `e2e/artifacts/r-19/tabs-${lang}-${theme}-${width}.png`,
+      });
+
+      for (const route of ROUTES) {
+        const link = strip.getByRole("link", { name: labels[route.id] });
+        await link.evaluate((el) => {
+          const scroller = el.parentElement;
+          if (!scroller) return;
+          const linkBox = el.getBoundingClientRect();
+          const rowBox = scroller.getBoundingClientRect();
+          if (linkBox.left < rowBox.left) scroller.scrollLeft -= rowBox.left - linkBox.left;
+          if (linkBox.right > rowBox.right) scroller.scrollLeft += linkBox.right - rowBox.right;
+        });
+        const linkBox = await link.boundingBox();
+        const rowBox = await row.boundingBox();
+        expect(linkBox, labels[route.id]).toBeTruthy();
+        expect(rowBox, "tab row").toBeTruthy();
+        expect(linkBox!.x, labels[route.id]).toBeGreaterThanOrEqual(rowBox!.x - 1);
+        expect(linkBox!.x + linkBox!.width, labels[route.id]).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
+      }
+
+      if (!phone) {
+        const fitted = await measure();
+        expect(fitted.overflow, "tabs fit at 1440px").toBeLessThanOrEqual(4);
+        expect(fitted.mask, "no fade when every tab is on screen").toBe("none");
+      }
+
+      await assertNoHorizontalOverflow(page, `tabs ${lang} ${theme} ${width}`);
+      await page.screenshot({
+        animations: "disabled",
+        path: `e2e/artifacts/r-19/tabs-end-${lang}-${theme}-${width}.png`,
+      });
+
+      await strip.getByRole("link", { name: labels.equipo }).click();
+      await page.waitForURL((url) => url.pathname === `${base}/equipo`);
+      await expect(strip.locator('[aria-current="page"]')).toHaveText(labels.equipo);
+    });
+  }
 }
 
 test("legacy ?tab= links land on the matching route and keep other params", async ({ page }) => {
