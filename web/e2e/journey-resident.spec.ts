@@ -10,6 +10,7 @@ import {
   OBRA,
   PARTIDA,
   escapeRe,
+  fillReminder,
   follow,
   resolvePendingRow,
   sdLocalInput,
@@ -130,7 +131,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   const [date, time] = typed.split("T");
   await page.locator(`textarea[placeholder="${t.composer.placeholder}"]`).fill(onlineText);
   await page.locator('input[name="photos"]').setInputFiles(pngPath);
-  await page.locator('input[name="reminderDueAt"]').fill(typed);
+  await fillReminder(page, typed);
   await submitComposerWithoutLocation(page, t);
   const onlineCard = page.locator(".card").filter({ hasText: onlineText }).filter({ hasText: "HASH" });
   await expect(onlineCard).toBeVisible({ timeout: 45_000 });

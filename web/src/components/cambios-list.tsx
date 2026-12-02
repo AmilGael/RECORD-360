@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ChangeStatus, RequestKind, RequestSeverity } from "@prisma/client";
 import { formatDate, formatTimestamp } from "@/lib/format/datetime";
-import type { Lang } from "@/i18n/dictionaries";
+import { dictionaries, type Lang } from "@/i18n/dictionaries";
 import type { CambiosCreate } from "@/components/cambios-create";
 import { CambiosCreateSheet } from "@/components/cambios-create-sheet";
 import { EmptyState } from "@/components/empty-state";
@@ -40,7 +40,17 @@ export function CambiosList({
 }) {
   const kindLabel = (k: RequestKind) => (k === "ALERT" ? t.kindAlert : t.kindChange);
   const severityLabel = (s: RequestSeverity) => (s === "CRITICAL" ? t.severityCritical : t.severityImportant);
-  const create = <CambiosCreateSheet projectId={projectId} segments={partidas} fixedSegment={fixedSegment} t={t} closeLabel={t.close} />;
+  const create = (
+    <CambiosCreateSheet
+      projectId={projectId}
+      segments={partidas}
+      fixedSegment={fixedSegment}
+      t={t}
+      lang={lang}
+      futureMessage={dictionaries[lang].serverErrors.reminderFuture}
+      closeLabel={t.close}
+    />
+  );
   return (
     <div>
       {/* The form opens in the side sheet; the list stays on the page under its button. */}

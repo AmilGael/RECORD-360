@@ -7,7 +7,7 @@ import { test, expect } from "./helpers/guards";
 import { loginAs, signOut } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries } from "../src/i18n/dictionaries";
-import { BLOQUE, OBRA, sdLocalInput, startsWith } from "./helpers/partida";
+import { BLOQUE, OBRA, fillReminder, sdLocalInput, startsWith } from "./helpers/partida";
 import { assertNoHorizontalOverflow, assertServerClean, collectServerErrors } from "./helpers/watch";
 
 // Q10 office journey, Spanish, day. The plano is generated over 5 MB. Local
@@ -110,7 +110,7 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   await requestSheet.getByRole("radio", { name: t.requests.severityCritical }).check();
   await requestSheet.getByPlaceholder(t.changes.fieldTitle).fill(title);
   await requestSheet.locator('select[name="segmentIds"]').selectOption({ label: BLOQUE });
-  await requestSheet.locator('input[name="reminderDueAt"]').fill(sdLocalInput(2));
+  await fillReminder(requestSheet, sdLocalInput(2));
   await expect(requestSheet.getByText(t.gps.ready)).toBeVisible({ timeout: 15_000 });
   const submit = requestSheet.getByRole("button", { name: t.changes.new });
   await expect(submit).toBeEnabled();

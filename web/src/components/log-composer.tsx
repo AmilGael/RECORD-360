@@ -9,6 +9,7 @@ import type { QueuedRegistro } from "@/lib/offline/types";
 import { SYNC_ACCEPTED_EVENT, nextCaptureState, syncErrorText, type CaptureState, type SyncErrorLabels } from "@/lib/offline/capture-status";
 import type { Lang } from "@/i18n/dictionaries";
 import { classifyDictationError, mergeTranscript } from "@/lib/dictation";
+import { LocaleDateTimeInput } from "@/components/locale-date-input";
 import { datetimeLocalToIso, useDatetimeLocalMin } from "@/lib/time/local-input";
 import { GpsStatus, type GpsCopy } from "@/components/gps-status";
 import { useGpsFix } from "@/components/use-gps-fix";
@@ -414,7 +415,14 @@ export function LogComposer({
         </datalist>
         <label className="mono text-steel" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.68rem" }}>
           {t.reminder ?? "Reminder"}
-        <input type="datetime-local" name="reminderDueAt" min={reminderMin} className="input" style={{ width: 190 }} />
+          <LocaleDateTimeInput
+            name="reminderDueAt"
+            lang={lang ?? "es"}
+            min={reminderMin}
+            futureMessage={syncErrors.reminder_future}
+            className="input"
+            style={{ width: 260 }}
+          />
         </label>
         <FileField name="photos" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/webm" label={t.attach} disabled={pending} onChange={(event) => addAttachments(event)} />
         <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-accent" style={{ marginLeft: "auto" }}>

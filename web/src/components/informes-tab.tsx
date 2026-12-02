@@ -3,8 +3,9 @@ import { useActionState, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { InformeStatus } from "@prisma/client";
-import type { Dict } from "@/i18n/dictionaries";
+import type { Dict, Lang } from "@/i18n/dictionaries";
 import { createInforme, retryInforme, type InformeResult } from "@/app/actions/informes";
+import { LocaleDateInput } from "@/components/locale-date-input";
 import { SubmitButton } from "@/components/submit-button";
 import { FileText } from "@/components/icons";
 import { INFORME_JOB_TIMEOUT_MS } from "@/lib/informes/timeout";
@@ -49,7 +50,7 @@ export function InformesHistory({ informes, t, now }: { informes: InformeRow[]; 
   );
 }
 
-export function InformesTab({ projectId, segments, partidas, informes, t, archetypes, now, hasCompanySeal = true, history }: {
+export function InformesTab({ projectId, segments, partidas, informes, t, archetypes, now, lang, hasCompanySeal = true, history }: {
   projectId: string;
   segments: Option[];
   partidas: Option[];
@@ -57,6 +58,7 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
   t: T;
   archetypes: Dict["archetypes"];
   now: number;
+  lang: Lang;
   history?: ReactNode;
   /** Server-computed for every role. Without a seal neither AI generation nor
    * PDF export is permitted, preventing persisted-but-unexportable informes. */
@@ -115,11 +117,11 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
           </label>
           <label className="form-label">
             {t.from}
-            <input type="date" name="from" className="input" style={{ display: "block", marginTop: 4 }} />
+            <LocaleDateInput name="from" lang={lang} ariaLabel={t.from} className="input" style={{ display: "block", marginTop: 4 }} />
           </label>
           <label className="form-label">
             {t.to}
-            <input type="date" name="to" className="input" style={{ display: "block", marginTop: 4 }} />
+            <LocaleDateInput name="to" lang={lang} ariaLabel={t.to} className="input" style={{ display: "block", marginTop: 4 }} />
           </label>
           <SubmitButton className="btn btn-accent" disabled={!hasCompanySeal}>{pending ? t.generating : t.generate}</SubmitButton>
         </div>

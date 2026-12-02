@@ -3,6 +3,8 @@ import { useActionState, useEffect, useRef } from "react";
 import { createChangeRequest, type CreateChangeRequestState } from "@/app/actions/cambios";
 import { ClipboardPlus } from "@/components/icons";
 import { FileField } from "@/components/file-field";
+import type { Lang } from "@/i18n/dictionaries";
+import { LocaleDateTimeInput } from "@/components/locale-date-input";
 import { datetimeLocalToIso, useDatetimeLocalMin } from "@/lib/time/local-input";
 import { GpsStatus, type GpsCopy } from "@/components/gps-status";
 import { useGpsFix } from "@/components/use-gps-fix";
@@ -23,11 +25,13 @@ function RequiredMark({ label }: { label: string }) {
   return <abbr className="cr-required" title={label}>*</abbr>;
 }
 
-export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess }: {
+export function CambiosCreate({ projectId, segments, fixedSegment, t, lang, futureMessage, onSuccess }: {
   projectId: string;
   segments: { id: string; name: string }[];
   fixedSegment?: { id: string; name: string };
   t: T;
+  lang: Lang;
+  futureMessage: string;
   /** Called once a request is created (the side sheet closes on it). */
   onSuccess?: () => void;
 }) {
@@ -124,12 +128,13 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
         </select>
       )}
       <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldReminder} <RequiredMark label={t.requiredMark} /></div>
-      <input
-        type="datetime-local"
+      <LocaleDateTimeInput
         name="reminderDueAt"
+        lang={lang}
         required
         min={reminderMin}
-        aria-label={t.fieldReminderPlaceholder}
+        ariaLabel={t.fieldReminderPlaceholder}
+        futureMessage={futureMessage}
         className="input"
         style={{ marginBottom: 10 }}
       />

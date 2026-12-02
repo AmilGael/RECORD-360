@@ -35,6 +35,7 @@ export default async function InformesPage({ params }: { params: Promise<{ id: s
   return (
     <InformesTab
       projectId={project.id}
+      lang={lang}
       now={Date.now()}
       segments={project.segments.map((s) => ({ id: s.id, name: s.name }))}
       partidas={allPartidas.map((p) => ({ id: p.id, name: p.name }))}

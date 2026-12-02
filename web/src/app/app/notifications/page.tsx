@@ -9,6 +9,7 @@ import { countUnreadByLane, getNotificationSections } from "@/lib/notifications/
 import { notificationsHref } from "@/lib/notifications/href";
 import { laneForNotificationQuery, type Lane } from "@/lib/work/action-rules";
 import { FiltersSheet } from "@/components/filters-sheet";
+import { LocaleDateInput } from "@/components/locale-date-input";
 import { BackButton } from "@/components/back-button";
 import { NotificationsBoard } from "@/components/notifications-board";
 import { parseDayBound } from "@/lib/time/zone";
@@ -103,8 +104,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             <option value="IMPORTANT">{t.severity.important}</option>
             <option value="CRITICAL">{t.severity.critical}</option>
           </select>
-          <input type="date" name="from" defaultValue={sp.from ?? ""} aria-label={F.fromLabel} className="input" />
-          <input type="date" name="to" defaultValue={sp.to ?? ""} aria-label={F.toLabel} className="input" />
+          <LocaleDateInput key={`from-${sp.from ?? ""}`} name="from" lang={lang} defaultValue={sp.from ?? ""} ariaLabel={F.fromLabel} className="input" />
+          <LocaleDateInput key={`to-${sp.to ?? ""}`} name="to" lang={lang} defaultValue={sp.to ?? ""} ariaLabel={F.toLabel} className="input" />
           <button type="submit" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.apply}</button>
           {hasActiveFilters && (
             <Link href={notificationsHref({ lane: laneParam })} className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.clear}</Link>
