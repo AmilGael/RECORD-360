@@ -92,7 +92,7 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   const obraPath = await openObra(page, "planos");
   await page.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
   await page.getByRole("button", { name: t.planos.upload }).click();
-  const card = page.getByRole("link", { name: new RegExp(planoName.replace(".", "\\.")) });
+  const card = page.getByRole("button", { name: new RegExp(planoName.replace(".", "\\.")) });
   await expect(card).toBeVisible({ timeout: 90_000 });
   const thumb = card.locator("img");
   await expect(thumb).toBeVisible();

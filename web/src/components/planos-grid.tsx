@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { FileText } from "@/components/icons";
+import { PlanoViewer } from "@/components/plano-viewer";
 import { matchesPlanosQuery } from "@/lib/planos/match";
 
 export type PlanoCard = {
@@ -23,15 +24,29 @@ type T = {
   searchEmpty: string;
   searchClear: string;
   updated: string;
+  back: string;
+  zoomIn: string;
+  zoomOut: string;
+  viewerLoading: string;
+  viewerError: string;
 };
 
 function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
 }
 
-export function PlanosGrid({ docs, initialQuery, t }: { docs: PlanoCard[]; initialQuery: string; t: T }) {
+export function PlanosGrid({
+  docs, initialQuery, t, onViewingChange,
+}: {
+  docs: PlanoCard[];
+  initialQuery: string;
+  t: T;
+  onViewingChange?: (viewing: boolean) => void;
+}) {
   const [q, setQ] = useState(initialQuery);
+  const [openId, setOpenId] = useState<string | null>(null);
   const filtered = useMemo(() => docs.filter((d) => matchesPlanosQuery(d, q)), [docs, q]);
+  const open = docs.find((d) => d.id === openId) ?? null;
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -47,6 +62,18 @@ export function PlanosGrid({ docs, initialQuery, t }: { docs: PlanoCard[]; initi
   }, [q]);
 
   if (docs.length === 0) return <div className="repo-list-empty">{t.empty}</div>;
+
+  if (open) {
+    return (
+      <PlanoViewer
+        url={open.url}
+        name={open.name}
+        fileType={open.fileType}
+        onClose={() => { setOpenId(null); onViewingChange?.(false); }}
+        t={t}
+      />
+    );
+  }
 
   return (
     <div>
@@ -74,7 +101,7 @@ export function PlanosGrid({ docs, initialQuery, t }: { docs: PlanoCard[]; initi
       ) : (
         <div className="planos-grid">
           {filtered.map((d) => (
-            <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer" className="planos-card">
+            <button key={d.id} type="button" className="planos-card" onClick={() => { setOpenId(d.id); onViewingChange?.(true); }}>
               <div className="planos-thumb">
                 {d.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -95,7 +122,7 @@ export function PlanosGrid({ docs, initialQuery, t }: { docs: PlanoCard[]; initi
                   )}
                 </div>
               </div>
-            </a>
+            </button>
           ))}
         </div>
       )}

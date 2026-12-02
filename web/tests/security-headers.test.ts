@@ -24,6 +24,14 @@ describe("security headers", () => {
     expect(byKey["Permissions-Policy"]).toContain("geolocation=(self)");
   });
 
+  it("lets the in-app plan viewer load its same-origin pdf.js worker", () => {
+    // The viewer draws onto a canvas. Framing stays denied, so the worker
+    // has to come from this origin rather than a blob or an iframe.
+    expect(byKey["Content-Security-Policy"]).toContain("worker-src 'self'");
+    expect(byKey["Content-Security-Policy"]).not.toMatch(/worker-src[^;]*blob:/);
+    expect(byKey["X-Frame-Options"]).toBe("DENY");
+  });
+
   it("keeps unsafe-eval out of the CSP outside development", () => {
     // vitest runs with NODE_ENV=test, same branch production takes.
     expect(byKey["Content-Security-Policy"]).not.toContain("unsafe-eval");

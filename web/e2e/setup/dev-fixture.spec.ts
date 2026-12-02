@@ -105,7 +105,7 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
   await page.goto(`${projectUrl}/planos`);
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel(t.planos.title)).toBeVisible();
-  const planoCard = page.getByRole("link", { name: new RegExp(PLANO) });
+  const planoCard = page.getByRole("button", { name: new RegExp(PLANO) });
   if ((await planoCard.count()) === 0) {
     const pdfPath = path.join("e2e", "artifacts", "setup", `${PLANO}.pdf`);
     await writeTinyPdf(pdfPath);

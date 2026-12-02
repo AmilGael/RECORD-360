@@ -53,6 +53,9 @@ export const SECURITY_HEADERS: { key: string; value: string }[] = [
       // development; without it the CSP kills hydration locally (every client
       // effect dead). Production keeps the strict directive.
       `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; ` +
+      // pdf.js draws a plan onto a canvas and loads its worker from this origin.
+      // Framing stays denied (X-Frame-Options), so the plan is not an iframe.
+      "worker-src 'self'; " +
       `font-src 'self' data:; connect-src 'self'${UPLOAD_ORIGIN ? ` ${UPLOAD_ORIGIN}` : ""}; ` +
       "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   },

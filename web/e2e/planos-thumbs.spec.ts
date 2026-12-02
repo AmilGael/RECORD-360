@@ -62,13 +62,13 @@ for (const lang of langs) {
       const fileInput = page.locator('input[type="file"][name="file"]');
       await fileInput.setInputFiles(pdfPath);
       await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
-      const pdfCard = page.getByRole("link", { name: new RegExp(`Planta Eléctrica ${stamp}`) });
+      const pdfCard = page.getByRole("button", { name: new RegExp(`Planta Eléctrica ${stamp}`) });
       await expect(pdfCard).toBeVisible({ timeout: 60_000 });
       await assertRenderedThumb(pdfCard.locator("img"));
 
       await fileInput.setInputFiles(pngPath);
       await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
-      const pngCard = page.getByRole("link", { name: new RegExp(`Q5-detalle-${stamp}`) });
+      const pngCard = page.getByRole("button", { name: new RegExp(`Q5-detalle-${stamp}`) });
       await expect(pngCard).toBeVisible({ timeout: 60_000 });
       await assertRenderedThumb(pngCard.locator("img"));
 
@@ -125,7 +125,7 @@ test("backfill creates a thumbnail for a document uploaded without one", async (
     const btn = page.getByRole("button", { name: /Generar miniaturas/ });
     await expect(btn).toBeVisible();
     await btn.click();
-    const card = page.getByRole("link", { name: startsWith(stamp) });
+    const card = page.getByRole("button", { name: startsWith(stamp) });
     await assertRenderedThumb(card.locator("img"));
     await page.screenshot({ path: `e2e/artifacts/planos/backfill-${info.project.name}.png`, fullPage: true });
   } finally {
