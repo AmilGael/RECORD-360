@@ -4,6 +4,7 @@ import { formatDate, formatTimestamp } from "@/lib/format/datetime";
 import type { Lang } from "@/i18n/dictionaries";
 import type { CambiosCreate } from "@/components/cambios-create";
 import { CambiosCreateSheet } from "@/components/cambios-create-sheet";
+import { EmptyState } from "@/components/empty-state";
 import { requestHoldLine } from "@/lib/project/request-hold";
 import { projectTabHref } from "@/lib/project/tabs";
 import type { RequestLink } from "@/lib/project/request-rows";
@@ -19,7 +20,7 @@ type Row = {
   partidas: RequestLink[];
 };
 type ListT = {
-  empty: string; states: Record<ChangeStatus, string>; close: string;
+  empty: string; emptyHint: string; states: Record<ChangeStatus, string>; close: string;
   holdOpen: string; holdResolved: string; holdResolvedUnknown: string;
   holdDeadline: string; holdNoDeadline: string;
 } & React.ComponentProps<typeof CambiosCreate>["t"];
@@ -39,12 +40,13 @@ export function CambiosList({
 }) {
   const kindLabel = (k: RequestKind) => (k === "ALERT" ? t.kindAlert : t.kindChange);
   const severityLabel = (s: RequestSeverity) => (s === "CRITICAL" ? t.severityCritical : t.severityImportant);
+  const create = <CambiosCreateSheet projectId={projectId} segments={partidas} fixedSegment={fixedSegment} t={t} closeLabel={t.close} />;
   return (
     <div>
       {/* The form opens in the side sheet; the list stays on the page under its button. */}
-      <CambiosCreateSheet projectId={projectId} segments={partidas} fixedSegment={fixedSegment} t={t} closeLabel={t.close} />
+      {rows.length > 0 && create}
       <div className="repo-list">
-        {rows.length === 0 && <div className="repo-list-empty">{t.empty}</div>}
+        {rows.length === 0 && <EmptyState title={t.empty} hint={t.emptyHint} action={create} />}
         {rows.map((r) => {
           const hold = requestHoldLine(
             {

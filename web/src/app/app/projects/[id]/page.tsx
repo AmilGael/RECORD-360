@@ -444,6 +444,7 @@ export default async function ProjectPage({
           bloquesTitle: P.bloquesTitle, bloqueCard: P.bloqueCard, openBloque: P.openBloque, ungrouped: P.ungrouped, newSegment: P.newSegment, addSegment: P.addSegment, deleteBloque: P.deleteBloque, deleteBloqueConfirm: P.deleteBloqueConfirm, yes: P.yes, no: P.no,
           blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock,
           newBloque: P.newBloque, add: P.add, close: P.panelClose,
+          emptyBlocks: P.emptyBlocks, emptyBlocksHint: P.emptyBlocksHint, emptyBlocksView: P.emptyBlocksView,
         }}
       />
       <ObraSearch
@@ -462,7 +463,7 @@ export default async function ProjectPage({
         items={mediaItems}
         page={mediaPage}
         hasMore={mediaHasMore}
-        t={{ mediaTitle: P.mediaTitle, mediaFotos: P.mediaFotos, mediaVideos: P.mediaVideos, mediaDocumentos: P.mediaDocumentos, mediaAudio: P.mediaAudio, mediaEmpty: P.mediaEmpty, older: t.pager.older, newer: t.pager.newer }}
+        t={{ mediaTitle: P.mediaTitle, mediaFotos: P.mediaFotos, mediaVideos: P.mediaVideos, mediaDocumentos: P.mediaDocumentos, mediaAudio: P.mediaAudio, mediaEmpty: P.mediaEmpty, mediaEmptyHint: P.mediaEmptyHint, mediaEmptyAction: P.mediaEmptyAction, older: t.pager.older, newer: t.pager.newer }}
       />
     </>
   );

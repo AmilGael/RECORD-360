@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { FileText, Mic } from "@/components/icons";
 
 export type MediaItem = { id: string; url: string; label: string; date: string; kind: "image" | "video" | "pdf" | "audio" | "doc"; thumbUrl?: string };
 
-type T = { mediaTitle: string; mediaFotos: string; mediaVideos: string; mediaDocumentos: string; mediaAudio: string; mediaEmpty: string; older: string; newer: string };
+type T = { mediaTitle: string; mediaFotos: string; mediaVideos: string; mediaDocumentos: string; mediaAudio: string; mediaEmpty: string; mediaEmptyHint: string; mediaEmptyAction: string; older: string; newer: string };
 
 const TABS = ["fotos", "videos", "documentos", "audio"] as const;
 export type MediaTab = (typeof TABS)[number];
@@ -29,7 +30,13 @@ export function MediaGalleries({ projectId, tab, items, page, hasMore, t }: {
           <Link key={mt} href={href(mt)} className={`tab ${tab === mt ? "is-on" : ""}`}>{labels[mt]}</Link>
         ))}
       </div>
-      {items.length === 0 && <div className="repo-list-empty">{t.mediaEmpty}</div>}
+      {items.length === 0 && (
+        <EmptyState
+          title={t.mediaEmpty}
+          hint={t.mediaEmptyHint}
+          action={{ href: `/app/projects/${projectId}`, label: t.mediaEmptyAction }}
+        />
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 10 }}>
         {items.map((m) => (
           <a key={`${m.kind}-${m.id}`} href={m.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", color: "inherit" }}>

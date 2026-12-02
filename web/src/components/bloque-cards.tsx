@@ -4,6 +4,7 @@ import { InlineActionForm } from "@/components/inline-action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { DeleteSegmentButton } from "@/components/delete-segment-button";
 import { BloqueLabel } from "@/components/bloque-label";
+import { EmptyState } from "@/components/empty-state";
 import { NewBloqueSheet } from "@/components/new-record-sheets";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 
@@ -14,6 +15,7 @@ type T = {
   newSegment: string; addSegment: string; deleteBloque: string; deleteBloqueConfirm: string; yes: string; no: string;
   blockClosed: string; closeBlock: string; reopenBlock: string;
   newBloque: string; add: string; close: string;
+  emptyBlocks: string; emptyBlocksHint: string; emptyBlocksView: string;
 };
 
 export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwner, t }: {
@@ -24,10 +26,18 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
   isOwner: boolean;
   t: T;
 }) {
+  const newBloque = <NewBloqueSheet projectId={projectId} t={{ newBloque: t.newBloque, newSegment: t.newSegment, add: t.add, close: t.close }} />;
   return (
     <div style={{ marginTop: 16 }}>
       <div className="kicker" style={{ marginBottom: 10 }}>{t.bloquesTitle}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 12 }}>
+      {bloques.length === 0 && (
+        <EmptyState
+          title={t.emptyBlocks}
+          hint={t.emptyBlocksHint}
+          action={canEdit ? newBloque : { href: `/app/projects/${projectId}`, label: t.emptyBlocksView }}
+        />
+      )}
+      {(bloques.length > 0 || ungroupedCount > 0) && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 12 }}>
         {bloques.map((b) => {
           const isClosed = Boolean(b.closedAt);
           return (
@@ -72,8 +82,8 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
             <div className="mono text-steel" style={{ fontSize: "0.72rem" }}>{ungroupedCount} {t.bloqueCard}</div>
           </Link>
         )}
-        {canEdit && <NewBloqueSheet projectId={projectId} t={{ newBloque: t.newBloque, newSegment: t.newSegment, add: t.add, close: t.close }} />}
-      </div>
+        {canEdit && bloques.length > 0 && newBloque}
+      </div>}
     </div>
   );
 }
