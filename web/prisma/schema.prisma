@@ -429,6 +429,8 @@ model Notification {
   body      String?
   link      String?
   readAt    DateTime?
+  // "Hecho": cleared from the inbox, kept in the table.
+  doneAt    DateTime?
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt])

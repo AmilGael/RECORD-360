@@ -3,10 +3,11 @@ import { prisma } from "@/lib/db";
 import { getDict } from "@/i18n/server";
 import Link from "next/link";
 import type { NotificationSeverity, Role } from "@prisma/client";
-import { markAllNotificationsRead } from "@/app/actions/notifications";
 import { projectAccessWhere } from "@/lib/authz/projects";
 import { EVENT_KEYS, type EventKey } from "@/lib/notifications/events";
-import { getNotificationSections } from "@/lib/notifications/sections";
+import { countUnreadByLane, getNotificationSections } from "@/lib/notifications/sections";
+import { notificationsHref } from "@/lib/notifications/href";
+import { laneOfEvent, type Lane } from "@/lib/work/action-rules";
 import { FiltersSheet } from "@/components/filters-sheet";
 import { BackButton } from "@/components/back-button";
 import { NotificationsBoard } from "@/components/notifications-board";
@@ -16,7 +17,7 @@ const SEVERITIES = ["SUCCESS", "IMPORTANT", "CRITICAL"] as const;
 const PAGE_SIZE = 25;
 
 type SearchParams = {
-  q?: string; status?: string; projectId?: string; type?: string; severity?: string; from?: string; to?: string; up?: string; rp?: string;
+  lane?: string; q?: string; status?: string; projectId?: string; type?: string; severity?: string; from?: string; to?: string; up?: string; rp?: string;
 };
 
 function parsePage(raw: string | undefined): number {
@@ -36,11 +37,18 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
-  const status: "unread" | "read" | undefined = sp.status === "unread" || sp.status === "read" ? sp.status : undefined;
+  const status: "unread" | "read" | "done" | undefined =
+    sp.status === "unread" || sp.status === "read" || sp.status === "done" ? sp.status : undefined;
   const projectId = sp.projectId || undefined;
   const type: EventKey | undefined = sp.type && (EVENT_KEYS as readonly string[]).includes(sp.type) ? (sp.type as EventKey) : undefined;
   const severity: NotificationSeverity | undefined =
     sp.severity && (SEVERITIES as readonly string[]).includes(sp.severity) ? (sp.severity as NotificationSeverity) : undefined;
+  // A type or severity filter names its own lane, so it can never come up
+  // empty for sitting in the other one.
+  const lane: Lane = type
+    ? laneOfEvent(type)
+    : severity === "CRITICAL" || sp.lane !== "activity" ? "action" : "activity";
+  const laneParam = lane === "activity" ? "activity" : undefined;
   const from = parseDayBound(sp.from, "start");
   const to = parseDayBound(sp.to, "end");
   const unreadPage = parsePage(sp.up);
@@ -48,15 +56,20 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const hasActiveFilters = Boolean(q || status || projectId || type || severity || from || to);
   const hasExtraFilters = Boolean(q || projectId || type || severity || from || to);
 
-  const [sections, unreadTotal, projects] = await Promise.all([
+  const [sections, unreadByLane, projects] = await Promise.all([
     getNotificationSections(
       userId,
-      { q: q || undefined, status, projectId, type, severity, from, to },
+      { lane, q: q || undefined, status, projectId, type, severity, from, to },
       { unreadPage, readPage, pageSize: PAGE_SIZE },
     ),
-    prisma.notification.count({ where: { userId, readAt: null } }),
+    countUnreadByLane(userId),
     prisma.project.findMany({ where: projectAccessWhere(sessionUser), select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
+  // Switching lanes keeps the filters that make sense in both.
+  const laneHref = (to: Lane) => notificationsHref({
+    lane: to === "activity" ? "activity" : undefined,
+    q: q || undefined, status, projectId, from: sp.from || undefined, to: sp.to || undefined,
+  });
 
   return (
     <div className="reveal" style={{ maxWidth: 720, margin: "0 auto" }}>
@@ -66,11 +79,13 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
       <FiltersSheet title={F.sheetTitle}>
         <form action="/app/notifications" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16, alignItems: "center" }}>
+          {laneParam && <input type="hidden" name="lane" value={laneParam} />}
           <input type="text" name="q" defaultValue={sp.q ?? ""} placeholder={F.searchPlaceholder} className="input" style={{ flex: "1 1 220px" }} />
           <select name="status" defaultValue={sp.status ?? ""} className="input" aria-label={F.statusLabel}>
             <option value="">{F.statusAll}</option>
             <option value="unread">{F.statusUnread}</option>
             <option value="read">{F.statusRead}</option>
+            <option value="done">{F.statusDone}</option>
           </select>
           <select name="projectId" defaultValue={sp.projectId ?? ""} className="input" aria-label={F.projectLabel}>
             <option value="">{F.projectAll}</option>
@@ -94,23 +109,21 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           <input type="date" name="to" defaultValue={sp.to ?? ""} aria-label={F.toLabel} className="input" />
           <button type="submit" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.apply}</button>
           {hasActiveFilters && (
-            <Link href="/app/notifications" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.clear}</Link>
+            <Link href={notificationsHref({ lane: laneParam })} className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.clear}</Link>
           )}
         </form>
       </FiltersSheet>
 
-      {unreadTotal > 0 && (
-        <form action={markAllNotificationsRead} style={{ marginBottom: 16 }}>
-          <button type="submit" className="btn btn-ghost" style={{ fontSize: "0.82rem", padding: "0.45rem 0.9rem" }}>
-            {N.markAllRead}
-          </button>
-        </form>
-      )}
-
       <NotificationsBoard
-        data={sections}
+        key={lane}
+        data={{ unread: sections.unread, read: sections.read }}
+        pinned={sections.pinned}
+        lane={lane}
+        laneHrefs={{ action: laneHref("action"), activity: laneHref("activity") }}
+        unreadByLane={unreadByLane}
         pageSize={PAGE_SIZE}
         query={{
+          lane: laneParam,
           q: q || undefined,
           status,
           projectId,
@@ -125,13 +138,25 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         hasExtraFilters={hasExtraFilters}
         lang={lang}
         labels={{
+          lanesLabel: N.lanesLabel,
+          laneAction: N.laneAction,
+          laneActivity: N.laneActivity,
+          markAllRead: N.markAllRead,
+          pinnedSection: N.pinnedSection,
           unreadSection: N.unreadSection,
           readSection: N.readSection,
-          unreadCaughtUp: N.unreadCaughtUp,
+          doneSection: N.doneSection,
+          unreadCaughtUp: lane === "action" ? N.actionCaughtUp : N.unreadCaughtUp,
           readEmpty: N.readEmpty,
+          doneEmpty: N.doneEmpty,
           noResults: F.noResults,
-          markRead: N.markRead,
-          unread: N.unread,
+          markReadSelected: N.markReadSelected,
+          done: N.done,
+          select: N.select,
+          selectedOne: N.selectedOne,
+          selectedMany: N.selectedMany,
+          rollup: N.rollup,
+          ungrouped: t.project.ungrouped,
           unreadPager: N.unreadPager,
           readPager: N.readPager,
           pager: t.pager,

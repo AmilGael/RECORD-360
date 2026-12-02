@@ -140,8 +140,10 @@ test.describe("record cards and notifications", () => {
       test(`show GMT-4 times (${lang}, ${theme})`, async ({ page }, info) => {
         await prepare(page, lang, theme);
         await loginAs(page, "admin");
-        await page.goto("/app/notifications");
+        await page.goto("/app/notifications?lane=activity");
         await expect(page.getByRole("heading", { level: 1, name: t.notifications.title })).toBeVisible();
+        // A screenshot taken before hydration edits input styles and React reports a mismatch.
+        await page.waitForLoadState("networkidle");
         const firstTime = page.locator(".row").first().locator("p.text-steel").last();
         await expect(firstTime).toContainText("GMT-4");
         await page.screenshot({ path: shot(`notifications-${lang}-${theme}`, info), fullPage: true });

@@ -1,6 +1,7 @@
+import { Prisma } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { buildNotificationWhere } from "@/lib/notifications/query";
+import { notificationWhereSql, type NotificationFilters } from "@/lib/notifications/query";
 import { getNotificationSections } from "@/lib/notifications/sections";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { parseDayBound } from "@/lib/time/zone";
@@ -51,9 +52,16 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("buildNotificationWhere", () => {
+/** Every row the sections' WHERE clause matches, oldest first. */
+function matching(id: string, f: NotificationFilters) {
+  return prisma.$queryRaw<{ id: string; userId: string; title: string; projectId: string | null }[]>(
+    Prisma.sql`SELECT id, "userId", title, "projectId" FROM "Notification" WHERE ${notificationWhereSql(id, f)} ORDER BY "createdAt" ASC, id ASC`,
+  );
+}
+
+describe("notificationWhereSql", () => {
   it("scopes strictly to the requesting user (tenant/user isolation)", async () => {
-    const rows = await prisma.notification.findMany({ where: buildNotificationWhere(userId, {}) });
+    const rows = await matching(userId, {});
     expect(rows.length).toBe(6);
     expect(rows.every((r) => r.userId === userId)).toBe(true);
   });
@@ -74,40 +82,38 @@ describe("buildNotificationWhere", () => {
   });
 
   it("filters by unread/read status", async () => {
-    const unread = await prisma.notification.findMany({ where: buildNotificationWhere(userId, { status: "unread" }) });
+    const unread = await matching(userId, { status: "unread" });
     expect(unread.some((r) => r.title === "Solicitud SC-1 creada")).toBe(false);
 
-    const read = await prisma.notification.findMany({ where: buildNotificationWhere(userId, { status: "read" }) });
+    const read = await matching(userId, { status: "read" });
     expect(read.map((r) => r.title)).toEqual(["Solicitud SC-1 creada"]);
   });
 
   it("filters by projectId", async () => {
-    const rows = await prisma.notification.findMany({ where: buildNotificationWhere(userId, { projectId: projectB }) });
+    const rows = await matching(userId, { projectId: projectB });
     expect(rows.every((r) => r.projectId === projectB)).toBe(true);
     expect(rows.length).toBe(2);
   });
 
   it("filters by severity", async () => {
-    const rows = await prisma.notification.findMany({ where: buildNotificationWhere(userId, { severity: "CRITICAL" }) });
+    const rows = await matching(userId, { severity: "CRITICAL" });
     expect(rows.map((r) => r.title)).toEqual(["Solicitud legada SC-0 creada"]);
   });
 
   it("matches legacy cambio.created rows when filtering by the canonical request.created key", async () => {
-    const rows = await prisma.notification.findMany({ where: buildNotificationWhere(userId, { type: "request.created" }) });
+    const rows = await matching(userId, { type: "request.created" });
     const titles = rows.map((r) => r.title).sort();
     expect(titles).toEqual(["Solicitud SC-1 creada", "Solicitud legada SC-0 creada"].sort());
   });
 
   it("does not cross-match an unrelated canonical key against the legacy alias", async () => {
-    const rows = await prisma.notification.findMany({ where: buildNotificationWhere(userId, { type: "block.created" }) });
+    const rows = await matching(userId, { type: "block.created" });
     expect(rows.map((r) => r.title)).toEqual(["Bloque Norte creado"]);
   });
 
   it("filters by date range (from/to)", async () => {
     const day = 86_400_000;
-    const rows = await prisma.notification.findMany({
-      where: buildNotificationWhere(userId, { from: new Date(Date.now() - 3.5 * day), to: new Date(Date.now() - 0.5 * day) }),
-    });
+    const rows = await matching(userId, { from: new Date(Date.now() - 3.5 * day), to: new Date(Date.now() - 0.5 * day) });
     const titles = rows.map((r) => r.title).sort();
     expect(titles).toEqual(["Bloque Norte creado", "Partida X concluida", "Solicitud SC-1 creada"].sort());
   });
@@ -132,36 +138,29 @@ describe("buildNotificationWhere", () => {
     });
 
     it("includes 23:30 local on the 'to' day and excludes 00:10 local the next day", async () => {
-      const rows = await prisma.notification.findMany({
-        where: buildNotificationWhere(dayUserId, { from: parseDayBound("2026-03-10", "start"), to: parseDayBound("2026-03-10", "end") }),
-        orderBy: { createdAt: "asc" },
-      });
+      const rows = await matching(dayUserId, { from: parseDayBound("2026-03-10", "start"), to: parseDayBound("2026-03-10", "end") });
       expect(rows.map((r) => r.title)).toEqual(["00:10 del día", "23:30 del día"]);
     });
   });
 
   it("combines filters (AND) rather than only the last one applied", async () => {
-    const rows = await prisma.notification.findMany({ where: buildNotificationWhere(userId, { projectId: projectB, severity: "IMPORTANT" }) });
+    const rows = await matching(userId, { projectId: projectB, severity: "IMPORTANT" });
     expect(rows.map((r) => r.title)).toEqual(["Solicitud SC-1 creada"]);
   });
 
-  it("paginates correctly at page boundaries (take/skip), matching total count", async () => {
-    const where = buildNotificationWhere(userId, {});
-    const total = await prisma.notification.count({ where });
-    const page1 = await prisma.notification.findMany({ where, orderBy: { createdAt: "desc" }, take: 2, skip: 0 });
-    const page2 = await prisma.notification.findMany({ where, orderBy: { createdAt: "desc" }, take: 2, skip: 2 });
-    const page3 = await prisma.notification.findMany({ where, orderBy: { createdAt: "desc" }, take: 2, skip: 4 });
-    expect(total).toBe(6);
-    expect(page1.length + page2.length + page3.length).toBe(6);
+  it("paginates correctly at page boundaries, matching total count", async () => {
+    const pages = await Promise.all([1, 2, 3].map((n) =>
+      getNotificationSections(userId, { status: "unread" }, { unreadPage: n, readPage: 1, pageSize: 2 })));
+    expect(pages[0].unread.total).toBe(5);
+    const ids = pages.flatMap((p) => p.unread.items.map((r) => r.id));
+    expect(ids).toHaveLength(5);
     // No overlap across pages.
-    const ids = [...page1, ...page2, ...page3].map((r) => r.id);
-    expect(new Set(ids).size).toBe(6);
+    expect(new Set(ids).size).toBe(5);
   });
 });
 
-// A text query takes the SQL path (notificationWhereSql), so each filter is
-// checked there too, not only through buildNotificationWhere.
-describe("getNotificationSections with text: every filter on the SQL path", () => {
+// The same filters through the sections the page renders.
+describe("getNotificationSections with text: every filter", () => {
   const page = { unreadPage: 1, readPage: 1, pageSize: 25 };
   const titles = (s: Awaited<ReturnType<typeof getNotificationSections>>) =>
     [...s.unread.items, ...s.read.items].map((n) => n.title).sort();

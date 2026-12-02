@@ -207,12 +207,13 @@ for (const lang of langs) {
     await page.goto("/app/pending?kind=reminder");
     await settle(page);
     await resolvePendingRow(page, t, page.locator(".row").filter({ hasText: text }));
-    await page.goto("/app/notifications");
+    await page.goto("/app/notifications?lane=activity");
     await settle(page);
     await page.getByRole("link", { name: new RegExp(PARTIDA) }).first().click();
     await expect(page).toHaveURL(/\/app\/partidas\//);
     await settle(page);
     await volver(page, t);
     expect(new URL(page.url()).pathname).toBe("/app/notifications");
+    expect(new URL(page.url()).searchParams.get("lane")).toBe("activity");
   });
 }

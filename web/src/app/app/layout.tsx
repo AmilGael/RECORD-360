@@ -11,6 +11,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarDrawer } from "@/components/sidebar-drawer";
 import { NavTrail } from "@/components/nav-trail";
 import { countPendingItems } from "@/lib/notifications/pending";
+import { countActionUnread } from "@/lib/notifications/sections";
 import { cookies } from "next/headers";
 // The /app look, scoped under .raphel-app so landing and auth screens keep globals.css.
 import "./raphel-app.css";
@@ -28,7 +29,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const theme = (await cookies()).get("r360_theme")?.value === "light" ? "light" : "dark";
 
   const [unread, activeProjects, archivedProjects, pendingCount] = await Promise.all([
-    prisma.notification.count({ where: { userId, readAt: null } }),
+    // Only "Requiere acción": completions and uploads must not drive the badge.
+    countActionUnread(userId),
     prisma.project.count({ where: { companyId, archivedAt: null } }),
     prisma.project.count({ where: { companyId, archivedAt: { not: null } } }),
     // R3 WS1: sidebar badge for the operational pending queue (/app/pending) —

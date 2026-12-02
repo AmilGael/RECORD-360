@@ -3,6 +3,7 @@
 // submit resets both to page 1. The legacy `page` param is never written.
 
 export type NotificationQuery = {
+  lane?: "activity";
   q?: string;
   status?: string;
   projectId?: string;
@@ -16,6 +17,7 @@ export type NotificationQuery = {
 
 export function notificationsHref(q: NotificationQuery): string {
   const params = new URLSearchParams();
+  if (q.lane) params.set("lane", q.lane);
   if (q.q) params.set("q", q.q);
   if (q.status) params.set("status", q.status);
   if (q.projectId) params.set("projectId", q.projectId);

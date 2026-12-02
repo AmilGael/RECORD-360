@@ -9,6 +9,10 @@ export type NotificationListItem = {
   severity: NotificationSeverity | null;
   createdAt: Date | string;
   readAt: Date | string | null;
+  /** Every notification behind this row; a rolled-up row has several. */
+  ids?: string[];
+  /** Completions of one block on one day, shown as a single row. */
+  rollup?: { block: string | null; project: string; partidas: number };
 };
 
 export type NotificationSection = {

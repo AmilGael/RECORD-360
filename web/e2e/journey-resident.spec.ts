@@ -75,7 +75,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function markAllRead(page: Page) {
-  await page.goto("/app/notifications");
+  await page.goto("/app/notifications?lane=activity");
   await page.waitForLoadState("networkidle");
   const markAll = page.getByRole("button", { name: t.notifications.markAllRead });
   if ((await markAll.count()) === 0) return;
@@ -180,7 +180,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   await expect(page.getByRole("heading", { level: 1, name: OBRA })).toBeVisible();
   await assertNoHorizontalOverflow(page, "obra after Volver");
 
-  await page.goto("/app/notifications");
+  await page.goto("/app/notifications?lane=activity");
   await page.waitForLoadState("networkidle");
   const unread = page.getByRole("region", { name: sectionName(t.notifications.unreadSection) });
   await expect(unread).toBeVisible();

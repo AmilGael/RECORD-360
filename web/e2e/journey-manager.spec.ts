@@ -126,9 +126,9 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   await loginAs(page, "resident");
   await page.goto("/app/notifications");
   await page.waitForLoadState("networkidle");
-  const unread = page.getByRole("region", { name: /^Sin leer/ });
-  await expect(unread).toBeVisible();
-  await expect(unread.getByRole("link").first()).toContainText(title);
+  // An unresolved critical alert is pinned above the unread and read lists.
+  const pinned = page.getByRole("region", { name: startsWith(t.notifications.pinnedSection.split(" (")[0]) });
+  await expect(pinned.getByRole("link").first()).toContainText(title);
   await shot(page, "resident-unread");
   await assertNoHorizontalOverflow(page, "Notificaciones");
 

@@ -145,7 +145,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .btn-danger-soft:hover { border-color: var(--state-blocked); }
 /* `.raphel-app .btn` outranks the compact sizes globals.css sets; restate them. */
 .raphel-app .btn-back { font-size: 0.74rem; }
-.raphel-app .notif-mark-read { font-size: 0.76rem; }
+.raphel-app .notif-done { font-size: 0.76rem; }
 .raphel-app .inline-edit .btn,
 .raphel-app .assignment-row .btn,
 .raphel-app .assignment-form .btn { font-size: 0.72rem; }

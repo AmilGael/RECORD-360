@@ -200,7 +200,7 @@ body {
   .btn, .tab, .sidebar-link, .sidebar-icon-button, .sidebar-signout,
   .space-link, .space-block, .input, select.input, .drawer-toggle,
   .tree-file, .panel-close, .planos-card, .planos-backfill, .planos-search-clear,
-  .notif-title, .notif-mark-read,
+  .notif-title, .notif-done,
   .analitica-data summary, .analitica-partidas-more summary {
     min-height: 44px;
   }
@@ -438,13 +438,22 @@ body {
 .notif-title { color: var(--ink); text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; }
 .notif-row.is-read .notif-title { font-weight: 400; color: var(--ink-soft); }
 .notif-row.is-read:hover .notif-title { color: var(--ink); }
-.notif-unread-tag {
-  margin-left: 6px; font-family: var(--font-mono), monospace; font-size: 0.62rem;
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink);
-  /* Small rust type on slate fails 4.5:1; the rust underline is the mark. */
-  box-shadow: inset 0 -2px 0 var(--accent);
+.notif-row.notif-row { align-items: flex-start; }
+.notif-pinned .notif-row { border-left: 3px solid var(--state-blocked); }
+.notif-select { display: inline-flex; align-items: flex-start; justify-content: center; flex: none; min-width: 28px; padding-top: 3px; cursor: pointer; }
+.notif-select input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.notif-done { flex: none; font-size: 0.76rem; padding: 0.3rem 0.65rem; }
+.notif-bulk {
+  position: sticky; top: 64px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 10px 0; padding: 8px 12px; background: var(--paper-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
 }
-.notif-mark-read { font-size: 0.76rem; padding: 0.3rem 0.65rem; }
+.notif-bulk > span { margin-right: auto; font-size: 0.8rem; }
+.notif-lanes .sidebar-pill { margin-left: 4px; }
+.notif-mark-all { margin: 14px 0 6px; }
+.notif-mark-all .btn { font-size: 0.82rem; padding: 0.45rem 0.9rem; }
+@media (pointer: coarse) {
+  .notif-select { min-width: 44px; min-height: 44px; padding-top: 12px; }
+}
 .notif-pager {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); flex-wrap: wrap;

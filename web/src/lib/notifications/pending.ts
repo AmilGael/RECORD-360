@@ -15,6 +15,7 @@
 import { NotificationSeverity, RequestKind } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
+import { openReminderWhere, openRequestWhere } from "@/lib/work/action-rules";
 
 export type PendingKind = "request" | "alert" | "reminder";
 
@@ -162,12 +163,9 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
 // Lightweight count for the sidebar badge (app/app/layout.tsx) — mirrors the
 // same scope/openness rules as loadPendingItems without the row/author fetch.
 export async function countPendingItems(user: SessionUser): Promise<number> {
-  const accessWhere = projectAccessWhere(user);
   const [openRequests, openReminders] = await Promise.all([
-    prisma.changeRequest.count({ where: { status: "OPEN", project: accessWhere } }),
-    prisma.registro.count({
-      where: { reminderDueAt: { not: null }, reminderResolvedAt: null, partida: { deletedAt: null, project: accessWhere } },
-    }),
+    prisma.changeRequest.count({ where: openRequestWhere(user) }),
+    prisma.registro.count({ where: openReminderWhere(user) }),
   ]);
   return openRequests + openReminders;
 }

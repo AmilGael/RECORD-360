@@ -25,23 +25,13 @@ function sectionName(template: string, count: number | string = "\\d+") {
   return new RegExp(`^${escapeRe(template).replace("\\{count\\}", countSource)}$`);
 }
 
-async function openDrawerIfNeeded(page: Page, t: (typeof dictionaries)["es"]) {
-  const openMenu = page.getByRole("button", { name: t.sidebar.openMenu });
-  if (await openMenu.isVisible()) await openMenu.click();
-}
-
-async function closeDrawerIfNeeded(page: Page, t: (typeof dictionaries)["es"]) {
-  const closeMenu = page.getByRole("button", { name: t.sidebar.closeMenu });
-  if (await closeMenu.isVisible()) await closeMenu.click();
-}
-
-async function sidebarUnread(page: Page, t: (typeof dictionaries)["es"]): Promise<number> {
-  await openDrawerIfNeeded(page, t);
-  const link = page.getByRole("link", { name: new RegExp(`^${escapeRe(t.nav.notifications)}`) });
-  const pill = link.locator(".sidebar-pill");
-  const n = (await pill.count()) === 0 ? 0 : Number((await pill.textContent())?.trim());
-  await closeDrawerIfNeeded(page, t);
-  return n;
+/** Unread rows counted on the "Actividad" lane tab (reminders live there). */
+async function activityUnread(page: Page, t: (typeof dictionaries)["es"]): Promise<number> {
+  const tab = page.getByRole("navigation", { name: t.notifications.lanesLabel })
+    .getByRole("link", { name: new RegExp(`^${escapeRe(t.notifications.laneActivity)}`) });
+  await expect(tab).toBeVisible();
+  const pill = tab.locator(".sidebar-pill");
+  return (await pill.count()) === 0 ? 0 : Number((await pill.textContent())?.trim());
 }
 
 async function settle(page: Page) {
@@ -49,7 +39,7 @@ async function settle(page: Page) {
 }
 
 async function markAllRead(page: Page, t: (typeof dictionaries)["es"]) {
-  await page.goto("/app/notifications");
+  await page.goto("/app/notifications?lane=activity");
   await settle(page);
   const markAll = page.getByRole("button", { name: t.notifications.markAllRead });
   if ((await markAll.count()) === 0) return;
@@ -123,7 +113,7 @@ for (const lang of langs) {
       await expect(unreadLink).toHaveCount(2);
       await page.screenshot({ path: shot("unread"), fullPage: true });
 
-      const badgeBefore = await sidebarUnread(page, t);
+      const badgeBefore = await activityUnread(page, t);
       expect(badgeBefore).toBeGreaterThanOrEqual(2);
 
       await stampWindow(page);
@@ -143,7 +133,7 @@ for (const lang of langs) {
       await expect(readRegion.getByRole("link", { name: TITLE }).first()).toBeVisible();
       await page.screenshot({ path: shot("after-back"), fullPage: true });
 
-      await expect.poll(async () => sidebarUnread(page, t)).toBe(badgeBefore - 1);
+      await expect.poll(async () => activityUnread(page, t)).toBe(badgeBefore - 1);
     });
   }
 
@@ -159,7 +149,7 @@ for (const lang of langs) {
     await expect(unread).toBeVisible({ timeout: 30_000 });
     const unreadLink = unread.getByRole("link", { name: TITLE });
     await expect(unreadLink).toHaveCount(1);
-    const badgeBefore = await sidebarUnread(page, t);
+    const badgeBefore = await activityUnread(page, t);
 
     await stampWindow(page);
     const markReadPost = page.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
@@ -176,7 +166,7 @@ for (const lang of langs) {
     const readRegion = page.getByRole("region", { name: sectionName(t.notifications.readSection) });
     await expect(page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 0) })).toBeVisible();
     await expect(readRegion.getByRole("link", { name: TITLE }).first()).toBeVisible();
-    await expect.poll(async () => sidebarUnread(page, t)).toBe(badgeBefore - 1);
+    await expect.poll(async () => activityUnread(page, t)).toBe(badgeBefore - 1);
   });
 
   test(`middle-click does not mark an unread title read (${lang})`, async ({ page }, info) => {
@@ -191,7 +181,7 @@ for (const lang of langs) {
     await expect(unread).toBeVisible({ timeout: 30_000 });
     const unreadLink = unread.getByRole("link", { name: TITLE });
     await expect(unreadLink).toHaveCount(1);
-    const badgeBefore = await sidebarUnread(page, t);
+    const badgeBefore = await activityUnread(page, t);
 
     const extraPage = page.context().waitForEvent("page", { timeout: 5_000 }).catch(() => null);
     await unreadLink.click({ button: "middle" });
@@ -201,6 +191,6 @@ for (const lang of langs) {
     await page.reload();
     await settle(page);
     await expect(page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 1) }).getByRole("link", { name: TITLE })).toHaveCount(1);
-    expect(await sidebarUnread(page, t)).toBe(badgeBefore);
+    expect(await activityUnread(page, t)).toBe(badgeBefore);
   });
 }
