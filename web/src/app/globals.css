@@ -30,6 +30,8 @@ outline, concluded = chalk plane, danger = rust band).
   --steel: #545E65;
   --accent: #C24A2A;
   --accent-deep: #A83D20;
+  /* Accent as small text. --accent and --accent-deep are fills. */
+  --accent-text: #922a0c;
   --state-active: #2f6d52;
   --state-active-bg: rgba(47, 109, 82, 0.12);
   --state-merged: #4d5a8a;
@@ -61,6 +63,8 @@ body[data-theme="dark"] {
   --steel: #A0AAB1;
   --accent: #C34E2D;
   --accent-deep: #C24A2A;
+  /* 4.5:1 or better on all three night planes and on an accent tint over them. */
+  --accent-text: #ff906d;
   --state-active: #7fae90;
   --state-active-bg: rgba(127, 174, 144, 0.14);
   --state-merged: #8d9ac4;
@@ -1342,7 +1346,7 @@ body {
 .lp-night {
   --paper: #1E2328; --paper-2: #2A3138; --paper-3: #343C44;
   --ink: #F2F1EC; --ink-soft: #C9CCC9; --steel: #A0AAB1;
-  --accent: #C34E2D; --accent-deep: #C24A2A;
+  --accent: #C34E2D; --accent-deep: #C24A2A; --accent-text: #ff906d;
   --line: rgba(242, 241, 236, 0.14); --line-strong: rgba(242, 241, 236, 0.30);
   --grid: rgba(242, 241, 236, 0.035);
   --shadow-soft: 2px 2px 0 rgba(0, 0, 0, 0.30);
