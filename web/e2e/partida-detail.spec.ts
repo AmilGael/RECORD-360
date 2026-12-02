@@ -7,7 +7,7 @@ import { dictionaries } from "../src/i18n/dictionaries";
 for (const lang of ["es", "en"] as const) {
   const t = dictionaries[lang];
   for (const theme of ["dark", "light"] as const) {
-    test(`partida layout and archive confirmation (${lang}, ${theme})`, async ({ page }, info) => {
+    test(`partida layout, archive confirmation and signature form (${lang}, ${theme})`, async ({ page }, info) => {
       const phone = info.project.name === "phone";
       if (!phone) await page.setViewportSize({ width: 1440, height: 900 });
       await setLang(page, lang);
@@ -45,6 +45,16 @@ for (const lang of ["es", "en"] as const) {
       await expect(dialog).toBeHidden();
       await page.keyboard.press("Escape");
       await page.screenshot({ path: `e2e/artifacts/partida-detail/page-${lang}-${theme}-${info.project.name}.png` });
+      const password = rail.getByLabel(t.signatures.password);
+      const form = rail.locator("form").filter({ has: page.getByLabel(t.signatures.password) });
+      await expect(form).toHaveCSS("border-top-width", "1px");
+      await expect(password).toHaveAttribute("type", "password");
+      await expect(password).toHaveCSS("border-top-width", "1px");
+      await expect(form.getByLabel(t.signatures.statement)).toBeVisible();
+      const sign = form.getByRole("button", { name: t.signatures.sign, exact: true });
+      await expect(sign).toHaveClass(/btn-ghost/);
+      await sign.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `e2e/artifacts/partida-detail/signature-${lang}-${theme}-${info.project.name}.png` });
     });
   }
 }

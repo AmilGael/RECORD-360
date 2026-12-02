@@ -531,3 +531,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
   }
   .raphel-app .partida-capture-bar .btn { flex-direction: column; gap: 2px; }
 }
+
+/* ---------- partida signatures ---------- */
+.raphel-app .partida-signature-form { display: grid; gap: 8px; margin-top: 10px; padding: 12px; }
+.raphel-app .partida-signature-form .btn { min-height: 44px; justify-self: start; }
