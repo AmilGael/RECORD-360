@@ -1,40 +1,56 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
-import { createInforme, type InformeResult } from "@/app/actions/informes";
+import { useRouter } from "next/navigation";
+import type { InformeStatus } from "@prisma/client";
+import type { Dict } from "@/i18n/dictionaries";
+import { createInforme, retryInforme, type InformeResult } from "@/app/actions/informes";
 import { SubmitButton } from "@/components/submit-button";
 import { FileText } from "@/components/icons";
+import { INFORME_JOB_TIMEOUT_MS } from "@/lib/informes/timeout";
 
 type InformeRow = {
   id: string; brief: string; createdAt: string; requesterName: string; scopeLabel: string; archetypeLabel: string;
-  status: "PENDING" | "READY" | "FAILED"; errorMessage: string | null;
+  status: InformeStatus; errorMessage: string | null; startedAt: number; canRetry: boolean;
 };
 type Option = { id: string; name: string };
-type ArchetypeDict = { label: string; owner: string; senior: string; personal: string; legacy: string; required: string };
-
-type T = {
-  title: string; hint: string; brief: string; briefPlaceholder: string;
-  scope: string; scopeProject: string; scopeSegment: string; scopePartida: string;
-  from: string; to: string; generate: string; generating: string;
-  missingFirma: string; goToEquipo: string; empty: string; requestedBy: string; downloadPdf: string;
-  reportSection: string; reportHint: string; downloadReport: string; noSealNotice: string;
-  backgroundNote: string; statusGenerating: string; statusFailed: string; alreadyGenerating: string;
-};
+type T = Dict["informes"];
 
 const ARCHETYPE_OPTIONS = ["OWNER", "SENIOR_MANAGEMENT", "PERSONAL_FEEDBACK"] as const;
 
-export function InformesTab({ projectId, segments, partidas, informes, t, archetypes, hasCompanySeal = true }: {
+export function InformesTab({ projectId, segments, partidas, informes, t, archetypes, now, hasCompanySeal = true }: {
   projectId: string;
   segments: Option[];
   partidas: Option[];
   informes: InformeRow[];
   t: T;
-  archetypes: ArchetypeDict;
+  archetypes: Dict["archetypes"];
+  now: number;
   /** Server-computed for every role. Without a seal neither AI generation nor
    * PDF export is permitted, preventing persisted-but-unexportable informes. */
   hasCompanySeal?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<InformeResult | null, FormData>(createInforme, null);
+  const router = useRouter();
+  const deadline = informes.reduce((next, job) => (
+    job.status === "PENDING" || job.status === "QUEUED"
+      ? Math.min(next, job.startedAt + INFORME_JOB_TIMEOUT_MS)
+      : next
+  ), Infinity);
+  const [clock, setClock] = useState(now);
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    const receivedAt = performance.now();
+    const tick = window.setInterval(() => setClock(now + performance.now() - receivedAt), 1_000);
+    const poll = window.setInterval(() => router.refresh(), 10_000);
+    const timeout = window.setTimeout(() => router.refresh(), Math.max(0, deadline - now));
+    return () => {
+      window.clearInterval(tick);
+      window.clearInterval(poll);
+      window.clearTimeout(timeout);
+    };
+  }, [deadline, now, router]);
+
   const archetypeLabels: Record<(typeof ARCHETYPE_OPTIONS)[number], string> = {
     OWNER: archetypes.owner, SENIOR_MANAGEMENT: archetypes.senior, PERSONAL_FEEDBACK: archetypes.personal,
   };
@@ -99,7 +115,7 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
         {pending && (
           <p role="status" className="mono text-steel" style={{ fontSize: "0.72rem", margin: 0 }}>{t.backgroundNote}</p>
         )}
-        {!pending && state?.ok && state.status === "PENDING" && (
+        {!pending && state?.ok && state.status !== "READY" && (
           <p role="status" className="mono text-steel" style={{ fontSize: "0.72rem", margin: 0 }}>{t.alreadyGenerating}</p>
         )}
         {state && !state.ok && (
@@ -116,30 +132,52 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
       {/* History */}
       <div className="repo-list">
         {informes.length === 0 && <div className="repo-list-empty">{t.empty}</div>}
-        {informes.map((i) => (
-          <div key={i.id} className="cr-row" style={{ justifyContent: "space-between" }}>
-            <span className="cr-main">
-              <span className="cr-title">{i.brief.length > 90 ? `${i.brief.slice(0, 90)}…` : i.brief}</span>
-              <span className="cr-meta">{i.scopeLabel} · {i.archetypeLabel} · {t.requestedBy} {i.requesterName} · {i.createdAt}</span>
-              {i.status === "FAILED" && i.errorMessage && (
-                <span className="cr-meta" style={{ color: "var(--accent-text, var(--accent-deep))" }}>{i.errorMessage}</span>
-              )}
-            </span>
-            {/* target=_blank pairs with the PDF route's `inline` disposition:
-                the informe opens in its own tab and the informes list stays
-                put. Same-origin link, but rel=noopener stays as belt-and-braces. */}
-            {i.status === "READY" ? (
-              <a href={`/api/informes/${i.id}/pdf`} target="_blank" rel="noopener noreferrer" className="mono" style={{ fontSize: 12, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none", border: "1px solid var(--line-strong)", borderRadius: "var(--radius-sm)", padding: "6px 10px", maxWidth: "100%", lineHeight: 1.25, overflowWrap: "anywhere" }}>
-                {t.downloadPdf}
-              </a>
-            ) : (
-              <span className="mono text-steel" style={{ fontSize: 12, border: "1px dashed var(--line-strong)", borderRadius: "var(--radius-sm)", padding: "6px 10px", maxWidth: "100%", lineHeight: 1.25, overflowWrap: "anywhere" }}>
-                {i.status === "PENDING" ? t.statusGenerating : t.statusFailed}
-              </span>
-            )}
-          </div>
+        {informes.map((job) => (
+          <InformeHistoryRow key={job.id} job={job} t={t} clock={Math.max(now, clock)} />
         ))}
       </div>
+    </div>
+  );
+}
+
+function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: number }) {
+  const [state, action, pending] = useActionState(retryInforme, null);
+  const elapsed = Math.floor(Math.max(0, clock - job.startedAt) / 1_000);
+  const minutes = Math.floor(elapsed / 60);
+  const seconds = String(elapsed % 60).padStart(2, "0");
+  const status = {
+    QUEUED: t.statusQueued,
+    PENDING: clock - job.startedAt >= INFORME_JOB_TIMEOUT_MS ? t.statusChecking : `${t.statusGenerating} · ${minutes}:${seconds}`,
+    READY: t.statusReady,
+    FAILED: t.statusFailed,
+  }[job.status];
+
+  return (
+    <div className="cr-row" style={{ flexWrap: "wrap", justifyContent: "space-between" }}>
+      <div className="cr-main" style={{ flexBasis: 190 }}>
+        <span className="cr-title">{job.brief.length > 90 ? `${job.brief.slice(0, 90)}…` : job.brief}</span>
+        <span className="cr-meta">{job.scopeLabel} · {job.archetypeLabel} · {t.requestedBy} {job.requesterName} · {job.createdAt}</span>
+        <span className="cr-meta">
+          <strong>{status}</strong>
+          {job.status === "FAILED" && job.errorMessage && <> · {job.errorMessage}</>}
+        </span>
+        {state && !state.ok && (
+          <span role="alert" className="cr-meta" style={{ color: "var(--accent-text, var(--accent-deep))" }}>
+            {state.missingFirma ? <>{t.missingFirma} <Link href="/app/admin">{t.goToEquipo}</Link></> : state.error}
+          </span>
+        )}
+      </div>
+      {job.status === "READY" && (
+        <a href={`/api/informes/${job.id}/pdf`} download className="btn btn-ghost">
+          {t.downloadPdf}
+        </a>
+      )}
+      {job.canRetry && (
+        <form action={action}>
+          <input type="hidden" name="informeId" value={job.id} />
+          <SubmitButton className="btn btn-ghost">{pending ? t.statusGenerating : t.retry}</SubmitButton>
+        </form>
+      )}
     </div>
   );
 }

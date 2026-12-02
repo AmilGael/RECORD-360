@@ -1,4 +1,4 @@
-import type { NotificationSeverity } from "@prisma/client";
+import type { NotificationSeverity, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 export type NewNotification = {
@@ -13,7 +13,7 @@ export type NewNotification = {
   link?: string | null;
 };
 
-export async function createNotifications(items: NewNotification[]): Promise<void> {
+export async function createNotifications(items: NewNotification[], db: Pick<Prisma.TransactionClient, "notification"> = prisma): Promise<void> {
   if (items.length === 0) return;
-  await prisma.notification.createMany({ data: items });
+  await db.notification.createMany({ data: items });
 }

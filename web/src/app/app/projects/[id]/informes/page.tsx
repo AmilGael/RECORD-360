@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getDict } from "@/i18n/server";
 import { projectAccessWhere } from "@/lib/authz/projects";
 import { loadProject } from "@/lib/project/load";
+import { expireInformes } from "@/lib/informes/lifecycle";
 import { informeErrorText } from "@/lib/informes/error-text";
 import { formatTimestamp } from "@/lib/format/datetime";
 import { InformesTab } from "@/components/informes-tab";
@@ -21,14 +22,16 @@ export default async function InformesPage({ params }: { params: Promise<{ id: s
 
   const allPartidas = [...project.segments.flatMap((s) => s.partidas), ...project.partidas];
 
-  // R3 WS7 (Agent 4): +archetype select/mapping only — the archetype label
-  // needs to reach InformesTab's history list, and this query/mapping is where
-  // every other informe row field is already built.
+  await expireInformes(id, sessionUser.companyId, t);
+  const now = Date.now();
   const informeRows = await prisma.informe.findMany({
     where: { projectId: id, project: projectAccessWhere(sessionUser) },
     orderBy: { createdAt: "desc" },
     take: 30,
-    select: { id: true, brief: true, createdAt: true, requestedById: true, segmentId: true, partidaId: true, archetype: true, status: true, errorMessage: true },
+    select: {
+      id: true, brief: true, createdAt: true, requestedById: true, segmentId: true, partidaId: true,
+      archetype: true, status: true, errorMessage: true, startedAt: true, retry: { select: { id: true } },
+    },
   });
   const informeRequesterIds = [...new Set(informeRows.map((i) => i.requestedById))];
   const informeRequesters = informeRequesterIds.length
@@ -44,6 +47,7 @@ export default async function InformesPage({ params }: { params: Promise<{ id: s
   return (
     <InformesTab
       projectId={project.id}
+      now={now}
       segments={project.segments.map((s) => ({ id: s.id, name: s.name }))}
       partidas={allPartidas.map((p) => ({ id: p.id, name: p.name }))}
       informes={informeRows.map((i) => ({
@@ -57,7 +61,9 @@ export default async function InformesPage({ params }: { params: Promise<{ id: s
           : i.archetype === "PERSONAL_FEEDBACK" ? t.archetypes.personal
           : t.archetypes.legacy,
         status: i.status,
-        errorMessage: informeErrorText(i.errorMessage, t),
+        startedAt: (i.startedAt ?? i.createdAt).getTime(),
+        canRetry: i.status === "FAILED" && i.requestedById === sessionUser.id && !!i.archetype && !i.retry,
+        errorMessage: i.status === "FAILED" ? informeErrorText(i.errorMessage, t) ?? t.serverErrors.informeFailed : null,
       }))}
       t={t.informes}
       archetypes={t.archetypes}

@@ -1,7 +1,7 @@
 // Centralized notification event policy (R3 WS3). Every notification-producing
 // action goes through notifyEvent() so event names, severities, recipients, and
 // links stay consistent. Do NOT scatter ad-hoc `type` strings in actions.
-import { Role, NotificationSeverity } from "@prisma/client";
+import { Role, NotificationSeverity, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { createNotifications, type NewNotification } from "./create";
 
@@ -73,7 +73,7 @@ export type DomainEvent = {
 // project for project-scoped events. Excludes the actor unless includeActor is
 // explicitly requested, and always excludes disabled users.
 // Never crosses companyId. Deduplicated.
-export async function resolveRecipients(ev: DomainEvent): Promise<string[]> {
+export async function resolveRecipients(ev: DomainEvent, db: Pick<Prisma.TransactionClient, "user"> = prisma): Promise<string[]> {
   // An explicit recipientIds list is a deliberate decision by the caller ("the
   // registro's author must always hear this"), so it is honored as given. The
   // anti-noise actor filter applies ONLY to the default stakeholder policy
@@ -85,14 +85,14 @@ export async function resolveRecipients(ev: DomainEvent): Promise<string[]> {
   // was also the actor — the normal case for a single-admin company, where it
   // meant NO notification was produced at all.
   if (ev.recipientIds) {
-    const users = await prisma.user.findMany({
+    const users = await db.user.findMany({
       where: { id: { in: ev.recipientIds }, companyId: ev.companyId, disabledAt: null },
       select: { id: true },
     });
     return [...new Set(users.map((u) => u.id))];
   }
   const actorFilter = ev.includeActor ? {} : { NOT: { id: ev.actorId } };
-  const users = await prisma.user.findMany({
+  const users = await db.user.findMany({
     where: {
       companyId: ev.companyId,
       disabledAt: null,
@@ -107,8 +107,8 @@ export async function resolveRecipients(ev: DomainEvent): Promise<string[]> {
   return [...new Set(users.map((u) => u.id))];
 }
 
-export async function notifyEvent(ev: DomainEvent): Promise<number> {
-  const recipients = await resolveRecipients(ev);
+export async function notifyEvent(ev: DomainEvent, db: Pick<Prisma.TransactionClient, "user" | "notification"> = prisma): Promise<number> {
+  const recipients = await resolveRecipients(ev, db);
   if (recipients.length === 0) return 0;
   const severity = ev.severity !== undefined ? ev.severity : DEFAULT_SEVERITY[ev.key] ?? null;
   const items: NewNotification[] = recipients.map((userId) => ({
@@ -122,6 +122,6 @@ export async function notifyEvent(ev: DomainEvent): Promise<number> {
     body: ev.body ?? null,
     link: ev.link ?? null,
   }));
-  await createNotifications(items);
+  await createNotifications(items, db);
   return items.length;
 }
