@@ -227,6 +227,8 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .cr-links { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
 .raphel-app .cr-links a,
 .raphel-app .cr-detail a.chip { color: var(--accent-deep); text-decoration: none; }
+.raphel-app .analitica-updated { margin: 12px 0 0; }
+.raphel-app .analitica-slow { margin: 12px 0; }
 .raphel-app .panel-entry { border-radius: var(--radius-sm); }
 .raphel-app .panel-thumb { border-radius: var(--radius-sm); }
 .raphel-app .panel-create-icon { border-radius: var(--radius-sm); color: var(--on-accent); box-shadow: none; }

@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { InformeStatus } from "@prisma/client";
@@ -18,19 +18,7 @@ type T = Dict["informes"];
 
 const ARCHETYPE_OPTIONS = ["OWNER", "SENIOR_MANAGEMENT", "PERSONAL_FEEDBACK"] as const;
 
-export function InformesTab({ projectId, segments, partidas, informes, t, archetypes, now, hasCompanySeal = true }: {
-  projectId: string;
-  segments: Option[];
-  partidas: Option[];
-  informes: InformeRow[];
-  t: T;
-  archetypes: Dict["archetypes"];
-  now: number;
-  /** Server-computed for every role. Without a seal neither AI generation nor
-   * PDF export is permitted, preventing persisted-but-unexportable informes. */
-  hasCompanySeal?: boolean;
-}) {
-  const [state, formAction, pending] = useActionState<InformeResult | null, FormData>(createInforme, null);
+export function InformesHistory({ informes, t, now }: { informes: InformeRow[]; t: T; now: number }) {
   const router = useRouter();
   const deadline = informes.reduce((next, job) => (
     job.status === "PENDING" || job.status === "QUEUED"
@@ -50,6 +38,31 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
       window.clearTimeout(timeout);
     };
   }, [deadline, now, router]);
+
+  return (
+    <div className="repo-list">
+      {informes.length === 0 && <div className="repo-list-empty">{t.empty}</div>}
+      {informes.map((job) => (
+        <InformeHistoryRow key={job.id} job={job} t={t} clock={Math.max(now, clock)} />
+      ))}
+    </div>
+  );
+}
+
+export function InformesTab({ projectId, segments, partidas, informes, t, archetypes, now, hasCompanySeal = true, history }: {
+  projectId: string;
+  segments: Option[];
+  partidas: Option[];
+  informes: InformeRow[];
+  t: T;
+  archetypes: Dict["archetypes"];
+  now: number;
+  history?: ReactNode;
+  /** Server-computed for every role. Without a seal neither AI generation nor
+   * PDF export is permitted, preventing persisted-but-unexportable informes. */
+  hasCompanySeal?: boolean;
+}) {
+  const [state, formAction, pending] = useActionState<InformeResult | null, FormData>(createInforme, null);
 
   const archetypeLabels: Record<(typeof ARCHETYPE_OPTIONS)[number], string> = {
     OWNER: archetypes.owner, SENIOR_MANAGEMENT: archetypes.senior, PERSONAL_FEEDBACK: archetypes.personal,
@@ -129,12 +142,8 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
         )}
       </form>
 
-      {/* History */}
-      <div className="repo-list">
-        {informes.length === 0 && <div className="repo-list-empty">{t.empty}</div>}
-        {informes.map((job) => (
-          <InformeHistoryRow key={job.id} job={job} t={t} clock={Math.max(now, clock)} />
-        ))}
+      <div className="informes-history">
+        {history ?? <InformesHistory informes={informes} t={t} now={now} />}
       </div>
     </div>
   );

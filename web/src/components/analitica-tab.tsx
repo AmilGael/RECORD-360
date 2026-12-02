@@ -134,7 +134,7 @@ function BloquePlate({
 }
 
 export function AnaliticaTab({
-  projectId, general, bloques, ungrouped, analytics, lang, t,
+  projectId, general, bloques, ungrouped, analytics, lang, t, section = "all", updatedLabel,
 }: {
   projectId: string;
   general: {
@@ -144,11 +144,14 @@ export function AnaliticaTab({
   };
   bloques: BRow[];
   ungrouped: PRow[];
-  analytics: ProjectAnalytics;
+  analytics: ProjectAnalytics | null;
   lang: Lang;
   t: AnaliticaT;
+  /** summary paints the first tiles. detail streams the charts. */
+  section?: "summary" | "detail" | "all";
+  updatedLabel?: string;
 }) {
-  const statusRows: { id: string; name: string; notStarted: number; inProgress: number; concluded: number }[] = [
+  const statusRows: { id: string; name: string; notStarted: number; inProgress: number; concluded: number }[] = !analytics ? [] : [
     ...bloques.map((b) => {
       const s = bySegment(analytics.status, b.id);
       return {
@@ -165,8 +168,9 @@ export function AnaliticaTab({
     }] : []),
   ];
 
-  return (
-    <div className="analitica-tab">
+  const headline = section !== "detail" && (
+    <>
+      {updatedLabel ? <p className="analitica-updated">{updatedLabel}</p> : null}
       <div className="analitica-cards">
         <div className="analitica-card">
           <strong>{general.progress}%</strong>
@@ -187,6 +191,13 @@ export function AnaliticaTab({
           <strong>{general.overdueReminders}</strong>
           <span>{t.overdue}</span>
         </div>
+      </div>
+    </>
+  );
+
+  const detail = section !== "summary" && analytics && (
+    <>
+      <div className="analitica-cards">
         <div className="analitica-card">
           <strong>{general.last7Days}</strong>
           <span>{t.last7Days}</span>
@@ -294,6 +305,13 @@ export function AnaliticaTab({
           empty: t.authorsEmpty, person: t.person, count: t.count, unnamed: t.unnamed,
         }}
       />
+    </>
+  );
+
+  return (
+    <div className="analitica-tab">
+      {headline}
+      {detail}
     </div>
   );
 }
