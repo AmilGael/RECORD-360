@@ -10,7 +10,7 @@ export default function ActivatePage({ params }: { params: Promise<{ token: stri
   const [state, action, pending] = useActionState(activateAccount, initial);
 
   return (
-    <div className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+    <main className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
       <form action={action} className="card" style={{ width: "100%", maxWidth: 380, padding: "26px 22px" }}>
         <div className="kicker">Raphel</div>
         <h1 className="h-md" style={{ margin: "6px 0 18px" }}>Define tu contraseña</h1>
@@ -25,6 +25,6 @@ export default function ActivatePage({ params }: { params: Promise<{ token: stri
           {pending ? "…" : "Activar cuenta →"}
         </button>
       </form>
-    </div>
+    </main>
   );
 }

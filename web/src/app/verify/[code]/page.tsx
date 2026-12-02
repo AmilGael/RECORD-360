@@ -20,7 +20,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
     : null;
 
   return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
       <div className="card" style={{ maxWidth: 420, width: "100%", padding: 28, textAlign: "center" }}>
         <div className="kicker">Raphel</div>
         <h1 className="h-md" style={{ margin: "6px 0 18px" }}>{V.title}</h1>
@@ -45,6 +45,6 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }

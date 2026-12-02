@@ -29,8 +29,10 @@ export function ErrorScreen({
   // re-fetches server components, which is what most failures need.
   const retry = () => startTransition(() => { router.refresh(); reset(); });
 
+  // Site screens stand alone. App screens render inside the shell's own main.
+  const Wrapper = scope === "site" ? "main" : "div";
   return (
-    <div
+    <Wrapper
       className={scope === "site" ? "grid-bg" : undefined}
       style={{ minHeight: scope === "site" ? "100vh" : undefined, display: "grid", placeItems: "center", padding: "28px 16px" }}
     >
@@ -48,6 +50,6 @@ export function ErrorScreen({
           <Link href={scope === "app" ? "/app" : "/"} className="btn btn-ghost">{scope === "app" ? T.backToApp : T.home}</Link>
         </div>
       </div>
-    </div>
+    </Wrapper>
   );
 }

@@ -10,7 +10,7 @@ export default function ResetPage({ params }: { params: Promise<{ token: string 
   const [state, action, pending] = useActionState(resetPassword, initial);
 
   return (
-    <div className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+    <main className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
       <form action={action} className="card" style={{ width: "100%", maxWidth: 380, padding: "26px 22px" }}>
         <div className="kicker">Raphel</div>
         <h1 className="h-md" style={{ margin: "6px 0 18px" }}>Nueva contraseña</h1>
@@ -25,6 +25,6 @@ export default function ResetPage({ params }: { params: Promise<{ token: string 
           {pending ? "…" : "Guardar contraseña →"}
         </button>
       </form>
-    </div>
+    </main>
   );
 }

@@ -9,7 +9,7 @@ export default function ForgotPasswordPage() {
   const [state, action, pending] = useActionState(requestPasswordReset, initial);
 
   return (
-    <div className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+    <main className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
       <form action={action} className="card" style={{ width: "100%", maxWidth: 380, padding: "26px 22px" }}>
         <div className="kicker">Raphel</div>
         <h1 className="h-md" style={{ margin: "6px 0 18px" }}>Restablecer contraseña</h1>
@@ -33,6 +33,6 @@ export default function ForgotPasswordPage() {
           <Link href="/login" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>← Volver a iniciar sesión</Link>
         </div>
       </form>
-    </div>
+    </main>
   );
 }
