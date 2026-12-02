@@ -424,6 +424,7 @@ export function LogComposer({
           <LocaleDateTimeInput
             name="reminderDueAt"
             lang={lang ?? "es"}
+            ariaLabel={t.reminder ?? "Reminder"}
             min={reminderMin}
             futureMessage={syncErrors.reminder_future}
             className="input"

@@ -87,7 +87,7 @@ export function PartidaFilterBar({
               lang={lang}
               ariaLabel={t.facetCreatedFrom}
               className="input"
-              style={{ width: 140 }}
+              style={{ width: 170 }}
               defaultValue={facets.selected.createdFrom}
             />
             <LocaleDateInput
@@ -96,7 +96,7 @@ export function PartidaFilterBar({
               lang={lang}
               ariaLabel={t.facetCreatedTo}
               className="input"
-              style={{ width: 140 }}
+              style={{ width: 170 }}
               defaultValue={facets.selected.createdTo}
             />
           </div>

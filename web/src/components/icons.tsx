@@ -311,3 +311,11 @@ export function QrCode({ size = 14, className, style }: IconProps) {
     </svg>
   );
 }
+
+export function Calendar({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <path d="M4 5.5h16v14.5H4zM4 10h16M8 3v4M16 3v4" />
+    </svg>
+  );
+}

@@ -2,11 +2,15 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { Lang } from "@/i18n/dictionaries";
+import { Calendar } from "@/components/icons";
+import { dateFieldCopy } from "@/i18n/date-field-copy";
 import {
   displayDateTimeToLocal,
   displayDateToIso,
   isoDateToDisplay,
   localToDisplayDateTime,
+  maskDateText,
+  maskDateTimeText,
 } from "@/lib/time/locale-field";
 
 const DATE_PLACEHOLDER = "dd/mm/aaaa";
@@ -25,7 +29,8 @@ type FieldProps = {
 };
 
 function validity(text: string, local: string, placeholder: string, min?: string, futureMessage?: string): string {
-  if (text.trim() && !local) return placeholder;
+  // Any text that does not parse is an error, so blanks cannot pass `required`.
+  if (text && !local) return placeholder;
   if (min && local && local < min) return futureMessage || placeholder;
   return "";
 }
@@ -48,12 +53,58 @@ function useClearOnReset(ref: RefObject<HTMLInputElement | null>, clear: () => v
   }, [ref]);
 }
 
+/** Reformats only while typing at the end; editing in the middle is left alone. */
+function masked(input: HTMLInputElement, mask: (text: string) => string): string {
+  return input.selectionStart === input.value.length ? mask(input.value) : input.value;
+}
+
+/**
+ * The native picker behind an icon button. The invisible input covers the
+ * button because a phone opens its picker only from a tap on the input itself;
+ * `form` points nowhere so it is never submitted or validated.
+ */
+function Picker({ type, value, min, onPick }: { type: "date" | "datetime-local"; value: string; min?: string; onPick: (value: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const open = () => {
+    try {
+      ref.current?.showPicker();
+    } catch {
+      ref.current?.focus();
+    }
+  };
+  return (
+    <span className="date-field-pick">
+      <button type="button" className="date-field-button" aria-label={dateFieldCopy.es.openPicker} title={dateFieldCopy.es.openPicker} onClick={open}>
+        <Calendar size={16} />
+      </button>
+      <input
+        ref={ref}
+        type={type}
+        className="date-field-native"
+        form="date-field-none"
+        tabIndex={-1}
+        aria-hidden="true"
+        value={value}
+        min={min}
+        onClick={open}
+        onChange={(event) => onPick(event.target.value)}
+      />
+    </span>
+  );
+}
+
 function EsDateField({ name, defaultValue = "", ariaLabel, className, required, style }: FieldProps) {
   const initial = displayDateToIso(defaultValue, "es");
   const [text, setText] = useState(initial ? isoDateToDisplay(initial, "es") : "");
   const [iso, setIso] = useState(initial);
   const isoRef = useRef(initial);
   const visibleRef = useRef<HTMLInputElement>(null);
+  const apply = (next: string, parsed: string) => {
+    isoRef.current = parsed;
+    setText(next);
+    setIso(parsed);
+    visibleRef.current?.setCustomValidity(validity(next, parsed, DATE_PLACEHOLDER));
+  };
   useClearOnReset(visibleRef, () => {
     isoRef.current = "";
     setText("");
@@ -62,32 +113,32 @@ function EsDateField({ name, defaultValue = "", ariaLabel, className, required, 
   return (
     <>
       <input type="hidden" name={name} value={iso} />
-      <input
-        ref={visibleRef}
-        type="text"
-        inputMode="numeric"
-        placeholder={DATE_PLACEHOLDER}
-        aria-label={ariaLabel}
-        className={className}
-        required={required}
-        style={style}
-        autoComplete="off"
-        data-local-date={name}
-        value={text}
-        onChange={(event) => {
-          const next = event.target.value;
-          const parsed = displayDateToIso(next, "es");
-          isoRef.current = parsed;
-          setText(next);
-          setIso(parsed);
-          event.target.setCustomValidity(validity(next, parsed, DATE_PLACEHOLDER));
-        }}
-        onBlur={(event) => {
-          const current = isoRef.current;
-          if (current) setText(isoDateToDisplay(current, "es"));
-          event.target.setCustomValidity(validity(event.target.value, current, DATE_PLACEHOLDER));
-        }}
-      />
+      <span className="date-field-wrap" style={style}>
+        <span className="date-field">
+          <input
+            ref={visibleRef}
+            type="text"
+            inputMode="numeric"
+            placeholder={DATE_PLACEHOLDER}
+            aria-label={ariaLabel}
+            className={className}
+            required={required}
+            autoComplete="off"
+            data-local-date={name}
+            value={text}
+            onChange={(event) => {
+              const next = masked(event.target, maskDateText);
+              apply(next, displayDateToIso(next, "es"));
+            }}
+            onBlur={(event) => {
+              const current = isoRef.current;
+              if (current) setText(isoDateToDisplay(current, "es"));
+              event.target.setCustomValidity(validity(event.target.value, current, DATE_PLACEHOLDER));
+            }}
+          />
+          <Picker type="date" value={iso} onPick={(value) => apply(isoDateToDisplay(value, "es"), value)} />
+        </span>
+      </span>
     </>
   );
 }
@@ -98,6 +149,12 @@ function EsDateTimeField({ name, defaultValue = "", ariaLabel, className, requir
   const [local, setLocal] = useState(initial);
   const localRef = useRef(initial);
   const visibleRef = useRef<HTMLInputElement>(null);
+  const apply = (next: string, parsed: string) => {
+    localRef.current = parsed;
+    setText(next);
+    setLocal(parsed);
+    visibleRef.current?.setCustomValidity(validity(next, parsed, TIME_PLACEHOLDER, min, futureMessage));
+  };
   useClearOnReset(visibleRef, () => {
     localRef.current = "";
     setText("");
@@ -106,31 +163,35 @@ function EsDateTimeField({ name, defaultValue = "", ariaLabel, className, requir
   return (
     <>
       <input type="hidden" name={name} value={local} />
-      <input
-        ref={visibleRef}
-        type="text"
-        placeholder={TIME_PLACEHOLDER}
-        aria-label={ariaLabel}
-        className={className}
-        required={required}
-        style={style}
-        autoComplete="off"
-        data-local-datetime={name}
-        value={text}
-        onChange={(event) => {
-          const next = event.target.value;
-          const parsed = displayDateTimeToLocal(next, "es");
-          localRef.current = parsed;
-          setText(next);
-          setLocal(parsed);
-          event.target.setCustomValidity(validity(next, parsed, TIME_PLACEHOLDER, min, futureMessage));
-        }}
-        onBlur={(event) => {
-          const current = localRef.current;
-          if (current) setText(localToDisplayDateTime(current, "es"));
-          event.target.setCustomValidity(validity(event.target.value, current, TIME_PLACEHOLDER, min, futureMessage));
-        }}
-      />
+      <span className="date-field-wrap" style={style}>
+        <span className="date-field">
+          <input
+            ref={visibleRef}
+            type="text"
+            inputMode="numeric"
+            placeholder={TIME_PLACEHOLDER}
+            aria-label={ariaLabel}
+            className={className}
+            required={required}
+            autoComplete="off"
+            data-local-datetime={name}
+            value={text}
+            onChange={(event) => {
+              const next = masked(event.target, maskDateTimeText);
+              apply(next, displayDateTimeToLocal(next, "es"));
+            }}
+            onBlur={(event) => {
+              const current = localRef.current;
+              if (current) setText(localToDisplayDateTime(current, "es"));
+              event.target.setCustomValidity(validity(event.target.value, current, TIME_PLACEHOLDER, min, futureMessage));
+            }}
+          />
+          <Picker type="datetime-local" value={local} min={min} onPick={(value) => {
+            const picked = value.slice(0, 16);
+            apply(localToDisplayDateTime(picked, "es"), picked);
+          }} />
+        </span>
+      </span>
     </>
   );
 }

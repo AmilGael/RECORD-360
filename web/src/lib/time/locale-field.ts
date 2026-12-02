@@ -72,6 +72,9 @@ function hour24(hour12: number, afternoon: boolean): number | null {
   return afternoon ? hour12 + 12 : hour12;
 }
 
+// "4:42 p. m.", "4:42pm", "4 pm", "16:42", "16.42" and "16h42".
+const CLOCK = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s*,\s*|\s+)(\d{1,2})(?:[:.h](\d{2}))?\s*(?:([ap])\.?(?:\s*m\.?)?)?$/i;
+
 /** Display text, or a datetime-local value, back to "YYYY-MM-DDTHH:mm". */
 export function displayDateTimeToLocal(text: string, lang: Lang): string {
   const raw = text.trim();
@@ -86,16 +89,75 @@ export function displayDateTimeToLocal(text: string, lang: Lang): string {
     if (!realDay(year, month, day) || hour > 23 || minute > 59) return "";
     return raw;
   }
-  const spoken = lang === "es"
-    ? /^(\d{1,2})\/(\d{1,2})\/(\d{4}),\s+(\d{1,2}):(\d{2})\s+([ap])\.\s*m\.$/i.exec(raw)
-    : /^(\d{1,2})\/(\d{1,2})\/(\d{4}),\s+(\d{1,2}):(\d{2})\s+(AM|PM)$/i.exec(raw);
+  const spoken = CLOCK.exec(raw);
   if (!spoken) return "";
   const date = slotsToIso(`${spoken[1]}/${spoken[2]}/${spoken[3]}`, lang);
   if (!date) return "";
-  const minute = Number(spoken[5]);
+  const suffix = spoken[6]?.toLowerCase();
+  // A bare "4" is not a time: without a suffix the minutes are required.
+  if (!suffix && spoken[5] === undefined) return "";
+  const minute = Number(spoken[5] ?? 0);
   if (minute > 59) return "";
-  const afternoon = lang === "es" ? spoken[6].toLowerCase() === "p" : spoken[6].toUpperCase() === "PM";
-  const hour = hour24(Number(spoken[4]), afternoon);
-  if (hour == null) return "";
+  const hour = suffix ? hour24(Number(spoken[4]), suffix === "p") : Number(spoken[4]);
+  if (hour == null || hour > 23) return "";
   return `${date}T${pad(hour)}:${pad(minute)}`;
+}
+
+/**
+ * Puts the "/", ", " and ":" in as digits arrive, because a phone's numeric
+ * keypad has none of them. A separator the person typed closes the part early,
+ * and anything the mask does not understand (an ISO value, "p. m.", an extra
+ * digit) is kept as typed for the parser to judge.
+ */
+function mask(text: string, withTime: boolean): string {
+  const raw = text.replace(/^\s+/, "");
+  if (raw.includes("-")) return raw;
+  const sizes = withTime ? [2, 2, 4, 2, 2] : [2, 2, 4];
+  const separators = ["/", "/", ", ", ":"];
+  let out = "";
+  let part = 0;
+  let length = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch >= "0" && ch <= "9") {
+      const hourClosed = part === 3 && length === 1 && Number(out.slice(-1) + ch) > 23;
+      if (length === sizes[part] || hourClosed) {
+        if (part === sizes.length - 1) return out + raw.slice(i);
+        out += separators[part];
+        part += 1;
+        length = 0;
+      }
+      out += ch;
+      length += 1;
+      // "442" is 4:42: no hour starts with 3 or more.
+      if (part === 3 && length === 1 && ch >= "3") sizes[3] = 1;
+    } else if (part < 2 && length > 0 && (ch === "/" || ch === ".")) {
+      out += "/";
+      part += 1;
+      length = 0;
+    } else if (withTime && part === 2 && length === 4 && (ch === "," || ch === " ")) {
+      // Keep the date and time break as typed.
+      let end = i;
+      while (end < raw.length && (raw[end] === "," || raw[end] === " ")) end += 1;
+      out += raw.slice(i, end);
+      i = end - 1;
+      part = 3;
+      length = 0;
+    } else if (part === 3 && length > 0 && (ch === ":" || ch === "." || ch === "h")) {
+      out += ch;
+      part = 4;
+      length = 0;
+    } else {
+      return out + raw.slice(i);
+    }
+  }
+  return out;
+}
+
+export function maskDateText(text: string): string {
+  return mask(text, false);
+}
+
+export function maskDateTimeText(text: string): string {
+  return mask(text, true);
 }
