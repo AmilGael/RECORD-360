@@ -116,7 +116,7 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
               <input type="hidden" name="changeRequestId" value={cr.id} />
               <input type="hidden" name="action" value="INTEGRATE" />
               <textarea name="resolutionNote" required rows={2} className="input" placeholder={C.resolutionNotePlaceholder} style={{ width: "min(100%, 360px)", resize: "vertical" }} aria-label={C.resolutionNote} />
-              <SubmitButton className="btn" style={{ background: "var(--state-merged)", color: "#fff" }}>{C.integrate}</SubmitButton>
+              <SubmitButton className="btn" style={{ background: "var(--state-merged)", color: "var(--on-state-merged)" }}>{C.integrate}</SubmitButton>
             </form>
             <form action={resolveChangeRequest} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <input type="hidden" name="changeRequestId" value={cr.id} />

@@ -38,6 +38,7 @@
   --state-active-bg: rgba(31, 87, 60, 0.12);
   --state-merged: #5d4492;
   --state-merged-bg: rgba(93, 68, 146, 0.12);
+  --on-state-merged: #ffffff;
   --state-blocked: #8c3322;
   --state-blocked-bg: rgba(140, 51, 34, 0.10);
   --brass: #654e0d;
@@ -74,6 +75,8 @@ body[data-theme="dark"] .raphel-app {
   --state-active-bg: rgba(91, 189, 141, 0.12);
   --state-merged: #a388e4;
   --state-merged-bg: rgba(163, 136, 228, 0.12);
+  /* White on the night violet is 2.9:1; the night ground color reaches 6.3:1. */
+  --on-state-merged: #171412;
   /* #e06a54 is pinned; an 8% tint keeps its text at 4.7:1 over --paper-2
      (12% was 4.4:1). */
   --state-blocked: #e06a54;

@@ -5,7 +5,8 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme, type Theme } from "./helpers/prefs";
 import { dictionaries } from "../src/i18n/dictionaries";
-import { BLOQUE, OBRA, PARTIDA, follow, selectPartida, startsWith } from "./helpers/partida";
+import { BLOQUE, OBRA, PARTIDA, fillReminder, follow, openCuaderno, sdLocalInput, selectPartida, startsWith } from "./helpers/partida";
+import { textContrast } from "./helpers/contrast";
 import { assertNoHorizontalOverflow, assertServerClean, collectServerErrors } from "./helpers/watch";
 
 // Smoke only. Serious and critical fail the run. Moderate issues are listed
@@ -32,6 +33,20 @@ async function scan(page: Page, where: string): Promise<{ blocking: string[]; mo
   return { blocking, moderate };
 }
 
+/** A fresh database has no change request, and the detail screen is one of the screens to scan. */
+async function createRequest(page: Page) {
+  await page.getByRole("button", { name: t.changes.new }).click();
+  const sheet = page.getByRole("dialog", { name: t.changes.new });
+  await sheet.getByRole("radio", { name: t.requests.kindChange }).check();
+  await sheet.getByRole("radio", { name: t.requests.severityImportant }).check();
+  await sheet.getByPlaceholder(t.changes.fieldTitle).fill(`Solicitud para axe ${Date.now()}`);
+  await sheet.locator('select[name="segmentIds"]').selectOption({ label: BLOQUE });
+  await fillReminder(sheet, sdLocalInput(2));
+  await expect(sheet.getByText(t.gps.ready)).toBeVisible();
+  await sheet.getByRole("button", { name: t.changes.new }).click();
+  await expect(sheet).toHaveCount(0);
+}
+
 for (const theme of themes) {
   test(`axe on the demo screens (${theme})`, async ({ page }, info) => {
     test.setTimeout(180_000);
@@ -39,6 +54,8 @@ for (const theme of themes) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await setLang(page, "es");
     await setTheme(page, theme);
+    await page.context().grantPermissions(["geolocation"]);
+    await page.context().setGeolocation({ latitude: 18.4861, longitude: -69.9312 });
     await loginAs(page, "admin");
 
     const blocking: string[] = [];
@@ -74,6 +91,43 @@ for (const theme of themes) {
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { name: t.project.analitica.weeklyTitle })).toBeVisible();
     await check("Analítica");
+
+    const projectId = projectPath.split("/")[3];
+    const obra = `/app/projects/${projectId}`;
+    async function visit(url: string, where: string, ready: () => Promise<void>) {
+      await page.goto(url);
+      await page.waitForLoadState("networkidle");
+      await ready();
+      await check(where);
+    }
+    const heading = (name: string | RegExp) => () => expect(page.getByRole("heading", { name }).first()).toBeVisible();
+
+    await visit(`${obra}/solicitudes`, "Solicitudes", () => expect(page.getByRole("button", { name: t.changes.new })).toBeVisible());
+    // An open request shows the integrate and reject controls. Create one on a fresh database.
+    const openRows = page.locator(".cr-row").filter({ has: page.locator(".pdot.open") });
+    await page.waitForLoadState("networkidle");
+    if ((await openRows.count()) === 0) {
+      await createRequest(page);
+      await expect(openRows.first()).toBeVisible();
+    }
+    const requestHref = await openRows.first().locator("a.cr-title").getAttribute("href");
+    if (!requestHref) throw new Error("no open change request to scan");
+    await visit(requestHref, "change request", () => expect(page.getByRole("button", { name: t.changes.integrate })).toBeVisible());
+    const merged = await textContrast(page.getByRole("button", { name: t.changes.integrate }));
+    if (merged.ratio < 4.5) blocking.push(`${info.project.name} ${theme} change request | integrate button ${merged.ratio.toFixed(2)}:1 (${merged.detail})`);
+
+    await visit(`${obra}/informes`, "Informes", () => expect(page.getByText(t.informes.title, { exact: true })).toBeVisible());
+    await visit(`${obra}/equipo`, "Equipo de obra", heading(t.project.siteDetails));
+
+    await page.goto(`${obra}`);
+    await page.waitForLoadState("networkidle");
+    await follow(page, startsWith(BLOQUE));
+    await selectPartida(page, PARTIDA);
+    await openCuaderno(page, t, PARTIDA);
+    await check("partida");
+
+    await visit("/app/pending", "Pendientes", heading(t.pendingWork.title));
+    await visit("/app/admin", "Equipo", heading(t.admin.title));
 
     const body = moderate.length ? moderate.join("\n") : "(none)";
     await mkdir("e2e/artifacts/a11y", { recursive: true });
