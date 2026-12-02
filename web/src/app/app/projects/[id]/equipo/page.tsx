@@ -45,6 +45,7 @@ export default async function EquipoPage({ params }: { params: Promise<{ id: str
         t={{
           title: P.assignmentsTitle, supervisor: P.supervisor, resident: P.resident,
           noAssigned: P.noAssigned, assign: P.assign, remove: P.remove,
+          removeTitle: P.removeTitle, removeBody: P.removeBody, removeCancel: P.removeCancel,
           chooseUser: P.chooseUser, selectRole: t.admin.selectRole,
         }}
       />

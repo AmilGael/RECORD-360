@@ -97,7 +97,7 @@ export default async function ProjectLayout({
                 <PurgeProjectButton projectId={project.id} t={{ purge: t.dash.purge, purgeConfirm: t.dash.purgeConfirm, yes: t.dash.yes, no: t.dash.no }} />
               </>
             ) : (
-              <ArchiveButton projectId={project.id} t={{ archive: t.dash.archive, confirm: t.dash.confirm, yes: t.dash.yes, no: t.dash.no }} />
+              <ArchiveButton projectId={project.id} name={project.name} t={{ archive: t.dash.archive, title: t.dash.archiveTitle, body: t.dash.archiveBody, cancel: t.dash.cancel }} />
             ))}
           </OverflowMenu>
         </div>

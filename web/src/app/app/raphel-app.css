@@ -338,6 +338,17 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
   .raphel-app .overflow-panel .inline-edit summary { min-height: 44px; }
 }
 
+/* ---------- confirm dialog (components/confirm-dialog.tsx) ---------- */
+.raphel-app .confirm-dialog {
+  width: min(24rem, calc(100vw - 32px)); margin: auto; padding: 18px; text-align: left; text-transform: none; letter-spacing: normal;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  box-shadow: var(--shadow-card); font-family: var(--font-archivo), system-ui, sans-serif;
+}
+.raphel-app .confirm-dialog::backdrop { background: rgba(10, 8, 6, 0.55); }
+.raphel-app .confirm-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; white-space: normal; }
+.raphel-app .confirm-dialog p { margin: 0 0 16px; font-size: 0.9rem; line-height: 1.45; color: var(--ink-soft); overflow-wrap: anywhere; white-space: normal; }
+.raphel-app .confirm-dialog form { display: flex !important; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 0; }
+
 /* ---------- new registro picker (components/new-registro-picker.tsx) ---------- */
 .raphel-app .partida-pick { display: grid; gap: 14px; }
 .raphel-app .partida-pick p, .raphel-app .partida-pick h3 { margin: 0; }

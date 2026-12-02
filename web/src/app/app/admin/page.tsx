@@ -197,7 +197,9 @@ export default async function AdminPage() {
                   <ArchiveRestoreButton
                     userId={u.id}
                     mode="archive"
-                    t={{ archiveMember: A.archiveMember, archiveConfirm: A.archiveConfirm, restoreMember: A.restoreMember, restoreConfirm: A.restoreConfirm, yes: A.yes, no: A.no }}
+                    name={u.name}
+                    role={A.roles[u.role as RoleKey]}
+                    t={{ archiveMember: A.archiveMember, archiveTitle: A.archiveTitle, archiveConfirm: A.archiveConfirm, cancel: t.dash.cancel, restoreMember: A.restoreMember, restoreConfirm: A.restoreConfirm, yes: A.yes, no: A.no }}
                   />
                 )}
               </div>
@@ -235,7 +237,9 @@ export default async function AdminPage() {
                   <ArchiveRestoreButton
                     userId={u.id}
                     mode="restore"
-                    t={{ archiveMember: A.archiveMember, archiveConfirm: A.archiveConfirm, restoreMember: A.restoreMember, restoreConfirm: A.restoreConfirm, yes: A.yes, no: A.no }}
+                    name={u.name}
+                    role={A.roles[u.role as RoleKey]}
+                    t={{ archiveMember: A.archiveMember, archiveTitle: A.archiveTitle, archiveConfirm: A.archiveConfirm, cancel: t.dash.cancel, restoreMember: A.restoreMember, restoreConfirm: A.restoreConfirm, yes: A.yes, no: A.no }}
                   />
                 </div>
               )}

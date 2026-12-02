@@ -1,28 +1,21 @@
-"use client";
-import { useState } from "react";
 import { archiveProject } from "@/app/actions/admin";
-import { SubmitButton } from "@/components/submit-button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Archive } from "@/components/icons";
 
-type T = { archive: string; confirm: string; yes: string; no: string };
+type T = { archive: string; title: string; body: string; cancel: string };
 
-export function ArchiveButton({ projectId, t }: { projectId: string; t: T }) {
-  const [confirming, setConfirming] = useState(false);
-
-  if (!confirming) {
-    return (
-      <button type="button" onClick={() => setConfirming(true)} className="icon-action">
-        <Archive size={11} />{t.archive}
-      </button>
-    );
-  }
-
+/** Archives an obra, after naming it in a confirmation. */
+export function ArchiveButton({ projectId, name, t }: { projectId: string; name: string; t: T }) {
   return (
-    <form action={archiveProject} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-      <input type="hidden" name="projectId" value={projectId} />
-      <span className="mono" style={{ fontSize: "0.7rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.confirm}</span>
-      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}>{t.yes}</SubmitButton>
-      <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost" style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}>{t.no}</button>
-    </form>
+    <ConfirmDialog
+      action={archiveProject}
+      fields={{ projectId }}
+      trigger={<><Archive size={11} />{t.archive}</>}
+      triggerClassName="icon-action"
+      title={t.title.replace("{name}", name)}
+      body={t.body}
+      confirmLabel={t.archive}
+      cancelLabel={t.cancel}
+    />
   );
 }

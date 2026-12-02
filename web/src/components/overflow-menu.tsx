@@ -18,7 +18,9 @@ export function OverflowMenu({ label, children }: { label: string; children: Rea
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const key = (event: KeyboardEvent) => {
+      // A dialog opened from the menu closes itself first.
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (root.current?.querySelector("dialog[open]")) return;
       setOpen(false);
       trigger.current?.focus();
     };

@@ -238,7 +238,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 </Link>
                 {isOwner && (
                   <div className="project-card-actions">
-                    <ArchiveButton projectId={p.id} t={{ archive: D.archive, confirm: D.confirm, yes: D.yes, no: D.no }} />
+                    <ArchiveButton projectId={p.id} name={p.name} t={{ archive: D.archive, title: D.archiveTitle, body: D.archiveBody, cancel: D.cancel }} />
                   </div>
                 )}
                 {/* Progress as paint on the card's bottom edge. */}
