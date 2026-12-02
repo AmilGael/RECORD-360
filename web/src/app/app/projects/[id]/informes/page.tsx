@@ -8,9 +8,9 @@ import { loadProject } from "@/lib/project/load";
 import { expireInformes } from "@/lib/informes/lifecycle";
 import { informeErrorText } from "@/lib/informes/error-text";
 import { formatTimestamp } from "@/lib/format/datetime";
-import { updatedAgoLabel } from "@/lib/analytics/cache";
 import { InformesHistory, InformesTab } from "@/components/informes-tab";
 import { SlowLoad } from "@/components/slow-load";
+import { UpdatedAgo } from "@/components/updated-ago";
 import type { Role } from "@prisma/client";
 import type { Dict, Lang } from "@/i18n/dictionaries";
 
@@ -84,10 +84,7 @@ async function InformesHistorySection({
 
   return (
     <div>
-      <p className="analitica-updated">{updatedAgoLabel(nowMs, nowMs, {
-        justNow: t.informes.updatedJustNow,
-        minutes: t.informes.updatedMinutes,
-      })}</p>
+      <UpdatedAgo generatedAt={nowMs} justNow={t.informes.updatedJustNow} minutes={t.informes.updatedMinutes} />
       <InformesHistory
         now={nowMs}
         t={t.informes}

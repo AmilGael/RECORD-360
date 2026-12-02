@@ -53,3 +53,24 @@ for (const lang of langs) {
     });
   }
 }
+
+test("R-16 the updated line counts minutes while the page stays open", async ({ page }) => {
+  const t = dictionaries.es;
+  await page.clock.install();
+  await setLang(page, "es");
+  await loginAs(page, "admin");
+  await page.goto("/app");
+  const href = await page.getByRole("link", { name: startsWith(OBRA) }).first().getAttribute("href");
+  if (!href) throw new Error("obra has no href");
+
+  for (const tab of ["analitica", "informes"] as const) {
+    await page.goto(`${href}/${tab}`);
+    await page.waitForLoadState("networkidle");
+    const copy = tab === "analitica" ? t.project.analitica : t.informes;
+    await expect(page.getByText(copy.updatedJustNow)).toBeVisible();
+    await expect(async () => {
+      await page.clock.fastForward("05:00");
+      await expect(page.getByText(/Actualizado hace \d+ min/)).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+  }
+});

@@ -4,6 +4,7 @@
 // actually concluded (lifecycle state), never inferred from hitting 100% by
 // itself, and yellow/red are reserved for request severity elsewhere in the
 // app (see cambios-list / cambios detail).
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { BloqueLabel } from "@/components/bloque-label";
 import { EntriesByAuthorChart } from "@/components/analitica/entries-by-author";
@@ -134,7 +135,7 @@ function BloquePlate({
 }
 
 export function AnaliticaTab({
-  projectId, general, bloques, ungrouped, analytics, lang, t, section = "all", updatedLabel,
+  projectId, general, bloques, ungrouped, analytics, lang, t, section = "all", updated,
 }: {
   projectId: string;
   general: {
@@ -149,7 +150,7 @@ export function AnaliticaTab({
   t: AnaliticaT;
   /** summary paints the first tiles. detail streams the charts. */
   section?: "summary" | "detail" | "all";
-  updatedLabel?: string;
+  updated?: ReactNode;
 }) {
   const statusRows: { id: string; name: string; notStarted: number; inProgress: number; concluded: number }[] = !analytics ? [] : [
     ...bloques.map((b) => {
@@ -170,7 +171,7 @@ export function AnaliticaTab({
 
   const headline = section !== "detail" && (
     <>
-      {updatedLabel ? <p className="analitica-updated">{updatedLabel}</p> : null}
+      {updated}
       <div className="analitica-cards">
         <div className="analitica-card">
           <strong>{general.progress}%</strong>

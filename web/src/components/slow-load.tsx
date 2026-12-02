@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { slowLoadPhase } from "@/lib/analytics/cache";
+import { slowLoadPhase } from "@/lib/analytics/freshness";
 
 /** Shows nothing for the first second, a skeleton until 10s, then a message. */
 export function SlowLoad({ label, slow }: { label: string; slow: string }) {
