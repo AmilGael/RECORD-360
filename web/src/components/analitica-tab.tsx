@@ -11,7 +11,7 @@ import { PartidaStatusChart, StatusStack } from "@/components/analitica/partida-
 import { WeeklyActivityChart } from "@/components/analitica/weekly-activity";
 import type { AuthorCount, OpenAlert, ProjectAnalytics } from "@/lib/analytics/project";
 import { formatTimestamp } from "@/lib/format/datetime";
-import { activityAging } from "@/lib/partida/aging";
+import { bloqueAging } from "@/lib/partida/aging";
 import { projectProgress } from "@/lib/project/progress";
 import type { Dict, Lang } from "@/i18n/dictionaries";
 
@@ -96,7 +96,7 @@ function BloquePlate({
   t: AnaliticaT;
   lang: Lang;
 }) {
-  const aging = activityAging(lastAt?.toISOString() ?? null);
+  const aging = bloqueAging(lastAt?.toISOString() ?? null, { closed, partidas });
   return (
     <article className="repo-card analitica-bloque">
       <span className="plate-index" aria-hidden="true">{String(index).padStart(2, "0")}</span>

@@ -31,7 +31,8 @@ export function partidaCardModel(
     : row.progressPct <= 0 && ctx.recordCount === 0
       ? "notStarted"
       : "inProgress";
-  const mark = activityAging(ctx.lastActivityAt?.toISOString() ?? null, ctx.now.getTime());
+  // Aging is an alarm about open work, so a concluded partida has none.
+  const mark = status === "concluded" ? null : activityAging(ctx.lastActivityAt?.toISOString() ?? null, ctx.now.getTime());
   const aging: PartidaCardAging = !ctx.lastActivityAt
     ? "noActivity"
     : mark === "14" ? "aging14" : mark === "7" ? "aging7" : "none";

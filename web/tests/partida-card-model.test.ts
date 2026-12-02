@@ -42,6 +42,13 @@ describe("partidaCardModel", () => {
     expect(partidaCardModel(row, { ...ctx, lastActivityAt: null }).aging).toBe("noActivity");
   });
 
+  it("never ages a concluded partida: finished work is not late", () => {
+    const concluded = { ...row, progressPct: 100, completedAt: "2027-02-01T00:00:00Z" };
+    for (const days of [8, 15, 40]) {
+      expect(partidaCardModel(concluded, { ...ctx, lastActivityAt: new Date(now.getTime() - days * DAY) }).aging).toBe("none");
+    }
+  });
+
   it("keeps the progress inside 0..100", () => {
     expect(partidaCardModel({ ...row, progressPct: 140 }, ctx).progressPct).toBe(100);
     expect(partidaCardModel({ ...row, progressPct: -5 }, ctx).progressPct).toBe(0);
