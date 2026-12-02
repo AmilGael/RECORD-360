@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
 import { notFound } from "next/navigation";
 import { getDict } from "@/i18n/server";
-import { formatRecordTime } from "@/lib/format/datetime";
+import { formatDate, formatRecordTime } from "@/lib/format/datetime";
+import { requestHoldLine } from "@/lib/project/request-hold";
+import { projectTabHref } from "@/lib/project/tabs";
 import { resolveChangeRequest } from "@/app/actions/cambios";
 import { SubmitButton } from "@/components/submit-button";
 import { Pin } from "@/components/icons";
@@ -22,8 +25,8 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
   const cr = await prisma.changeRequest.findFirst({
     where: { id: crId, projectId: id, project: projectAccessWhere(u) },
     include: {
-      segments: { include: { segment: { select: { name: true } } } },
-      partidas: { include: { partida: { select: { name: true } } } },
+      segments: { include: { segment: { select: { id: true, name: true } } } },
+      partidas: { include: { partida: { select: { id: true, name: true } } } },
       attachments: true,
     },
   });
@@ -48,6 +51,20 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
             <span className={`pdot ${dot}`} aria-hidden="true" /> {C.states[cr.status]}
           </span>
         </div>
+        <p className="cr-hold">{requestHoldLine(
+          {
+            status: cr.status,
+            resolverName,
+            deadlineText: cr.reminderDueAt ? formatDate(cr.reminderDueAt, lang as Lang) : null,
+          },
+          {
+            open: C.holdOpen,
+            resolvedBy: C.holdResolved,
+            resolvedUnknown: C.holdResolvedUnknown,
+            deadline: C.holdDeadline,
+            noDeadline: C.holdNoDeadline,
+          },
+        )}</p>
         <Field label={R.kindLabel}>{cr.kind === "ALERT" ? R.kindAlert : R.kindChange}</Field>
         <Field label={R.severityLabel}>
           <span className={`severity-chip ${cr.severity === "CRITICAL" ? "is-critical" : "is-important"}`}>
@@ -57,8 +74,11 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
         <Field label={C.fieldTitle}><span className="h-md" style={{ fontSize: "1.05rem" }}>{cr.title}</span></Field>
         {cr.description && <Field label={C.fieldDescription}>{cr.description}</Field>}
         <Field label={C.fieldPartidas}>
-          {(cr.segments.length ? cr.segments : cr.partidas).map((p) => (
-            <span key={"segment" in p ? p.segmentId : p.partidaId} className="chip">{"segment" in p ? p.segment.name : p.partida.name}</span>
+          {cr.segments.map((s) => (
+            <Link key={s.segmentId} href={projectTabHref(id, "partidas", { block: s.segmentId })} className="chip">{s.segment.name}</Link>
+          ))}
+          {cr.partidas.map((p) => (
+            <Link key={p.partidaId} href={`/app/partidas/${p.partidaId}`} className="chip">{p.partida.name}</Link>
           ))}
         </Field>
         <Field label={C.requester}>

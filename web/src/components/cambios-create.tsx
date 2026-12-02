@@ -10,6 +10,7 @@ import { useGpsFix } from "@/components/use-gps-fix";
 type T = {
   new: string; fieldTitle: string; fieldDescription: string; fieldPartidas: string;
   fieldReminder: string; fieldReminderPlaceholder: string;
+  requiredMark: string; requiredHelp: string;
   evidence: string; attach: string;
   kindLabel: string; kindChange: string; kindAlert: string;
   severityLabel: string; severityImportant: string; severityCritical: string;
@@ -17,6 +18,10 @@ type T = {
 };
 
 const INITIAL: CreateChangeRequestState = { status: "idle" };
+
+function RequiredMark({ label }: { label: string }) {
+  return <abbr className="cr-required" title={label}>*</abbr>;
+}
 
 export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess }: {
   projectId: string;
@@ -74,6 +79,7 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="gpsLat" value={coords?.lat ?? ""} />
       <input type="hidden" name="gpsLng" value={coords?.lng ?? ""} />
+      <p className="text-steel cr-required-help">{t.requiredHelp}</p>
 
       {state.status === "error" && (
         <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text, var(--accent-deep))", padding: "8px 11px", borderRadius: "var(--radius-sm)", fontSize: "0.84rem", marginBottom: 10 }}>
@@ -81,7 +87,7 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
         </p>
       )}
 
-      <div className="form-label" style={{ marginBottom: 4 }}>{t.kindLabel}</div>
+      <div className="form-label" style={{ marginBottom: 4 }}>{t.kindLabel} <RequiredMark label={t.requiredMark} /></div>
       <div role="radiogroup" aria-label={t.kindLabel} style={{ display: "flex", gap: 16, marginBottom: 10, fontSize: "0.84rem" }}>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <input type="radio" name="kind" value="CHANGE" required /> {t.kindChange}
@@ -91,7 +97,7 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
         </label>
       </div>
 
-      <div className="form-label" style={{ marginBottom: 4 }}>{t.severityLabel}</div>
+      <div className="form-label" style={{ marginBottom: 4 }}>{t.severityLabel} <RequiredMark label={t.requiredMark} /></div>
       <div role="radiogroup" aria-label={t.severityLabel} style={{ display: "flex", gap: 16, marginBottom: 10, fontSize: "0.84rem" }}>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <input type="radio" name="severity" value="IMPORTANT" required /> {t.severityImportant}
@@ -101,9 +107,10 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
         </label>
       </div>
 
-      <input name="title" required placeholder={t.fieldTitle} className="input" style={{ marginBottom: 10 }} />
+      <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldTitle} <RequiredMark label={t.requiredMark} /></div>
+      <input name="title" required placeholder={t.fieldTitle} aria-label={t.fieldTitle} className="input" style={{ marginBottom: 10 }} />
       <textarea name="description" rows={2} placeholder={t.fieldDescription} className="input" style={{ marginBottom: 10, resize: "vertical" }} />
-      <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldPartidas}</div>
+      <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldPartidas} <RequiredMark label={t.requiredMark} /></div>
       {fixedSegment ? (
         <>
           <input type="hidden" name="segmentIds" value={fixedSegment.id} />
@@ -116,7 +123,7 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
           {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       )}
-      <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldReminder}</div>
+      <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldReminder} <RequiredMark label={t.requiredMark} /></div>
       <input
         type="datetime-local"
         name="reminderDueAt"

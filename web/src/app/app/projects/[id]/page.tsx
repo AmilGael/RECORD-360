@@ -23,6 +23,7 @@ import { getPartidaPreview, lastActivityByPartidaIds } from "@/lib/partida/previ
 import { loadProject } from "@/lib/project/load";
 import { legacyTabTarget } from "@/lib/project/tabs";
 import { requestListLabels } from "@/lib/project/request-list-labels";
+import { loadChangeRequestRows } from "@/lib/project/request-rows";
 
 // The Partidas tab: the obra overview and the bloque workspace. The header and
 // tab strip come from layout.tsx; the other tabs are their own routes.
@@ -190,16 +191,10 @@ export default async function ProjectPage({
   const hasActiveFacets = tagsParam.length > 0 || partidaFilters.progressMin != null || partidaFilters.progressMax != null || partidaFilters.openCambios || !!ffrom || !!fto;
 
   const blockChangeRows = inBloqueView && selectedSpace === "solicitudes" && selectedSpaceBlock
-    ? (await prisma.changeRequest.findMany({
-        where: { projectId: id, segments: { some: { segmentId: selectedSpaceBlock } } },
-        orderBy: { createdAt: "desc" },
-        include: { _count: { select: { partidas: true, segments: true } } },
-      })).map((c) => ({
-        id: c.id, code: c.code, title: c.title, status: c.status,
-        kind: c.kind, severity: c.severity,
-        createdAt: c.createdAt, seal: c.seal,
-        segmentCount: c._count.segments || c._count.partidas,
-      }))
+    ? await loadChangeRequestRows(
+        { projectId: id, segments: { some: { segmentId: selectedSpaceBlock } } },
+        sessionUser.companyId,
+      )
     : [];
 
   const spaceDocs = inBloqueView && selectedSpaceBlock && spaceKind[selectedSpace]
