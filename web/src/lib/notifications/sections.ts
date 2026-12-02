@@ -10,7 +10,7 @@ import type { NotificationListItem, NotificationSection, NotificationSectionsSta
 
 export type { NotificationListItem, NotificationSection, NotificationSectionsState };
 
-/** Pinned rows shown at most; anything past this stays in the lists below. */
+/** Newest unresolved critical rows pinned above the lists. Anything past this stays in those lists. */
 const PINNED_LIMIT = 50;
 
 const ITEM_SELECT = {
@@ -122,18 +122,22 @@ export async function getNotificationSections(
   const done = status === "done";
   const pins = rest.lane === "action" && !done;
 
-  const where = (s: "unread" | "read" | "done") => {
-    const base = notificationWhereSql(userId, { ...rest, status: s });
-    return pins ? Prisma.sql`${base} AND NOT ${unresolvedCriticalSql()}` : base;
-  };
   const showUnread = !done && status !== "read";
   const showRead = status !== "unread";
 
   const pinnedWhere = Prisma.sql`${notificationWhereSql(userId, { ...rest, status })} AND "doneAt" IS NULL AND ${unresolvedCriticalSql()}`;
+  // Only the rows actually pinned leave the lists. Excluding every unresolved
+  // critical row would hide anything past PINNED_LIMIT while the badge still counts it.
+  const pinnedGroups = pins ? await pageGroups(pinnedWhere, NEWEST, PINNED_LIMIT, 0) : [];
+  const pinnedIds = pinnedGroups.flatMap((g) => g.ids);
+  const where = (s: "unread" | "read" | "done") => {
+    const base = notificationWhereSql(userId, { ...rest, status: s });
+    return pinnedIds.length > 0 ? Prisma.sql`${base} AND "id" NOT IN (${Prisma.join(pinnedIds)})` : base;
+  };
   const [unread, read, pinned] = await Promise.all([
     loadSection(userId, showUnread ? where("unread") : null, BY_SEVERITY, unreadPage, pageSize),
     loadSection(userId, showRead ? where(done ? "done" : "read") : null, NEWEST, readPage, pageSize),
-    pins ? pageGroups(pinnedWhere, NEWEST, PINNED_LIMIT, 0).then((g) => toItems(userId, g)) : Promise.resolve([]),
+    pins ? toItems(userId, pinnedGroups) : Promise.resolve([]),
   ]);
   return { unread, read, pinned };
 }

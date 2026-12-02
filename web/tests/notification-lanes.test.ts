@@ -93,6 +93,26 @@ describe("lanes", () => {
     expect(await countActionUnread(userId)).toBe(2);
   });
 
+  it("keeps unresolved critical rows past the pin cap in the lists", async () => {
+    const userId = await newUser();
+    await seed(userId, Array.from({ length: 51 }, (_, i) => ({
+      eventKey: "alert.created",
+      severity: "CRITICAL" as const,
+      title: `crit ${String(i).padStart(2, "0")}`,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+    })));
+    const action = await getNotificationSections(userId, { lane: "action" }, page);
+    const seen = [
+      ...action.pinned.map((n) => n.title),
+      ...action.unread.items.map((n) => n.title),
+      ...action.read.items.map((n) => n.title),
+    ];
+    expect(action.pinned).toHaveLength(50);
+    expect(new Set(seen).size).toBe(51);
+    expect(action.unread.total + action.read.total).toBe(1);
+    expect(seen).toContain("crit 00");
+  });
+
   it("pins unresolved critical items above the action lane", async () => {
     const userId = await newUser();
     const open = await request("SC-2", "OPEN");
