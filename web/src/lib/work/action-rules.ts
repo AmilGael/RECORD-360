@@ -20,6 +20,19 @@ export function laneOfEvent(eventKey: string, severity?: NotificationSeverity | 
   return severity === "CRITICAL" || ACTION_KEYS.includes(eventKey) ? "action" : "activity";
 }
 
+/**
+ * Lane for the notifications page. A type or a critical severity names the
+ * lane, so a filter never opens the lane that cannot contain its rows.
+ */
+export function laneForNotificationQuery(
+  type: string | undefined,
+  severity: NotificationSeverity | undefined,
+  requestedLane: string | undefined,
+): Lane {
+  if (type || severity === "CRITICAL") return laneOfEvent(type ?? "", severity);
+  return requestedLane === "activity" ? "activity" : "action";
+}
+
 /** The same rule over "Notification" columns. Never NULL, so NOT() is safe. */
 export function laneSql(lane: Lane): Prisma.Sql {
   const keys = Prisma.join(ACTION_KEYS);

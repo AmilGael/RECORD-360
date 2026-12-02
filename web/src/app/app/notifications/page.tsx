@@ -7,7 +7,7 @@ import { projectAccessWhere } from "@/lib/authz/projects";
 import { EVENT_KEYS, type EventKey } from "@/lib/notifications/events";
 import { countUnreadByLane, getNotificationSections } from "@/lib/notifications/sections";
 import { notificationsHref } from "@/lib/notifications/href";
-import { laneOfEvent, type Lane } from "@/lib/work/action-rules";
+import { laneForNotificationQuery, type Lane } from "@/lib/work/action-rules";
 import { FiltersSheet } from "@/components/filters-sheet";
 import { BackButton } from "@/components/back-button";
 import { NotificationsBoard } from "@/components/notifications-board";
@@ -43,11 +43,9 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const type: EventKey | undefined = sp.type && (EVENT_KEYS as readonly string[]).includes(sp.type) ? (sp.type as EventKey) : undefined;
   const severity: NotificationSeverity | undefined =
     sp.severity && (SEVERITIES as readonly string[]).includes(sp.severity) ? (sp.severity as NotificationSeverity) : undefined;
-  // A type or severity filter names its own lane, so it can never come up
-  // empty for sitting in the other one.
-  const lane: Lane = type
-    ? laneOfEvent(type)
-    : severity === "CRITICAL" || sp.lane !== "activity" ? "action" : "activity";
+  // A type or critical severity names its own lane, so the filter cannot
+  // open the lane that excludes those rows.
+  const lane: Lane = laneForNotificationQuery(type, severity, sp.lane);
   const laneParam = lane === "activity" ? "activity" : undefined;
   const from = parseDayBound(sp.from, "start");
   const to = parseDayBound(sp.to, "end");

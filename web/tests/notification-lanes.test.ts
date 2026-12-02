@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { countActionUnread, getNotificationSections } from "@/lib/notifications/sections";
-import { laneOfEvent } from "@/lib/work/action-rules";
+import { laneForNotificationQuery, laneOfEvent } from "@/lib/work/action-rules";
 
 const authMock = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth: authMock }));
@@ -74,6 +74,15 @@ describe("lanes", () => {
     expect(["partida.completed", "partida.reopened", "informe.ready", "reminder.resolved", "request.resolved", "block.created"].map((k) => laneOfEvent(k)))
       .toEqual(Array(6).fill("activity"));
     expect(laneOfEvent("delete.permanent", "CRITICAL")).toBe("action");
+  });
+
+  it("keeps a non-action type with critical severity in the action lane", () => {
+    expect(laneForNotificationQuery("partida.completed", "CRITICAL", "activity")).toBe("action");
+    expect(laneForNotificationQuery("partida.completed", undefined, "activity")).toBe("activity");
+    expect(laneForNotificationQuery(undefined, "CRITICAL", "activity")).toBe("action");
+    expect(laneForNotificationQuery(undefined, "SUCCESS", "activity")).toBe("activity");
+    expect(laneForNotificationQuery(undefined, undefined, undefined)).toBe("action");
+    expect(laneForNotificationQuery("request.created", undefined, "activity")).toBe("action");
   });
 
   it("splits the rows and counts only unread action rows in the badge", async () => {
