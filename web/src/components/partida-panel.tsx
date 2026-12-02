@@ -191,7 +191,7 @@ export function PartidaPanelView({
         )}
         {showEdit && (
           <details className="inline-edit" style={{ display: "block", marginTop: 12 }}>
-            <summary role="button" className="btn btn-ghost partida-detail-action">{t.editPartida}</summary>
+            <summary className="btn btn-ghost partida-detail-action">{t.editPartida}</summary>
             <form
               onSubmit={(e) => {
                 e.preventDefault();

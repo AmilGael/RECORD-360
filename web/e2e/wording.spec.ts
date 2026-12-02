@@ -44,7 +44,7 @@ for (const lang of langs) {
       await selectPartida(page, PARTIDA);
       const sheet = page.getByRole("dialog", { name: PARTIDA });
       await expect(sheet.getByRole("link", { name: t.project.openCuaderno, exact: true })).toBeVisible();
-      await expect(sheet.getByRole("button", { name: t.project.editPartida, exact: true })).toBeVisible();
+      await expect(sheet.locator("details.inline-edit > summary", { hasText: t.project.editPartida })).toBeVisible();
       await expect(sheet.getByText(other.project.openCuaderno, { exact: true })).toHaveCount(0);
       await hydrated(page);
       await page.screenshot({ animations: "disabled", caret: "initial", path: `e2e/artifacts/r-22/panel-${lang}-${theme}-${width}.png` });

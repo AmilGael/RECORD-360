@@ -19,6 +19,21 @@ async function expectTarget(locator: Locator, name: string) {
   expect(box!.height, `${name} height`).toBeGreaterThanOrEqual(44);
 }
 
+/** What assistive tech is told, read from Chromium's accessibility tree. */
+async function disclosureState(summary: Locator) {
+  const cdp = await summary.page().context().newCDPSession(summary.page());
+  await summary.evaluate((el) => el.setAttribute("data-ax-probe", ""));
+  const { result } = await cdp.send("Runtime.evaluate", { expression: "document.querySelector('[data-ax-probe]')" });
+  const { nodes } = await cdp.send("Accessibility.getPartialAXTree", { objectId: result.objectId!, fetchRelatives: false });
+  await summary.evaluate((el) => el.removeAttribute("data-ax-probe"));
+  await cdp.detach();
+  return {
+    role: nodes[0].role?.value,
+    name: nodes[0].name?.value,
+    expanded: nodes[0].properties?.find((p) => p.name === "expanded")?.value.value,
+  };
+}
+
 for (const lang of langs) {
   const t = dictionaries[lang];
   for (const theme of ["dark", "light"] as const) {
@@ -52,7 +67,8 @@ for (const lang of langs) {
       await expect(concluded).toBeVisible();
       await concluded.click();
       const reopen = page.getByRole("button", { name: t.lifecycle.reopenPartida, exact: true });
-      const edit = page.getByRole("button", { name: t.project.editPartida, exact: true });
+      // A native disclosure, not role="button": ARIA in HTML allows no role on a summary.
+      const edit = page.locator("details.inline-edit > summary", { hasText: t.project.editPartida });
       if (phone) {
         await expectTarget(reopen, "Reabrir partida");
         await expectTarget(edit, "Editar partida");
@@ -60,9 +76,12 @@ for (const lang of langs) {
         await expect(reopen).toBeVisible();
         await expect(edit).toBeVisible();
       }
+      await expect(edit).not.toHaveAttribute("role");
+      expect(await disclosureState(edit)).toEqual({ role: "DisclosureTriangle", name: t.project.editPartida, expanded: false });
       await edit.focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("textbox", { name: t.project.rename })).toBeVisible();
+      expect(await disclosureState(edit)).toEqual({ role: "DisclosureTriangle", name: t.project.editPartida, expanded: true });
       await page.screenshot({ animations: "disabled", path: `e2e/artifacts/r-21/partida-${lang}-${theme}-${width}.png` });
 
       await page.goto("/app/notifications?lane=activity");
