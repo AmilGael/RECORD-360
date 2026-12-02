@@ -64,6 +64,9 @@ for (const lang of ["es", "en"] as const) {
       await expect(first).toHaveAttribute("href", /^\/app\/partidas\/[^/#]+#composer$/);
       await sheet.getByRole("button", { name: t.project.panelClose }).click();
       await expect(sheet).toHaveCount(0);
+      // Closing pops the sheet's history entry a tick later; navigating before
+      // that lands would be cancelled by it.
+      await page.waitForFunction(() => (history.state as { sheet?: boolean } | null)?.sheet !== true);
 
       // The Equipo tab holds the team, the assign form, the cover and the code.
       const strip = page.getByRole("navigation", { name: t.project.tabsLabel });
