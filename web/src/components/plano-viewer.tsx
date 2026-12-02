@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { ArrowLeft } from "@/components/icons";
+import { startPageRender } from "@/lib/planos/render";
 import { stepZoom } from "@/lib/planos/zoom";
 
 type T = {
@@ -12,7 +13,54 @@ type T = {
   viewerError: string;
 };
 
-const MAX_PAGES = 30;
+/**
+ * One sheet of the set. It keeps its place in the scroll at all times and
+ * holds a canvas only while it is on or near the screen, so a long set costs
+ * the memory of a few pages.
+ */
+function PdfPage({ pdf, number, cssWidth, ratio, root, onError }: {
+  pdf: PDFDocumentProxy;
+  number: number;
+  cssWidth: number;
+  /** Height over width of page 1, used until this page is first drawn. */
+  ratio: number;
+  root: HTMLDivElement;
+  onError: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const [ownRatio, setOwnRatio] = useState(ratio);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => setNear(entries[entries.length - 1].isIntersecting),
+      { root, rootMargin: "50% 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [root]);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || !near) return;
+    return startPageRender({
+      pdf,
+      number,
+      cssWidth,
+      pixelRatio: window.devicePixelRatio || 1,
+      createCanvas: () => document.createElement("canvas"),
+      onDone: (canvas, size) => {
+        setOwnRatio(size.cssHeight / size.cssWidth);
+        node.replaceChildren(canvas);
+      },
+      onError,
+    });
+  }, [pdf, number, cssWidth, near, onError]);
+
+  return <div ref={ref} data-page={number} className="plano-page" style={{ width: cssWidth, height: cssWidth * ownRatio }} />;
+}
 
 export function PlanoViewer({
   url, name, fileType, onClose, t,
@@ -24,19 +72,34 @@ export function PlanoViewer({
   t: T;
 }) {
   const isPdf = fileType === "PDF";
-  const hostRef = useRef<HTMLDivElement>(null);
-  const pdfRef = useRef<PDFDocumentProxy | null>(null);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [hostWidth, setHostWidth] = useState(0);
+  const [doc, setDoc] = useState<{ pdf: PDFDocumentProxy; ratio: number } | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">(isPdf ? "loading" : "ready");
+  const [failed, setFailed] = useState(false);
+  const fail = useCallback(() => setFailed(true), []);
+  const status = failed || (!isPdf && fileType !== "IMAGE") ? "error" : isPdf && !doc ? "loading" : "ready";
+
+  // 100% is the sheet fitted to the viewer's width.
+  useEffect(() => {
+    if (!host) return;
+    const measure = () => setHostWidth(host.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [host]);
 
   useEffect(() => {
     if (!isPdf) return;
     let cancelled = false;
     let taskDestroy = () => {};
-    setStatus("loading");
+    setDoc(null);
+    setFailed(false);
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+        if (cancelled) return;
         pdfjs.GlobalWorkerOptions.workerSrc = new URL(
           "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
           import.meta.url,
@@ -52,51 +115,19 @@ export function PlanoViewer({
         });
         taskDestroy = () => { void task.destroy(); };
         const pdf = await task.promise;
-        if (cancelled) {
-          void task.destroy();
-          return;
-        }
-        pdfRef.current = pdf;
-        setStatus("ready");
+        const first = (await pdf.getPage(1)).getViewport({ scale: 1 });
+        if (!cancelled) setDoc({ pdf, ratio: first.height / first.width });
       } catch {
-        if (!cancelled) setStatus("error");
+        if (!cancelled) setFailed(true);
       }
     })();
     return () => {
       cancelled = true;
       taskDestroy();
-      pdfRef.current = null;
     };
   }, [isPdf, url]);
 
-  useEffect(() => {
-    const pdf = pdfRef.current;
-    const host = hostRef.current;
-    if (!isPdf || status !== "ready" || !pdf || !host) return;
-    let cancelled = false;
-    host.replaceChildren();
-    (async () => {
-      try {
-        const pages = Math.min(pdf.numPages, MAX_PAGES);
-        for (let i = 1; i <= pages; i++) {
-          if (cancelled) return;
-          const page = await pdf.getPage(i);
-          const viewport = page.getViewport({ scale: zoom });
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(viewport.width));
-          canvas.height = Math.max(1, Math.round(viewport.height));
-          const ctx = canvas.getContext("2d");
-          if (!ctx) throw new Error("canvas");
-          await page.render({ canvasContext: ctx, viewport, canvas } as Parameters<typeof page.render>[0]).promise;
-          if (cancelled) return;
-          host.appendChild(canvas);
-        }
-      } catch {
-        if (!cancelled) setStatus("error");
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [isPdf, status, zoom]);
+  const cssWidth = Math.round(hostWidth * zoom);
 
   return (
     <section className="plano-viewer" aria-label={name}>
@@ -117,14 +148,18 @@ export function PlanoViewer({
       </div>
       {status === "loading" && <p className="text-steel">{t.viewerLoading}</p>}
       {status === "error" && <p role="alert" className="text-steel">{t.viewerError}</p>}
-      {isPdf ? (
-        <div ref={hostRef} className="plano-viewer-pages" />
-      ) : fileType === "IMAGE" ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={name} className="plano-viewer-image" style={{ width: `${Math.round(zoom * 100)}%` }} />
-      ) : status !== "error" ? (
-        <p className="text-steel">{t.viewerError}</p>
-      ) : null}
+      {status !== "error" && (
+        <div ref={setHost} className="plano-viewer-pages">
+          {isPdf ? (
+            host && doc && cssWidth > 0 && Array.from({ length: doc.pdf.numPages }, (_, i) => (
+              <PdfPage key={i + 1} pdf={doc.pdf} number={i + 1} cssWidth={cssWidth} ratio={doc.ratio} root={host} onError={fail} />
+            ))
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url} alt={name} className="plano-viewer-image" style={{ width: `${Math.round(zoom * 100)}%` }} onError={fail} />
+          )}
+        </div>
+      )}
     </section>
   );
 }

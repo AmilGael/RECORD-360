@@ -52,6 +52,12 @@ for (const lang of langs) {
 
       await viewer.getByRole("button", { name: t.planos.zoomIn }).click();
       await expect(viewer.getByText("125%")).toBeVisible();
+      // The zoomed sheet is drawn, not just sized: the middle pixel has ink.
+      await expect.poll(async () => canvas.first().evaluate((el) => {
+        const sheet = el as HTMLCanvasElement;
+        const pixel = sheet.getContext("2d")!.getImageData(sheet.width / 2, sheet.height / 2, 1, 1).data;
+        return pixel[3] === 255 && pixel[0] + pixel[1] + pixel[2] < 700;
+      })).toBe(true);
 
       const dir = path.join("e2e", "artifacts", "r-14");
       await mkdir(dir, { recursive: true });

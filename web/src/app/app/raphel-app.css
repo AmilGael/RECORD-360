@@ -211,14 +211,17 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 }
 
 .raphel-app .planos-card { border-radius: var(--radius); overflow: hidden; width: 100%; padding: 0; font: inherit; text-align: start; cursor: pointer; }
-.raphel-app .plano-viewer { display: grid; gap: 12px; }
+.raphel-app .plano-viewer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .raphel-app .plano-viewer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .raphel-app .plano-viewer-bar .btn { min-height: 44px; }
 .raphel-app .plano-viewer-name { margin: 0; font-weight: 700; overflow-wrap: anywhere; flex: 1 1 160px; }
 .raphel-app .plano-viewer-zoom { display: flex; align-items: center; gap: 8px; }
-.raphel-app .plano-viewer-pages { display: grid; gap: 12px; justify-items: center; overflow: auto; }
-.raphel-app .plano-viewer-pages canvas { max-width: 100%; height: auto; background: #fff; }
-.raphel-app .plano-viewer-image { max-width: none; height: auto; display: block; }
+/* The sheets scroll in here, both ways, so a zoomed plan never widens the page.
+   Auto margins center a narrow sheet without cutting off a wide one. */
+.raphel-app .plano-viewer-pages { min-width: 0; max-height: 75vh; overflow: auto; scrollbar-gutter: stable; }
+.raphel-app .plano-page { margin: 0 auto 12px; background: #fff; }
+.raphel-app .plano-page canvas { display: block; }
+.raphel-app .plano-viewer-image { display: block; max-width: none; height: auto; margin: 0 auto; }
 .raphel-app .cr-required { text-decoration: none; color: var(--accent-deep); }
 .raphel-app .cr-required-help { margin: 0 0 12px; }
 .raphel-app .cr-row { align-items: flex-start; }
