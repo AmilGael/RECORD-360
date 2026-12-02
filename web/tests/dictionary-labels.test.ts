@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { dictionaries } from "@/i18n/dictionaries";
 
@@ -23,6 +25,25 @@ describe("role descriptions include scope and synonyms", () => {
         expect(desc).toMatch(/\(/); // has the synonyms parenthetical
       }
     }
+  });
+});
+
+describe("block navigation labels", () => {
+  const panel = readFileSync(path.resolve(__dirname, "../src/components/bloque-spaces-panel.tsx"), "utf8");
+
+  it("names the log jump in English as Log, not cuaderno", () => {
+    expect(dictionaries.es.project.jumpCuaderno).toBe("Ir al cuaderno");
+    expect(dictionaries.en.project.jumpCuaderno).toBe("Jump to the log");
+  });
+
+  it("does not hardcode the spaces and blocks nav in Spanish", () => {
+    expect(panel).not.toMatch(/aria-label="Espacios"/);
+    expect(panel).not.toMatch(/aria-label="Bloques"/);
+    expect(panel).toContain("aria-label={t.spacesNav}");
+    expect(panel).toContain("aria-label={t.blocksNav}");
+    expect(dictionaries.es.project.spacesNav).toBe("Espacios");
+    expect(dictionaries.en.project.spacesNav).toBe("Spaces");
+    expect(dictionaries.en.project.bloquesTitle).toBe("Blocks");
   });
 });
 

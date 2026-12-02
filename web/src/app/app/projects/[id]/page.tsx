@@ -425,6 +425,7 @@ export default async function ProjectPage({
             blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock,
             remindersOpen: P.remindersOpen, remindersResolved: P.remindersResolved,
             remindersResolvedEmpty: P.remindersResolvedEmpty, reminderResolvedAt: P.reminderResolvedAt,
+            spacesNav: P.spacesNav, blocksNav: P.bloquesTitle,
           }}
         />
       </div>

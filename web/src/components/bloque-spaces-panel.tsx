@@ -61,6 +61,7 @@ export function BloqueSpacesPanel({
     emptyDocs: string; upload: string; file: string; choose: string; uploadByKind: Record<DocumentKind, string>; title: string; error: string; uploadedBy: string; view: string; resolve: string;
     blockClosed: string; closeBlock: string; reopenBlock: string;
     remindersOpen: string; remindersResolved: string; remindersResolvedEmpty: string; reminderResolvedAt: string;
+    spacesNav: string; blocksNav: string;
   };
 }) {
   if (segments.length === 0 || !selectedSegmentId) return null;
@@ -77,8 +78,8 @@ export function BloqueSpacesPanel({
     // Spaces first, then the open space, then the other bloques: the Cuaderno
     // is never under a long bloque list.
     <section className="space-panel" id="bloque-cuaderno" tabIndex={-1}>
-      <nav className="space-nav space-spaces" aria-label="Espacios">
-        <div className="space-nav-title">Espacios</div>
+      <nav className="space-nav space-spaces" aria-label={t.spacesNav}>
+        <div className="space-nav-title">{t.spacesNav}</div>
         {SPACES.map((s) => (
           <Link key={s.key} href={spaceHref(projectId, preserved, selected.id, s.key)} className={`space-link${s.key === selectedSpace ? " is-on" : ""}`}>{s.label}</Link>
         ))}
@@ -132,8 +133,8 @@ export function BloqueSpacesPanel({
           />
         )}
       </div>
-      <nav className="space-nav space-bloques" aria-label="Bloques">
-        <div className="space-nav-title">Bloques</div>
+      <nav className="space-nav space-bloques" aria-label={t.blocksNav}>
+        <div className="space-nav-title">{t.blocksNav}</div>
         {segments.map((s) => (
           <Link key={s.id} href={spaceHref(projectId, preserved, s.id, selectedSpace)} className={`space-block${s.id === selected.id ? " is-on" : ""}`}>
             <span>{s.name}</span>
