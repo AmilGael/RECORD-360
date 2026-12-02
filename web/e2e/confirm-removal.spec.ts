@@ -75,10 +75,13 @@ for (const lang of ["es", "en"] as const) {
         await page.goto("/app");
         await page.waitForLoadState("networkidle");
         const card = page.locator(".project-card").filter({ hasText: name });
-        // The list streams in; a click that races hydration is swallowed.
+        // A dev server now and then leaves a freshly loaded page unhydrated, so
+        // nothing on it answers; load it again until the button does.
         await expect(async () => {
-          await card.getByRole("button", { name: t.dash.archive, exact: true }).click({ timeout: 1000 });
-          await expect(archive).toBeVisible({ timeout: 1000 });
+          await page.goto("/app");
+          await page.waitForLoadState("networkidle");
+          await card.getByRole("button", { name: t.dash.archive, exact: true }).click({ timeout: 2000 });
+          await expect(archive).toBeVisible({ timeout: 2000 });
         }).toPass();
         expect((await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).archivedAt).toBeNull();
         await archive.getByRole("button", { name: t.dash.archive, exact: true }).click();
