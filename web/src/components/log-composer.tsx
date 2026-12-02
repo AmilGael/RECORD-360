@@ -1,4 +1,5 @@
 "use client";
+import { ALLOWED, attachmentKindForType } from "@/lib/storage/upload-types";
 import { FileField } from "@/components/file-field";
 import { useEffect, useRef, useState, useId, type ChangeEvent } from "react";
 import Link from "next/link";
@@ -45,6 +46,7 @@ type ComposerT = {
   captureVideo: string;
   captureNote: string;
   removeAttachment: string;
+  unsupportedAttachments: string;
   listening?: string;
   dictateUnsupported?: string;
   dictateErrorPermission?: string;
@@ -245,12 +247,15 @@ export function LogComposer({
   }
 
   function addAttachments(event: ChangeEvent<HTMLInputElement>, scrollToComposer = false) {
-    const files = Array.from(event.currentTarget.files ?? [])
-      .filter((file) => file.size > 0)
-      .map((file) => ({ id: crypto.randomUUID(), file }));
+    const files = Array.from(event.currentTarget.files ?? []).filter((file) => file.size > 0);
     if (!files.length) return;
     event.currentTarget.value = "";
-    setAttachments((current) => [...current, ...files]);
+    const rejected = files.filter((file) => !attachmentKindForType(file.type));
+    const accepted = files.filter((file) => attachmentKindForType(file.type));
+    setError(rejected.length
+      ? t.unsupportedAttachments.replace("{files}", rejected.map((file) => file.name).join(", "))
+      : null);
+    setAttachments((current) => [...current, ...accepted.map((file) => ({ id: crypto.randomUUID(), file }))]);
     if (scrollToComposer) formRef.current?.scrollIntoView({ block: "start" });
   }
 
@@ -424,7 +429,7 @@ export function LogComposer({
             style={{ width: 260 }}
           />
         </label>
-        <FileField name="photos" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/webm" label={t.attach} disabled={pending} onChange={(event) => addAttachments(event)} />
+        <FileField name="photos" multiple accept={Object.keys(ALLOWED).join(",")} label={t.attach} disabled={pending} onChange={(event) => addAttachments(event)} />
         <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-accent" style={{ marginLeft: "auto" }}>
           {pending ? t.sending : <>{t.submit} <span className="arrow">→</span></>}
         </button>

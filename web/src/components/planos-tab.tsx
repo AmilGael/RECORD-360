@@ -7,7 +7,7 @@ import { PlanosBackfill } from "@/components/planos-backfill";
 import { PlanosStage } from "@/components/planos-stage";
 
 type PlanosT = {
-  empty: string; upload: string; file: string; choose: string; title: string; error: string; uploadedBy: string; view: string;
+  empty: string; upload: string; file: string; choose: string; fileRequired: string; title: string; error: string; uploadedBy: string; view: string;
   search: string; searchCount: string; searchEmpty: string; searchClear: string;
   updated: string; defaultName: string;
   backfill: string; backfillProgress: string; backfillDone: string;
@@ -45,7 +45,7 @@ export function PlanosTab({
 
   return (
     <PlanosStage
-      upload={isAdmin ? <PlanosUpload projectId={projectId} t={{ upload: t.upload, file: t.file, choose: t.choose, title: t.title, error: t.error }} /> : null}
+      upload={isAdmin ? <PlanosUpload projectId={projectId} t={{ upload: t.upload, file: t.file, choose: t.choose, fileRequired: t.fileRequired, title: t.title, error: t.error }} /> : null}
       backfill={canEdit && missing.length > 0 ? (
         <PlanosBackfill docs={missing} t={{ backfill: t.backfill, backfillProgress: t.backfillProgress, backfillDone: t.backfillDone }} />
       ) : null}

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Upload } from "@/components/icons";
 
@@ -10,9 +10,12 @@ import { Upload } from "@/components/icons";
  * as soon as a file is picked.
  */
 export function FileField({
-  label, icon = <Upload size={12} />, submitOnChange = false, className = "btn btn-ghost", onChange, disabled, ...input
-}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: string; icon?: ReactNode; submitOnChange?: boolean }) {
+  label, icon = <Upload size={12} />, submitOnChange = false, className = "btn btn-ghost", onChange, onInvalid, disabled, requiredMessage, ...input
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: string; icon?: ReactNode; submitOnChange?: boolean; requiredMessage?: string }) {
   const ref = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const errorId = useId();
+  const [missing, setMissing] = useState(false);
   const [names, setNames] = useState("");
   const { pending } = useFormStatus();
 
@@ -20,7 +23,7 @@ export function FileField({
   useEffect(() => {
     const form = ref.current?.form;
     if (!form) return;
-    const clear = () => setNames("");
+    const clear = () => { setNames(""); setMissing(false); };
     form.addEventListener("reset", clear);
     return () => form.removeEventListener("reset", clear);
   }, []);
@@ -30,13 +33,16 @@ export function FileField({
     // Read after the caller: a rejected selection is cleared by then.
     const files = [...(event.target.files ?? [])];
     setNames(event.target.value ? files.map((f) => f.name).join(", ") : "");
+    if (files.length) setMissing(false);
     if (submitOnChange && files.length > 0) event.target.form?.requestSubmit();
   }
 
   return (
     <span className="file-field">
       <button
+        ref={trigger}
         type="button"
+        aria-describedby={missing ? errorId : undefined}
         className={className}
         disabled={disabled || pending}
         aria-busy={submitOnChange && pending}
@@ -45,7 +51,17 @@ export function FileField({
         {icon}
         {label}
       </button>
-      <input ref={ref} type="file" hidden tabIndex={-1} disabled={disabled} onChange={picked} {...input} />
+      <input ref={ref} type="file" hidden tabIndex={-1} disabled={disabled} onChange={picked} {...input}
+        onInvalid={(event) => {
+          onInvalid?.(event);
+          if (requiredMessage && event.currentTarget.validity.valueMissing) {
+            event.preventDefault();
+            setMissing(true);
+            trigger.current?.focus();
+          }
+        }}
+      />
+      {missing && <span id={errorId} role="alert" className="form-error">{requiredMessage}</span>}
       {names && <span className="file-field-names mono">{names}</span>}
     </span>
   );

@@ -50,7 +50,7 @@ for (const lang of ["es", "en"] as const) {
         canvas.width = canvas.height = 16;
         const ctx = canvas.getContext("2d")!;
         const stream = canvas.captureStream(10);
-        const recorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+        const recorder = new MediaRecorder(stream, { mimeType: "video/mp4" });
         const blob = new Promise<Blob>((resolve) => { recorder.ondataavailable = (event) => resolve(event.data); });
         recorder.start();
         ctx.fillStyle = "#e14a1f";
@@ -60,10 +60,19 @@ for (const lang of ["es", "en"] as const) {
         stream.getTracks().forEach((track) => track.stop());
         return Array.from(new Uint8Array(await (await blob).arrayBuffer()));
       });
-      await video.setFiles({ name: "capture.webm", mimeType: "video/webm", buffer: Buffer.from(clip) });
+      await video.setFiles({ name: "capture.mp4", mimeType: "video/mp4", buffer: Buffer.from(clip) });
       const videoPreview = page.locator("#composer video");
       await expect(videoPreview).toBeVisible();
       await expect.poll(() => videoPreview.evaluate((el: HTMLVideoElement) => el.videoWidth)).toBe(16);
+      for (const [name, mimeType, field] of [
+        ["capture.webm", "video/webm", "captureVideo"],
+        ["capture.3gp", "video/3gpp", "captureVideo"],
+        ["capture.heic", "image/heic", "capturePhoto"],
+      ]) {
+        await page.locator(`input[name="${field}"]`).setInputFiles({ name, mimeType, buffer: Buffer.from("unsupported") });
+        await expect(page.locator("#composer").getByRole("alert")).toContainText(name, { timeout: 3000 });
+        await expect(page.locator(".capture-attachments li")).toHaveCount(2);
+      }
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect(videoPreview).toBeInViewport();
       await page.screenshot({ path: `e2e/artifacts/partida-capture/${lang}-${theme}-${info.project.name}.png` });

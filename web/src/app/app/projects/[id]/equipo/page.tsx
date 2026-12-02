@@ -66,7 +66,7 @@ export default async function EquipoPage({ params }: { params: Promise<{ id: str
         {isOwner && (
           <InlineActionForm action={updateProjectCoverForm}>
             <input type="hidden" name="projectId" value={project.id} />
-            <FileField name="cover" required accept="image/jpeg,image/png,image/webp" label={P.changeCover} submitOnChange />
+            <FileField name="cover" required requiredMessage={t.serverErrors.fileRequired} accept="image/jpeg,image/png,image/webp" label={P.changeCover} submitOnChange />
           </InlineActionForm>
         )}
       </section>

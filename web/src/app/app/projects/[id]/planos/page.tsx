@@ -46,7 +46,7 @@ export default async function PlanosPage({
         canEdit={canEditStructure}
         initialQuery={typeof pq === "string" ? pq : ""}
         t={{
-          empty: t.planos.empty, upload: t.planos.uploadByKind.PLANO, file: t.planos.file, choose: t.planos.choose, title: t.planos.title,
+          empty: t.planos.empty, upload: t.planos.uploadByKind.PLANO, file: t.planos.file, choose: t.planos.choose, fileRequired: t.serverErrors.fileRequired, title: t.planos.title,
           error: t.planos.error, uploadedBy: t.planos.uploadedBy, view: t.planos.view,
           search: t.planos.search, searchCount: t.planos.searchCount, searchEmpty: t.planos.searchEmpty,
           searchClear: t.planos.searchClear, updated: t.planos.updated, defaultName: t.planos.defaultName,

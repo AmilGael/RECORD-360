@@ -261,7 +261,7 @@ export default async function AdminPage() {
               <span className="mono text-steel" style={{ fontSize: "0.74rem" }}>{A.noSeal}</span>
             )}
             <InlineActionForm action={updateCompanySealForm} style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap", maxWidth: "100%" }}>
-              <FileField name="seal" required accept="image/png" label={A.chooseFile} />
+              <FileField name="seal" required requiredMessage={t.serverErrors.fileRequired} accept="image/png" label={A.chooseFile} />
               <SubmitButton className="btn btn-ghost"><Upload size={12} style={{ verticalAlign: -1, marginRight: 5 }} />{A.sealUpload}</SubmitButton>
             </InlineActionForm>
           </div>
