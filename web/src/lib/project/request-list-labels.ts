@@ -14,9 +14,7 @@ export function requestListLabels(t: Dict) {
     evidence: t.changes.evidence,
     kindLabel: t.requests.kindLabel, kindChange: t.requests.kindChange, kindAlert: t.requests.kindAlert,
     severityLabel: t.requests.severityLabel, severityImportant: t.requests.severityImportant, severityCritical: t.requests.severityCritical,
-    gpsAcquiring: t.requests.gpsAcquiring, gpsAcquired: t.requests.gpsAcquired, gpsDenied: t.requests.gpsDenied,
-    gpsUnavailable: t.requests.gpsUnavailable, gpsTimeout: t.requests.gpsTimeout, gpsInvalid: t.requests.gpsInvalid,
-    gpsRetry: t.requests.gpsRetry,
+    gps: t.gps, gpsRequired: t.requests.gpsRequired,
     close: t.project.panelClose,
   };
 }

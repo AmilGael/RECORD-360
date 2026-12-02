@@ -2,9 +2,10 @@ import type { Registro, Attachment, Location } from "@prisma/client";
 import { formatRecordTime, formatTimestamp } from "@/lib/format/datetime";
 import type { Lang } from "@/i18n/dictionaries";
 import Link from "next/link";
-import { Pin, Check } from "@/components/icons";
+import { Pin, Check, AlertCircle } from "@/components/icons";
+import { formatCoords } from "@/lib/format/coords";
 
-type RecordT = { noGps: string; immutable: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string };
+type RecordT = { sealed: string; sealedNoLocation: string; immutable: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string };
 type RegistroWithRelations = Registro & {
   attachments: Attachment[];
   location: Location | null;
@@ -49,10 +50,10 @@ export function RecordCard({
   const recent = ageMs >= 0 && ageMs < 24 * 60 * 60_000;
   const ts = formatTimestamp(sealedDate, lang);
   const sealedAt = formatRecordTime(sealedDate, lang);
-  const gps =
+  const coords =
     r.gpsLat !== null && r.gpsLng !== null
-      ? `${Number(r.gpsLat).toFixed(4)} · ${Number(r.gpsLng).toFixed(4)}`
-      : t.noGps;
+      ? formatCoords(Number(r.gpsLat), Number(r.gpsLng), lang)
+      : null;
   return (
     <div className="card" style={{ marginBottom: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--ink)", color: "var(--paper)" }}>
@@ -88,8 +89,12 @@ export function RecordCard({
             {r.attachments.map((a) => <Media key={a.id} a={a} t={t} />)}
           </div>
         )}
-        <div className="mono text-steel" style={{ fontSize: 11, marginTop: 10 }}>
-          GPS {gps} · HASH {r.hash.slice(0, 8)}…{r.hash.slice(-4)} · <Check size={11} style={{ verticalAlign: -1, marginRight: 2 }} />{t.immutable}
+        <div className={`location-chip${coords ? "" : " is-missing"}`}>
+          {coords ? <Pin size={12} /> : <AlertCircle size={12} />}
+          {coords ? `${t.sealed} · ${coords}` : t.sealedNoLocation}
+        </div>
+        <div className="mono text-steel" style={{ fontSize: 11, marginTop: 8 }}>
+          HASH {r.hash.slice(0, 8)}…{r.hash.slice(-4)} · <Check size={11} style={{ verticalAlign: -1, marginRight: 2 }} />{t.immutable}
         </div>
         {correctionHref && (
           <Link href={correctionHref} className="mono" style={{ display: "inline-flex", marginTop: 8, fontSize: 11, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>

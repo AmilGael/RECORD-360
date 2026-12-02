@@ -1,10 +1,10 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { createChangeRequest, type CreateChangeRequestState } from "@/app/actions/cambios";
 import { ClipboardPlus } from "@/components/icons";
 import { datetimeLocalToIso, useDatetimeLocalMin } from "@/lib/time/local-input";
-
-type GpsState = "acquiring" | "acquired" | "denied" | "unavailable" | "timeout" | "invalid";
+import { GpsStatus, type GpsCopy } from "@/components/gps-status";
+import { useGpsFix } from "@/components/use-gps-fix";
 
 type T = {
   new: string; fieldTitle: string; fieldDescription: string; fieldPartidas: string;
@@ -12,8 +12,7 @@ type T = {
   evidence: string;
   kindLabel: string; kindChange: string; kindAlert: string;
   severityLabel: string; severityImportant: string; severityCritical: string;
-  gpsAcquiring: string; gpsAcquired: string; gpsDenied: string; gpsUnavailable: string;
-  gpsTimeout: string; gpsInvalid: string; gpsRetry: string;
+  gps: GpsCopy; gpsRequired: string;
 };
 
 const INITIAL: CreateChangeRequestState = { status: "idle" };
@@ -33,8 +32,8 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
   useEffect(() => {
     onSuccessRef.current = onSuccess;
   });
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [gpsState, setGpsState] = useState<GpsState>("acquiring");
+  const gps = useGpsFix();
+  const { coords, reset: resetGps } = gps;
   const [state, formAction, pending] = useActionState(createChangeRequest, INITIAL);
   const reminderMin = useDatetimeLocalMin();
   // The datetime-local value is device wall time; turn it into an instant here,
@@ -46,33 +45,8 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
     formAction(fd);
   };
 
-  // GPS state machine (WS5 §6): acquiring -> acquired | denied | unavailable |
-  // timeout | invalid. Starts automatically on mount; Retry re-triggers.
-  // Submission stays disabled until "acquired" with in-range coordinates —
-  // the server re-validates independently (lib/cambios/validate.ts), this is
-  // just the UX gate.
-  const acquireGps = () => {
-    setGpsState("acquiring");
-    if (!("geolocation" in navigator)) { setGpsState("unavailable"); return; }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
-          setGpsState("invalid");
-          return;
-        }
-        setCoords({ lat: latitude, lng: longitude });
-        setGpsState("acquired");
-      },
-      (err) => {
-        setGpsState(err.code === err.PERMISSION_DENIED ? "denied" : err.code === err.TIMEOUT ? "timeout" : "unavailable");
-      },
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 },
-    );
-  };
-
-  useEffect(() => { acquireGps(); }, []);
-
+  // A solicitud needs a location (WS5 §6): submit waits for a fix, and the
+  // server validates it again (lib/cambios/validate.ts).
   useEffect(() => {
     if (state.status !== "success") return;
     // In the side sheet the form closes now: a fresh GPS fix for a next
@@ -82,21 +56,17 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
       return;
     }
     formRef.current?.reset();
-    setCoords(null);
-    acquireGps();
-  }, [state]);
+    resetGps();
+  }, [state, resetGps]);
 
-  const gpsMessage: Record<GpsState, string> = {
-    acquiring: t.gpsAcquiring, acquired: t.gpsAcquired, denied: t.gpsDenied,
-    unavailable: t.gpsUnavailable, timeout: t.gpsTimeout, invalid: t.gpsInvalid,
-  };
-  const canRetryGps = gpsState !== "acquiring" && gpsState !== "acquired";
-  const canSubmit = gpsState === "acquired" && coords !== null && !pending;
+  const canSubmit = gps.state === "acquired" && coords !== null && !pending;
+  const gpsFailed = gps.state !== "idle" && gps.state !== "acquiring" && gps.state !== "acquired";
 
   return (
     <form
       ref={formRef}
       action={submit}
+      {...gps.startProps}
       className="card"
       style={{ padding: 16, marginBottom: 20 }}
     >
@@ -155,14 +125,10 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
         className="input"
         style={{ marginBottom: 10 }}
       />
+      <GpsStatus state={gps.state} t={t.gps} onRetry={gps.acquire} />
+      {gpsFailed && <p className="text-steel" style={{ fontSize: "0.8rem", marginBottom: 10 }}>{t.gpsRequired}</p>}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <input type="file" name="evidence" multiple accept="image/jpeg,image/png,image/webp,image/gif" style={{ maxWidth: 220 }} />
-        <span className="mono text-steel" style={{ fontSize: "0.72rem" }}>{gpsMessage[gpsState]}</span>
-        {canRetryGps && (
-          <button type="button" className="btn btn-ghost" style={{ padding: "0.4rem 0.75rem", fontSize: "0.76rem" }} onClick={acquireGps}>
-            {t.gpsRetry}
-          </button>
-        )}
         <button type="submit" className="btn btn-accent" style={{ marginLeft: "auto" }} disabled={!canSubmit} aria-busy={pending}>
           <ClipboardPlus size={12} style={{ verticalAlign: -1, marginRight: 5 }} />{t.new}
         </button>

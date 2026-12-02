@@ -87,7 +87,14 @@ export async function openTestPartida(page: Page, t: T): Promise<void> {
 export async function fillAndSubmit(page: Page, t: T, text: string, reminder?: string): Promise<void> {
   await page.locator(`textarea[placeholder="${t.composer.placeholder}"]:visible`).first().fill(text);
   if (reminder) await page.locator('input[name="reminderDueAt"]:visible').first().fill(reminder);
-  await page.getByRole("button", { name: startsWith(t.composer.submit) }).click();
+  await submitComposerWithoutLocation(page, t);
+}
+
+/** Submits in the default headless context, which has no geolocation permission. */
+export async function submitComposerWithoutLocation(page: Page, t: T): Promise<void> {
+  const composer = page.locator("#composer");
+  await composer.getByRole("button", { name: startsWith(t.composer.submit) }).click();
+  await composer.getByRole("button", { name: t.gps.saveWithout, exact: true }).click();
 }
 
 /** The sealed record card for `text` (only server-accepted registros show a HASH). */

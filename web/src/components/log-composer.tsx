@@ -9,6 +9,8 @@ import { SYNC_ACCEPTED_EVENT, nextCaptureState, syncErrorText, type CaptureState
 import type { Lang } from "@/i18n/dictionaries";
 import { classifyDictationError, mergeTranscript } from "@/lib/dictation";
 import { datetimeLocalToIso, useDatetimeLocalMin } from "@/lib/time/local-input";
+import { GpsStatus, type GpsCopy } from "@/components/gps-status";
+import { useGpsFix } from "@/components/use-gps-fix";
 
 // Minimal structural type for the Web Speech API recogniser — avoids `any`.
 type SpeechRecognitionLike = {
@@ -28,9 +30,6 @@ type WindowWithSpeech = {
 
 type ComposerT = {
   placeholder: string;
-  gps: string;
-  gpsOk: string;
-  gpsLoading: string;
   submit: string;
   sending: string;
   error: string;
@@ -66,10 +65,11 @@ function emitQueueChanged() {
 }
 
 export function LogComposer({
-  partidaId, t, syncErrors, locations, correction, reply, lang,
+  partidaId, t, gpsCopy, syncErrors, locations, correction, reply, lang,
 }: {
   partidaId: string;
   t: ComposerT;
+  gpsCopy: GpsCopy;
   syncErrors: SyncErrorLabels;
   locations: string[];
   correction?: { id: string; label: string; cancelLabel: string; notice: string } | null;
@@ -80,7 +80,11 @@ export function LogComposer({
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
   const router = useRouter();
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const gps = useGpsFix();
+  const coords = gps.coords;
+  // Asked once the user submits with no fix; the next submit may go without.
+  const [askNoLocation, setAskNoLocation] = useState(false);
+  const allowNoLocation = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [capture, setCapture] = useState<{ id: string; state: CaptureState } | null>(null);
@@ -103,14 +107,6 @@ export function LogComposer({
       recRef.current?.stop();
       recRef.current = null;
     };
-  }, []);
-
-  useEffect(() => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => setCoords(null),
-    );
   }, []);
 
   useEffect(() => {
@@ -169,6 +165,13 @@ export function LogComposer({
       setError(t.error);
       return;
     }
+    if (!coords && !allowNoLocation.current) {
+      gps.start();
+      setAskNoLocation(true);
+      return;
+    }
+    allowNoLocation.current = false;
+    setAskNoLocation(false);
     const item: QueuedRegistro = {
       id: crypto.randomUUID(),
       partidaId,
@@ -189,6 +192,7 @@ export function LogComposer({
     try {
       await getQueue().enqueue(item);
       form.reset();
+      gps.reset();
       setCapture({ id: item.id, state: { kind: "on-device" } });
       // OfflineProvider syncs on this event and refreshes the feed only once
       // the server has accepted the item.
@@ -258,7 +262,7 @@ export function LogComposer({
   }
 
   return (
-    <form id="composer" ref={formRef} onSubmit={handleSubmit} className="card" style={{ padding: 16, marginBottom: 28 }}>
+    <form id="composer" ref={formRef} onSubmit={handleSubmit} {...gps.startProps} className="card" style={{ padding: 16, marginBottom: 28 }}>
       {correction && (
         <div className="mono" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--paper-2)", border: "1px solid var(--line)", borderRadius: "var(--radius-sm)", padding: "8px 10px", fontSize: "0.7rem", marginBottom: 10 }}>
           <span>{correction.notice} {correction.label}</span>
@@ -294,6 +298,24 @@ export function LogComposer({
           {dictationError}
         </p>
       )}
+      <GpsStatus state={gps.state} t={gpsCopy} onRetry={gps.acquire} />
+      {askNoLocation && !coords && (
+        <div role="alert" className="gps-confirm">
+          <p>{gpsCopy.confirm}</p>
+          <button
+            type="button"
+            className="btn btn-ink"
+            onClick={() => {
+              allowNoLocation.current = true;
+              formRef.current?.requestSubmit();
+              allowNoLocation.current = false;
+            }}
+          >
+            {gpsCopy.saveWithout}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setAskNoLocation(false)}>{gpsCopy.cancel}</button>
+        </div>
+      )}
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <select name="category" className="input" defaultValue="" style={{ width: "auto" }} aria-label={t.category}>
           <option value="">{t.noCategory}</option>
@@ -325,7 +347,6 @@ export function LogComposer({
           <span className="mono text-steel" style={{ fontSize: "0.66rem" }}>{t.dictateUnsupported ?? "Dictation not supported"}</span>
         )}
         <input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/webm" style={{ maxWidth: 220 }} />
-        <span className="mono text-steel" style={{ fontSize: "0.72rem" }}>{coords ? t.gpsOk : t.gps}</span>
         <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-ink" style={{ marginLeft: "auto" }}>
           {pending ? t.sending : <>{t.submit} <span className="arrow">→</span></>}
         </button>

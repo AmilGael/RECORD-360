@@ -111,7 +111,7 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   await requestSheet.getByPlaceholder(t.changes.fieldTitle).fill(title);
   await requestSheet.locator('select[name="segmentIds"]').selectOption({ label: BLOQUE });
   await requestSheet.locator('input[name="reminderDueAt"]').fill(sdLocalInput(2));
-  await expect(requestSheet.getByText(t.requests.gpsAcquired)).toBeVisible({ timeout: 15_000 });
+  await expect(requestSheet.getByText(t.gps.ready)).toBeVisible({ timeout: 15_000 });
   const submit = requestSheet.getByRole("button", { name: t.changes.new });
   await expect(submit).toBeEnabled();
   const posted = page.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));

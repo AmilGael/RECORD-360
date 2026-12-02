@@ -15,6 +15,7 @@ import {
   sdLocalInput,
   selectPartida,
   startsWith,
+  submitComposerWithoutLocation,
 } from "./helpers/partida";
 import { assertNoHorizontalOverflow, assertServerClean, collectServerErrors } from "./helpers/watch";
 
@@ -130,7 +131,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   await page.locator(`textarea[placeholder="${t.composer.placeholder}"]`).fill(onlineText);
   await page.locator('input[name="photos"]').setInputFiles(pngPath);
   await page.locator('input[name="reminderDueAt"]').fill(typed);
-  await page.getByRole("button", { name: startsWith(t.composer.submit) }).click();
+  await submitComposerWithoutLocation(page, t);
   const onlineCard = page.locator(".card").filter({ hasText: onlineText }).filter({ hasText: "HASH" });
   await expect(onlineCard).toBeVisible({ timeout: 45_000 });
   const photo = onlineCard.locator("img");
@@ -140,7 +141,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   const offlineFrom = consoleGuard.problems.length;
   await page.context().setOffline(true);
   await page.locator(`textarea[placeholder="${t.composer.placeholder}"]`).fill(offlineText);
-  await page.getByRole("button", { name: startsWith(t.composer.submit) }).click();
+  await submitComposerWithoutLocation(page, t);
   await expect(page.getByRole("status").filter({ hasText: t.composer.savedOnDevice })).toBeVisible();
   await expect(page.getByText(t.offlineCapture.pendingOne).first()).toBeVisible();
   await shot(page, "on-device");

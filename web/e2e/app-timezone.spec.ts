@@ -3,7 +3,7 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme, type Theme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
-import { escapeRe, openTestPartida, resolvePendingRow, startsWith } from "./helpers/partida";
+import { escapeRe, fillAndSubmit, openTestPartida, resolvePendingRow } from "./helpers/partida";
 
 // Q2: typed reminder times and displayed times follow America/Santo_Domingo
 // whatever zone the browser is in. Every registro written here goes to ONE
@@ -45,9 +45,7 @@ function sdText(instant: Date, lang: Lang): RegExp {
 }
 
 async function submitRegistro(page: Page, t: (typeof dictionaries)["es"], text: string, reminder: string): Promise<void> {
-  await page.locator(`textarea[placeholder="${t.composer.placeholder}"]:visible`).first().fill(text);
-  await page.locator('input[name="reminderDueAt"]:visible').first().fill(reminder);
-  await page.getByRole("button", { name: startsWith(t.composer.submit) }).click();
+  await fillAndSubmit(page, t, text, reminder);
   const captured = new RegExp(`${escapeRe(t.composer.savedOnDevice)}|${escapeRe(t.composer.savedSealed)}`);
   await expect(page.getByRole("status").filter({ hasText: captured })).toBeVisible();
 }

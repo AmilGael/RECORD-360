@@ -5,8 +5,7 @@ import { Sheet } from "@/components/sheet";
 /**
  * A button that opens a create form in the side sheet. The sheet is titled
  * with the button's label; `children` receives `close`, which the form calls
- * once the record exists. The form only mounts while the sheet is open, so
- * anything it starts on mount (the solicitud GPS fix) waits until asked for.
+ * once the record exists. The form only mounts while the sheet is open.
  */
 export function CreateSheet({
   label,

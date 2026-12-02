@@ -49,7 +49,7 @@ for (const lang of langs) {
     await sheet.getByPlaceholder(t.changes.fieldTitle).fill(title);
     await sheet.locator('select[name="segmentIds"]').selectOption({ label: BLOQUE });
     await sheet.locator('input[name="reminderDueAt"]').fill(sdLocalInput(2));
-    await expect(sheet.getByText(t.requests.gpsAcquired)).toBeVisible({ timeout: 15_000 });
+    await expect(sheet.getByText(t.gps.ready)).toBeVisible({ timeout: 15_000 });
     const submit = sheet.getByRole("button", { name: t.changes.new });
     await expect(submit).toBeEnabled();
     const answered = actionAnswer(page);
