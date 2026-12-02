@@ -11,7 +11,7 @@ type PlanosT = {
   search: string; searchCount: string; searchEmpty: string; searchClear: string;
   updated: string; defaultName: string;
   backfill: string; backfillProgress: string; backfillDone: string;
-  back: string; zoomIn: string; zoomOut: string; viewerLoading: string; viewerError: string;
+  back: string; zoomIn: string; zoomOut: string; viewerLoading: string; viewerError: string; viewerTruncated: string;
 };
 
 export function PlanosTab({
@@ -56,7 +56,7 @@ export function PlanosTab({
         searchCount: t.searchCount, searchEmpty: t.searchEmpty, searchClear: t.searchClear,
         updated: t.updated,
         back: t.back, zoomIn: t.zoomIn, zoomOut: t.zoomOut,
-        viewerLoading: t.viewerLoading, viewerError: t.viewerError,
+        viewerLoading: t.viewerLoading, viewerError: t.viewerError, viewerTruncated: t.viewerTruncated,
       }}
     />
   );

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { ArrowLeft } from "@/components/icons";
-import { startPageRender } from "@/lib/planos/render";
+import { shownPageCount, startPageRender } from "@/lib/planos/render";
 import { stepZoom } from "@/lib/planos/zoom";
 
 type T = {
@@ -11,6 +11,7 @@ type T = {
   zoomOut: string;
   viewerLoading: string;
   viewerError: string;
+  viewerTruncated: string;
 };
 
 /**
@@ -128,6 +129,8 @@ export function PlanoViewer({
   }, [isPdf, url]);
 
   const cssWidth = Math.round(hostWidth * zoom);
+  const total = doc?.pdf.numPages ?? 0;
+  const shown = shownPageCount(total);
 
   return (
     <section className="plano-viewer" aria-label={name}>
@@ -148,10 +151,15 @@ export function PlanoViewer({
       </div>
       {status === "loading" && <p className="text-steel">{t.viewerLoading}</p>}
       {status === "error" && <p role="alert" className="text-steel">{t.viewerError}</p>}
+      {status !== "error" && shown < total && (
+        <p role="status" className="text-steel">
+          {t.viewerTruncated.replace("{shown}", String(shown)).replace("{total}", String(total))}
+        </p>
+      )}
       {status !== "error" && (
         <div ref={setHost} className="plano-viewer-pages">
           {isPdf ? (
-            host && doc && cssWidth > 0 && Array.from({ length: doc.pdf.numPages }, (_, i) => (
+            host && doc && cssWidth > 0 && Array.from({ length: shown }, (_, i) => (
               <PdfPage key={i + 1} pdf={doc.pdf} number={i + 1} cssWidth={cssWidth} ratio={doc.ratio} root={host} onError={fail} />
             ))
           ) : (

@@ -15,6 +15,7 @@ type GridT = {
   zoomOut: string;
   viewerLoading: string;
   viewerError: string;
+  viewerTruncated: string;
 };
 
 /** Hides the upload form while a plan is open so the page is the viewer. */

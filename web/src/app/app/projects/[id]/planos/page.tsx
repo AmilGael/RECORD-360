@@ -51,7 +51,7 @@ export default async function PlanosPage({
           search: t.planos.search, searchCount: t.planos.searchCount, searchEmpty: t.planos.searchEmpty,
           searchClear: t.planos.searchClear, updated: t.planos.updated, defaultName: t.planos.defaultName,
           back: t.planos.back, zoomIn: t.planos.zoomIn, zoomOut: t.planos.zoomOut,
-          viewerLoading: t.planos.viewerLoading, viewerError: t.planos.viewerError,
+          viewerLoading: t.planos.viewerLoading, viewerError: t.planos.viewerError, viewerTruncated: t.planos.viewerTruncated,
           backfill: t.planos.backfill, backfillProgress: t.planos.backfillProgress, backfillDone: t.planos.backfillDone,
         }}
       />

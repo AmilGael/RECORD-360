@@ -29,6 +29,7 @@ type T = {
   zoomOut: string;
   viewerLoading: string;
   viewerError: string;
+  viewerTruncated: string;
 };
 
 function fill(template: string, vars: Record<string, string | number>): string {

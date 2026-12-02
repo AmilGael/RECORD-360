@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_CANVAS_PIXELS, MAX_CANVAS_SIDE, pageRenderSize, startPageRender } from "@/lib/planos/render";
+import { MAX_CANVAS_PIXELS, MAX_CANVAS_SIDE, MAX_PAGES, pageRenderSize, shownPageCount, startPageRender } from "@/lib/planos/render";
 
 describe("pageRenderSize", () => {
   it("draws at the device pixel ratio when the sheet is small", () => {
@@ -71,5 +71,13 @@ describe("startPageRender", () => {
     finish();
     await flush();
     expect(onDone).toHaveBeenCalledWith(sheet, { cssWidth: 800, cssHeight: 600, scale: 2, width: 800, height: 600 });
+  });
+});
+
+describe("shownPageCount", () => {
+  it("shows a long set whole and bounds an absurd page count", () => {
+    expect(shownPageCount(35)).toBe(35);
+    expect(shownPageCount(MAX_PAGES)).toBe(MAX_PAGES);
+    expect(shownPageCount(1_000_000)).toBe(MAX_PAGES);
   });
 });

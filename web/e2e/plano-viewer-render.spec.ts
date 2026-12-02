@@ -99,3 +99,13 @@ test("R-14 an image that cannot load says so", async ({ page, consoleGuard }) =>
   const viewer = await openCard(page, /Q5-detalle/);
   await expect(viewer.getByRole("alert")).toHaveText(t.planos.viewerError);
 });
+
+test("R-14 an oversized set is bounded and says so", async ({ page }) => {
+  test.setTimeout(120_000);
+  const body = await manyPages(505);
+  await openPlanos(page);
+  await page.route(/\/api\/media\/.*\.pdf$/, (route) => route.fulfill({ contentType: "application/pdf", body }));
+  const viewer = await openCard(page, /Planta Eléctrica/);
+  await expect(viewer.locator("[data-page]")).toHaveCount(500, { timeout: 60_000 });
+  await expect(viewer.getByRole("status")).toHaveText("Se muestran las primeras 500 de 505 páginas.");
+});

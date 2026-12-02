@@ -4,6 +4,12 @@
 
 export const MAX_CANVAS_PIXELS = 8_388_608;
 export const MAX_CANVAS_SIDE = 4096;
+/** A file can declare any page count; past this the tab would hang laying them out. */
+export const MAX_PAGES = 500;
+
+export function shownPageCount(numPages: number): number {
+  return Math.min(numPages, MAX_PAGES);
+}
 
 export type RenderSize = { cssWidth: number; cssHeight: number; scale: number; width: number; height: number };
 
