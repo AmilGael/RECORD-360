@@ -1,4 +1,5 @@
 "use client";
+import { FileField } from "@/components/file-field";
 import { useEffect, useRef, useState, useId } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -31,6 +32,7 @@ type WindowWithSpeech = {
 type ComposerT = {
   placeholder: string;
   submit: string;
+  attach: string;
   sending: string;
   error: string;
   category: string;
@@ -346,7 +348,7 @@ export function LogComposer({
         {!speechSupported && (
           <span className="mono text-steel" style={{ fontSize: "0.66rem" }}>{t.dictateUnsupported ?? "Dictation not supported"}</span>
         )}
-        <input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/webm" style={{ maxWidth: 220 }} />
+        <FileField name="photos" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/webm" label={t.attach} />
         <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-ink" style={{ marginLeft: "auto" }}>
           {pending ? t.sending : <>{t.submit} <span className="arrow">→</span></>}
         </button>

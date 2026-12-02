@@ -8,7 +8,7 @@ import type { Dict } from "@/i18n/dictionaries";
 export function requestListLabels(t: Dict) {
   return {
     empty: t.changes.empty, states: t.changes.states,
-    new: t.changes.new, fieldTitle: t.changes.fieldTitle, fieldDescription: t.changes.fieldDescription,
+    new: t.changes.new, attach: t.changes.attach, fieldTitle: t.changes.fieldTitle, fieldDescription: t.changes.fieldDescription,
     fieldPartidas: t.changes.fieldPartidas,
     fieldReminder: t.changes.fieldReminder, fieldReminderPlaceholder: t.changes.fieldReminderPlaceholder,
     evidence: t.changes.evidence,

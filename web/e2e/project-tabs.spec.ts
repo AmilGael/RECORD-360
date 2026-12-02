@@ -7,7 +7,7 @@ import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { BLOQUE, OBRA, PARTIDA, expectWorkspaceReady, follow, selectPartida, startsWith } from "./helpers/partida";
 
 // Project tabs are real routes under a shared layout. Runs on the phone
-// (390px) and desktop projects: the five Spanish and English labels must fit
+// (390px) and desktop projects: the six Spanish and English labels must fit
 // without the page scrolling sideways (the strip slides instead).
 
 const langs: Lang[] = ["es", "en"];
@@ -17,6 +17,7 @@ const ROUTES = [
   { id: "solicitudes", segment: "/solicitudes" },
   { id: "analitica", segment: "/analitica" },
   { id: "informes", segment: "/informes" },
+  { id: "equipo", segment: "/equipo" },
 ] as const;
 
 /** The demo obra's path (no query), from the obras list. */
@@ -43,6 +44,7 @@ for (const lang of langs) {
     solicitudes: t.project.tabSolicitudes,
     analitica: t.project.tabAnalytics,
     informes: t.project.tabInformes,
+    equipo: t.project.tabEquipo,
   };
 
   test(`project tabs (${lang}): each tab is its route, one is current, no sideways scroll`, async ({ page }) => {

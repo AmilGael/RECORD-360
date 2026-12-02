@@ -7,13 +7,14 @@ import {
 } from "@/lib/project/tabs";
 
 describe("PROJECT_TABS", () => {
-  it("lists the five tabs in order with their route segments", () => {
+  it("lists the six tabs in order with their route segments", () => {
     expect(PROJECT_TABS.map((t) => t.id)).toEqual([
       "partidas",
       "planos",
       "solicitudes",
       "analitica",
       "informes",
+      "equipo",
     ]);
     expect(PROJECT_TABS.map((t) => t.segment)).toEqual([
       "",
@@ -21,6 +22,7 @@ describe("PROJECT_TABS", () => {
       "solicitudes",
       "analitica",
       "informes",
+      "equipo",
     ]);
     expect(PROJECT_TABS.map((t) => t.labelKey)).toEqual([
       "tabPartidas",
@@ -28,6 +30,7 @@ describe("PROJECT_TABS", () => {
       "tabSolicitudes",
       "tabAnalytics",
       "tabInformes",
+      "tabEquipo",
     ]);
   });
 });

@@ -1,3 +1,4 @@
+import { FileField } from "@/components/file-field";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import Link from "next/link";
@@ -313,10 +314,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="dash-cover">{D.cover}</label>
-                {/* No .input frame: file pickers get the global ::file-selector-button
-                    treatment; boxing that button inside a text-field border reads
-                    as a control within a control. */}
-                <input id="dash-cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" />
+                <FileField id="dash-cover" name="cover" accept="image/jpeg,image/png,image/webp" label={D.chooseCover} />
               </div>
               <SubmitButton className="btn btn-accent" style={{ width: "100%", marginTop: 4 }}>
                 {D.create} <span className="arrow">→</span>

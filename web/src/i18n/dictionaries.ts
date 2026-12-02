@@ -156,6 +156,7 @@ export const dictionaries = {
       resetDone: "Contraseña actualizada. Inicia sesión.",
     },
     dash: {
+      chooseCover: "Elegir foto",
       kicker: "OBRAS",
       title: "Tus obras",
       search: "Buscar obras…",
@@ -223,7 +224,16 @@ export const dictionaries = {
       newBloque: "Nuevo bloque",
       tabAnalytics: "Analítica",
       tabInformes: "Informes",
+      tabEquipo: "Equipo",
       tabSettings: "Ajustes",
+      moreActions: "Más acciones",
+      qrMenu: "Código QR",
+      stripProgress: "{pct}% de avance",
+      stripPartidaOne: "1 partida",
+      pickPartida: "Elige la partida del registro.",
+      siteDetails: "Datos de la obra",
+      company: "Empresa",
+      coverTitle: "Portada",
       soon: "Próx",
       statusActive: "Activo",
       statusArchived: "Archivado",
@@ -342,6 +352,7 @@ export const dictionaries = {
     // is proposed → revisada → Integrada (merged into the record) / Rechazada.
     // Tab label lives in `requests.tab` ("Solicitudes").
     changes: {
+      attach: "Adjuntar fotos",
       item: "Solicitud de cambio",
       new: "Nueva solicitud",
       empty: "Sin solicitudes de cambio todavía.",
@@ -365,6 +376,7 @@ export const dictionaries = {
       days: "días",
     },
     planos: {
+      choose: "Elegir archivo",
       empty: "Aún no hay planos. Sube el primero.",
       upload: "Subir plano",
       file: "Archivo del plano",
@@ -409,6 +421,7 @@ export const dictionaries = {
       location: "Ubicación (p. ej. Piso 3 - Apto 302)",
       reminder: "Recordatorio",
       dictate: "Dictar",
+      attach: "Adjuntar archivos",
       listening: "Escuchando…",
       dictateUnsupported: "Dictado no disponible en este navegador",
       dictateErrorPermission: "Permiso de micrófono denegado.",
@@ -462,6 +475,7 @@ export const dictionaries = {
       sealTitle: "Sello de la compañía",
       sealHint: "PNG con fondo transparente o blanco. Aparece en los reportes e informes.",
       sealUpload: "Subir sello",
+      chooseFile: "Elegir archivo",
       noSeal: "Aún no hay sello.",
       assignedObras: "obras asignadas",
       archivedSuffix: " (archivada)",
@@ -821,6 +835,7 @@ export const dictionaries = {
       resetDone: "Password updated. Please sign in.",
     },
     dash: {
+      chooseCover: "Choose photo",
       kicker: "SITES",
       title: "Your sites",
       search: "Search sites…",
@@ -888,6 +903,15 @@ export const dictionaries = {
       newBloque: "New block",
       tabAnalytics: "Analytics",
       tabInformes: "Reports",
+      tabEquipo: "Team",
+      moreActions: "More actions",
+      qrMenu: "QR code",
+      stripProgress: "{pct}% complete",
+      stripPartidaOne: "1 work item",
+      pickPartida: "Choose the work item for this entry.",
+      siteDetails: "Site details",
+      company: "Company",
+      coverTitle: "Cover",
       tabSettings: "Settings",
       soon: "Soon",
       statusActive: "Active",
@@ -1006,6 +1030,7 @@ export const dictionaries = {
     // Changes = the "pull request" surface. A change request is
     // proposed → reviewed → Integrated (merged into the record) / Rejected.
     changes: {
+      attach: "Attach photos",
       item: "Change request",
       new: "New request",
       empty: "No change requests yet.",
@@ -1029,6 +1054,7 @@ export const dictionaries = {
       days: "days",
     },
     planos: {
+      choose: "Choose file",
       empty: "No blueprints yet. Upload the first.",
       upload: "Upload blueprint",
       file: "Blueprint file",
@@ -1073,6 +1099,7 @@ export const dictionaries = {
       location: "Location (e.g. Floor 3 - Apt 302)",
       reminder: "Reminder",
       dictate: "Dictate",
+      attach: "Attach files",
       listening: "Listening…",
       dictateUnsupported: "Dictation not supported in this browser",
       dictateErrorPermission: "Microphone permission denied.",
@@ -1126,6 +1153,7 @@ export const dictionaries = {
       sealTitle: "Company seal",
       sealHint: "PNG with transparent or white background. Appears on reports.",
       sealUpload: "Upload seal",
+      chooseFile: "Choose file",
       noSeal: "No seal yet.",
       assignedObras: "assigned sites",
       archivedSuffix: " (archived)",

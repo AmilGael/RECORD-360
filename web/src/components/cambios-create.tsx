@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { createChangeRequest, type CreateChangeRequestState } from "@/app/actions/cambios";
 import { ClipboardPlus } from "@/components/icons";
+import { FileField } from "@/components/file-field";
 import { datetimeLocalToIso, useDatetimeLocalMin } from "@/lib/time/local-input";
 import { GpsStatus, type GpsCopy } from "@/components/gps-status";
 import { useGpsFix } from "@/components/use-gps-fix";
@@ -9,7 +10,7 @@ import { useGpsFix } from "@/components/use-gps-fix";
 type T = {
   new: string; fieldTitle: string; fieldDescription: string; fieldPartidas: string;
   fieldReminder: string; fieldReminderPlaceholder: string;
-  evidence: string;
+  evidence: string; attach: string;
   kindLabel: string; kindChange: string; kindAlert: string;
   severityLabel: string; severityImportant: string; severityCritical: string;
   gps: GpsCopy; gpsRequired: string;
@@ -128,7 +129,7 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, onSuccess 
       <GpsStatus state={gps.state} t={t.gps} onRetry={gps.acquire} />
       {gpsFailed && <p className="text-steel" style={{ fontSize: "0.8rem", marginBottom: 10 }}>{t.gpsRequired}</p>}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <input type="file" name="evidence" multiple accept="image/jpeg,image/png,image/webp,image/gif" style={{ maxWidth: 220 }} />
+        <FileField name="evidence" multiple accept="image/jpeg,image/png,image/webp,image/gif" label={t.attach} />
         <button type="submit" className="btn btn-accent" style={{ marginLeft: "auto" }} disabled={!canSubmit} aria-busy={pending}>
           <ClipboardPlus size={12} style={{ verticalAlign: -1, marginRight: 5 }} />{t.new}
         </button>

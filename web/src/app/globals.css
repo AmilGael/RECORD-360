@@ -168,21 +168,12 @@ body {
    rule below still lifts it to 44px. */
 .btn-back { padding: 0.4rem 0.8rem; font-size: 0.74rem; margin-bottom: 10px; }
 
-/* File pickers: the app renders native <input type="file"> in 8 places (covers,
-   seal, planos, evidencia, firma/foto, adjuntos). Styling the native control
-   via ::file-selector-button keeps the zero-JS behavior while making the picker
-   read as one of our ghost buttons instead of browser chrome. The filename text
-   inherits the mono/steel meta voice used for other file metadata. */
-input[type="file"] {
-  font-family: var(--font-mono), monospace; font-size: 0.74rem; color: var(--steel);
-}
-input[type="file"]::file-selector-button {
-  font-family: inherit; font-size: 0.72rem; font-weight: 700; color: var(--ink);
-  background: transparent; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-  padding: 0.3rem 0.7rem; margin-right: 10px; cursor: pointer;
-  transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
-}
-input[type="file"]::file-selector-button:hover { border-color: var(--ink); background: var(--paper-2); }
+/* File pickers (components/file-field.tsx): the native input draws its own
+   English button and "No file chosen", so it is kept off screen behind one of
+   our buttons. It stays in the layout so `required` can still point at it. */
+.file-field { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; max-width: 100%; }
+.file-field > input[type="file"] { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-field-names { font-size: 0.74rem; color: var(--steel); overflow-wrap: anywhere; min-width: 0; }
 
 /* Quiet icon+label actions (Archivar, Restaurar, Borrar). inline-flex + nowrap
    makes icon/label stacking impossible: the shared .mono class carries
@@ -629,7 +620,6 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
      inputs lose their ~293px intrinsic width so nothing exceeds 320px. */
   .inline-edit { flex-wrap: wrap; max-width: 100%; }
   .inline-edit > form { flex-basis: 100%; min-width: 0; max-width: 100%; }
-  .inline-edit input[type="file"] { width: 100%; min-width: 0; }
 }
 .tree-edit { font-size: 0.62rem; }
 

@@ -11,6 +11,7 @@ export const PROJECT_TABS = [
   { id: "solicitudes", segment: "solicitudes", labelKey: "tabSolicitudes" },
   { id: "analitica", segment: "analitica", labelKey: "tabAnalytics" },
   { id: "informes", segment: "informes", labelKey: "tabInformes" },
+  { id: "equipo", segment: "equipo", labelKey: "tabEquipo" },
 ] as const;
 
 export type ProjectTabId = (typeof PROJECT_TABS)[number]["id"];

@@ -1,0 +1,58 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { More } from "@/components/icons";
+
+/**
+ * The "more actions" button and its panel. A plain disclosure, not an ARIA
+ * menu: the items are ordinary links, buttons and forms reached with Tab.
+ * Escape and a press outside close it; following a link does too.
+ */
+export function OverflowMenu({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="overflow-menu">
+      <button
+        ref={trigger}
+        type="button"
+        className="btn btn-ghost overflow-trigger"
+        aria-label={label}
+        title={label}
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+      >
+        <More size={16} />
+      </button>
+      {open && (
+        <div
+          className="overflow-panel"
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("a[href]")) setOpen(false);
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}

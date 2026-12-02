@@ -416,7 +416,7 @@ export default async function ProjectPage({
         preserved={remindersPreserved}
         lang={lang}
         t={{
-          emptyDocs: t.planos.empty, upload: t.planos.upload, file: t.planos.file, uploadByKind: t.planos.uploadByKind, title: t.planos.title, error: t.planos.error, uploadedBy: t.planos.uploadedBy, view: t.planos.view, resolve: P.resolveReminder,
+          emptyDocs: t.planos.empty, upload: t.planos.upload, file: t.planos.file, choose: t.planos.choose, uploadByKind: t.planos.uploadByKind, title: t.planos.title, error: t.planos.error, uploadedBy: t.planos.uploadedBy, view: t.planos.view, resolve: P.resolveReminder,
           blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock,
           remindersOpen: P.remindersOpen, remindersResolved: P.remindersResolved,
           remindersResolvedEmpty: P.remindersResolvedEmpty, reminderResolvedAt: P.reminderResolvedAt,

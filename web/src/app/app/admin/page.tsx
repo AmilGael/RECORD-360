@@ -1,3 +1,4 @@
+import { FileField } from "@/components/file-field";
 import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
@@ -177,6 +178,7 @@ export default async function AdminPage() {
                     editProfile: A.editProfile, phone: A.phone, photo: A.photo, signature: A.signature, saveProfile: A.saveProfile,
                     photoHint: A.photoHint, signatureHint: A.signatureHint, invalidFormat: A.invalidFormat, fileTooLarge: A.fileTooLarge,
                     currentSignature: A.currentSignature, newSignaturePreview: A.newSignaturePreview, currentPhoto: A.currentPhoto, newPhotoPreview: A.newPhotoPreview,
+                    chooseFile: A.chooseFile,
                   }}
                 />
                 {user.role === "ADMIN" && u.emailVerifiedAt && (
@@ -255,7 +257,7 @@ export default async function AdminPage() {
               <span className="mono text-steel" style={{ fontSize: "0.74rem" }}>{A.noSeal}</span>
             )}
             <InlineActionForm action={updateCompanySealForm} style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap", maxWidth: "100%" }}>
-              <input type="file" name="seal" required accept="image/png" style={{ maxWidth: "100%", minWidth: 0 }} />
+              <FileField name="seal" required accept="image/png" label={A.chooseFile} />
               <SubmitButton className="btn btn-ghost"><Upload size={12} style={{ verticalAlign: -1, marginRight: 5 }} />{A.sealUpload}</SubmitButton>
             </InlineActionForm>
           </div>

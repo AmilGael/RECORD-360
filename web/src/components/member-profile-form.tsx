@@ -2,12 +2,14 @@
 import { useActionState, useEffect, useState } from "react";
 import { updateUserProfileForm } from "@/app/actions/profile";
 import { SubmitButton } from "@/components/submit-button";
+import { FileField } from "@/components/file-field";
 import { Pencil } from "@/components/icons";
 
 type T = {
   editProfile: string; phone: string; photo: string; signature: string; saveProfile: string;
   photoHint: string; signatureHint: string; invalidFormat: string; fileTooLarge: string;
   currentSignature: string; newSignaturePreview: string; currentPhoto: string; newPhotoPreview: string;
+  chooseFile: string;
 };
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -69,9 +71,11 @@ function FilePreviewField({
   }
 
   return (
-    <label className="form-label">
+    <div className="form-label">
       {label}
-      <input name={name} type="file" accept={accept} onChange={onChange} style={{ display: "block", marginTop: 4 }} />
+      <span style={{ display: "block", marginTop: 4 }}>
+        <FileField name={name} accept={accept} onChange={onChange} label={t.chooseFile} aria-label={label} />
+      </span>
       <span className="mono text-steel" style={{ display: "block", fontSize: "0.62rem", marginTop: 2 }}>{hint}</span>
       {localError && (
         <span role="alert" className="mono" style={{ display: "block", fontSize: "0.68rem", color: "var(--accent-text, var(--accent-deep))", marginTop: 3 }}>{localError}</span>
@@ -94,7 +98,7 @@ function FilePreviewField({
           )}
         </div>
       )}
-    </label>
+    </div>
   );
 }
 

@@ -87,7 +87,7 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
     }
   }
 
-  await page.goto(projectUrl);
+  await page.goto(`${projectUrl}/equipo`);
   await expect(page.getByRole("button", { name: t.project.assign, exact: true })).toBeVisible();
   const assigned = page.getByText(residentEmail, { exact: true });
   if ((await assigned.count()) === 0) {
