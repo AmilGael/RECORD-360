@@ -1,80 +1,106 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+
+import { useEffect, useState } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { IndexedDbQueue } from "@/lib/offline/queue";
-import { syncQueue } from "@/lib/offline/sync";
+import { syncNeedsAttention } from "@/lib/offline/sync";
 import type { QueuedRegistro } from "@/lib/offline/types";
-import { announceAccepted, syncErrorText, type SyncErrorLabels } from "@/lib/offline/capture-status";
+import { syncErrorText, type SyncErrorLabels } from "@/lib/offline/capture-status";
 
-let _queue: IndexedDbQueue | null = null;
-function getQueue(): IndexedDbQueue { if (!_queue) _queue = new IndexedDbQueue(); return _queue; }
+let queue: IndexedDbQueue | null = null;
+function getQueue(): IndexedDbQueue { return queue ??= new IndexedDbQueue(); }
 
-type T = { syncTitle: string; pendingOne: string; syncing: string; retry: string; discard: string; errorTitle: string; blockedTitle: string; errors: SyncErrorLabels };
+type T = {
+  syncTitle: string;
+  pendingOne: string;
+  syncing: string;
+  retry: string;
+  discard: string;
+  discardTitle: string;
+  discardBody: string;
+  cancel: string;
+  errorTitle: string;
+  blockedTitle: string;
+  retryScheduled: string;
+  errors: SyncErrorLabels;
+};
 
-// This list is ONLY the device's local offline-capture queue (this partida's
-// unsent registros) — never the operational "pendientes por resolver" queue
-// (open requests/alerts/reminders, owned elsewhere). Never relabel these as
-// project alerts.
+// Entries on this phone for this partida. Once the server accepts them,
+// the global sync provider refreshes the timeline.
 export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
   const [items, setItems] = useState<QueuedRegistro[]>([]);
-  const reload = useCallback(() => {
-    void getQueue().forPartida(partidaId).then(setItems).catch(() => {});
-  }, [partidaId]);
   useEffect(() => {
+    let active = true;
+    function reload() {
+      void getQueue().forPartida(partidaId).then((rows) => {
+        if (active) setItems(rows);
+      }).catch(() => {});
+    }
     reload();
     window.addEventListener("raphl:queue-changed", reload);
     window.addEventListener("raphl:sync-progress", reload);
     return () => {
+      active = false;
       window.removeEventListener("raphl:queue-changed", reload);
       window.removeEventListener("raphl:sync-progress", reload);
     };
-  }, [reload]);
+  }, [partidaId]);
+
+  function queueChanged() {
+    window.dispatchEvent(new Event("raphl:queue-changed"));
+  }
 
   function retry(id: string) {
-    void getQueue().update(id, { status: "pending", errorCode: undefined, error: undefined }).then(() => {
-      reload();
-      void syncQueue({ queue: getQueue(), onChange: () => window.dispatchEvent(new Event("raphl:sync-progress")), onAccepted: announceAccepted }).then(reload);
-    });
+    void getQueue().update(id, {
+      status: "pending", attempts: 0, nextAttemptAt: undefined, errorCode: undefined, error: undefined,
+    }).then(queueChanged).catch(() => {});
   }
 
-  function discard(id: string) {
-    void getQueue().remove(id).then(() => {
-      reload();
-      window.dispatchEvent(new Event("raphl:sync-progress"));
-    });
-  }
-
-  if (items.length === 0) return null;
-
-  function statusLine(i: QueuedRegistro): string {
-    if (i.status === "error") return [t.errorTitle, syncErrorText(i, t.errors)].filter(Boolean).join(": ");
-    if (i.status === "blocked") return t.blockedTitle;
-    if (i.status === "syncing") return t.syncing;
-    return t.pendingOne; // "pending" — queued locally, retried automatically
-  }
+  if (!items.length) return null;
 
   return (
-    <div style={{ marginBottom: 16 }}>
-      <div className="form-label" style={{ marginBottom: 6 }}>{t.syncTitle}</div>
-      {items.map((i) => (
-        <div key={i.id} className="card" style={{ padding: 12, marginBottom: 8, borderStyle: "dashed", opacity: i.status === "error" || i.status === "blocked" ? 1 : 0.85 }}>
-          <div style={{ fontSize: "0.9rem" }}>{i.text || "—"}</div>
-          <div className="kicker" style={{ color: "var(--steel)", marginTop: 4 }}>
-            {statusLine(i)}
-            {i.attachments.length > 0 ? ` · ${i.attachments.length}` : ""}
-          </div>
-          {/* Only a terminal error (400/403) is fixable by a manual retry:
-              "pending" already auto-retries in the background, and "blocked"
-              (401) needs the user to log back in, not another attempt. Discard
-              is the only other exit for a terminal item — the sync loop never
-              picks "error" up again on its own. */}
-          {i.status === "error" && (
-            <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
-              <button type="button" className="btn btn-ghost" onClick={() => retry(i.id)}>{t.retry}</button>
-              <button type="button" className="btn btn-ghost" onClick={() => discard(i.id)}>{t.discard}</button>
+    <div className="queued-entries">
+      <div className="form-label">{t.syncTitle}</div>
+      {items.map((item) => {
+        const needsAttention = syncNeedsAttention(item);
+        const stalled = item.status === "pending" && needsAttention;
+        const error = item.status === "blocked"
+          ? t.blockedTitle
+          : [t.errorTitle, syncErrorText(item, t.errors)].filter(Boolean).join(": ");
+
+        return (
+          <div key={item.id} className={`card queued-entry${needsAttention ? " needs-attention" : ""}`}>
+            {item.text && <p>{item.text}</p>}
+            <div className="kicker text-steel">
+              {t.pendingOne}
+              {item.status === "syncing" && ` · ${t.syncing}`}
+              {item.attachments.length > 0 && ` · ${item.attachments.length}`}
             </div>
-          )}
-        </div>
-      ))}
+            {needsAttention && item.status !== "syncing" && (
+              <p className="queued-entry-error">{error}{stalled && <span>{t.retryScheduled}</span>}</p>
+            )}
+            {(stalled || item.status === "error") && (
+              <div className="queued-entry-actions">
+                <button type="button" className="btn btn-ghost" onClick={() => retry(item.id)}>{t.retry}</button>
+                {item.status === "error" && (
+                  <ConfirmDialog
+                    action={async () => {
+                      await getQueue().remove(item.id);
+                      queueChanged();
+                    }}
+                    fields={{}}
+                    trigger={t.discard}
+                    title={t.discardTitle}
+                    body={t.discardBody}
+                    confirmLabel={t.discard}
+                    cancelLabel={t.cancel}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

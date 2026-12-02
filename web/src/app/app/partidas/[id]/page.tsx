@@ -159,7 +159,7 @@ export default async function PartidaPage({
           <LogComposer partidaId={partida.id} t={t.composer} gpsCopy={t.gps} syncErrors={syncErrors} locations={locationLabels} correction={correction} reply={reply} lang={lang} />
           <PendingEntries
             partidaId={partida.id}
-            t={{ syncTitle: t.pendingWork.syncTitle, pendingOne: t.offlineCapture.pendingOne, syncing: t.offlineCapture.syncing, retry: t.offlineCapture.retry, discard: t.offlineCapture.discard, errorTitle: t.offlineCapture.errorTitle, blockedTitle: t.offlineCapture.blockedTitle, errors: syncErrors }}
+            t={{ ...t.offlineCapture, syncTitle: t.pendingWork.syncTitle, cancel: t.dash.cancel, errors: syncErrors }}
           />
           {registros.map((r) => (
             <RecordCard

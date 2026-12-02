@@ -317,8 +317,7 @@ body {
 @media (max-width: 1040px) {
   .app-shell { grid-template-columns: 1fr; }
   /* Reserve space so the fixed drawer-toggle (top-right, ~150px incl.
-     label + padding + border) never underlaps the brand or the
-     SyncIndicator chip, both of which live in .appbar-inner. Scoped to the
+     label + padding + border) never underlaps the brand. Scoped to the
      app shell's appbar: auth pages have no drawer, and the unscoped reserve
      was squeezing the /login header into 375-28-160 = 187px — the direct
      cause of the brand tag wrapping into the language switcher. */
@@ -1246,17 +1245,6 @@ body {
   .lp-stats { grid-template-columns: 1fr; }
   .lp-stat { border-right: none; border-bottom: 1px solid var(--line); }
   .lp-stat:last-child { border-bottom: none; }
-}
-
-/* ---------- sync chip (offline queue indicator) ---------- */
-.sync-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  border: 1px solid var(--line-strong); border-radius: 0; padding: 3px 10px;
-  animation: slide-in 0.25s var(--ease);
-}
-.sync-chip::before {
-  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
-  animation: working 1.4s ease-in-out infinite;
 }
 
 /* ---------- capture notice (composer: on this phone → sealed / failed) ---------- */

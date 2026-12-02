@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Pin, Check, AlertCircle } from "@/components/icons";
 import { formatCoords } from "@/lib/format/coords";
 
-type RecordT = { sealed: string; sealedNoLocation: string; immutable: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string };
+type RecordT = { synced: string; sealed: string; sealedNoLocation: string; immutable: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string };
 type RegistroWithRelations = Registro & {
   attachments: Attachment[];
   location: Location | null;
@@ -89,9 +89,12 @@ export function RecordCard({
             {r.attachments.map((a) => <Media key={a.id} a={a} t={t} />)}
           </div>
         )}
-        <div className={`location-chip${coords ? "" : " is-missing"}`}>
-          {coords ? <Pin size={12} /> : <AlertCircle size={12} />}
-          {coords ? `${t.sealed} · ${coords}` : t.sealedNoLocation}
+        <div className="record-status-chips">
+          {r.idempotencyKey && <div className="location-chip is-synced"><Check size={12} />{t.synced}</div>}
+          <div className={`location-chip${coords ? "" : " is-missing"}`}>
+            {coords ? <Pin size={12} /> : <AlertCircle size={12} />}
+            {coords ? `${t.sealed} · ${coords}` : t.sealedNoLocation}
+          </div>
         </div>
         <div className="mono text-steel" style={{ fontSize: 11, marginTop: 8 }}>
           HASH {r.hash.slice(0, 8)}…{r.hash.slice(-4)} · <Check size={11} style={{ display: "inline", verticalAlign: -1, marginRight: 2 }} />{t.immutable}

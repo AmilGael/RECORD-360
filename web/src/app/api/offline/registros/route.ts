@@ -31,7 +31,8 @@ function rejected(code: SyncErrorCode, status: number) {
 export async function POST(request: Request) {
   try {
     const user = await requireFreshSession();
-    const form = await request.formData();
+    const form = await request.formData().catch(() => null);
+    if (!form) return rejected("generic", 400);
     const partidaId = String(form.get("partidaId") ?? "");
     const idempotencyKey = String(form.get("idempotencyKey") ?? "").trim();
     if (!idempotencyKey) return rejected("generic", 400);
@@ -100,9 +101,9 @@ export async function POST(request: Request) {
     if (e instanceof UserError) {
       const code = USER_ERROR_CODES[e.key] ?? "generic";
       if (code === "generic") console.error("[offline registro]", e);
-      return rejected(code, 400);
+      return rejected(code, code === "file_save" ? 503 : 400);
     }
     console.error("[offline registro]", e);
-    return rejected("generic", 400);
+    return rejected("generic", 500);
   }
 }

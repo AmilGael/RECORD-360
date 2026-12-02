@@ -5,7 +5,6 @@ import { signOut } from "@/auth";
 import { getDict } from "@/i18n/server";
 import { requireFreshSession } from "@/lib/auth/session";
 import { OfflineProvider } from "@/components/offline-provider";
-import { SyncIndicator } from "@/components/sync-indicator";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarDrawer } from "@/components/sidebar-drawer";
 import { NavTrail } from "@/components/nav-trail";
@@ -42,15 +41,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="raphel-app grid-bg" style={{ minHeight: "100vh" }}>
-      <OfflineProvider />
       <Suspense fallback={null}>
         <NavTrail />
       </Suspense>
       <header className="appbar appbar--app">
         <div className="appbar-inner">
           <Link href="/app" className="brand"><b>Raphel<span className="dot" aria-hidden="true">.</span></b><span className="tag">{t.common.blackBox}</span></Link>
-          <SyncIndicator t={{ pending: t.offlineCapture.pending }} />
         </div>
+        <OfflineProvider t={{
+          queuedOne: t.offlineCapture.queuedOne, queuedMany: t.offlineCapture.queuedMany,
+          syncNow: t.offlineCapture.syncNow, syncing: t.offlineCapture.syncing,
+        }} />
       </header>
       <div className="app-shell">
         <SidebarDrawer labels={{ open: t.sidebar.openMenu, close: t.sidebar.closeMenu }}>
