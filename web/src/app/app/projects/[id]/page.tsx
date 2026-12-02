@@ -380,7 +380,7 @@ export default async function ProjectPage({
               conclude: t.lifecycle.concludePartida, reopen: t.lifecycle.reopenPartida,
               concluded: t.lifecycle.concluded, concludedOn: t.lifecycle.concludedOn,
               rename: P.rename, move: P.move, moveTo: P.moveTo, ungrouped: P.ungrouped,
-              tagsLabel: P.tagsLabel,
+              tagsLabel: P.tagsLabel, categories: t.composer.categories,
             }}
           />
         </div>
@@ -426,7 +426,7 @@ export default async function ProjectPage({
             spacesNav: P.spacesNav, blocksNav: P.bloquesTitle,
             spaceLog: P.spaceLog, spaceRequests: P.spaceRequests, spaceIdeas: P.spaceIdeas, spaceMedia: P.spaceMedia, spaceReminders: P.spaceReminders,
             notesEmptyBlock: P.notesEmptyBlock, entryNoText: P.entryNoText, remindersNoneDue: P.remindersNoneDue, mediaNone: P.mediaNone,
-            spaceTrail: P.spaceTrail, partidasWord: P.partidasWord,
+            spaceTrail: P.spaceTrail, partidasWord: P.partidasWord, mediaKinds: P.mediaKinds,
           }}
         />
       </div>

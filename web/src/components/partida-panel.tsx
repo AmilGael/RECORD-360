@@ -34,6 +34,8 @@ export type PanelCopy = {
   moveTo: string;
   ungrouped: string;
   tagsLabel: string;
+  /** Labels for the entry category enum, the same ones the composer offers. */
+  categories: Record<string, string>;
 };
 
 type SegmentOption = { id: string; name: string };
@@ -117,7 +119,7 @@ export function PartidaPanelView({
             )}
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="mono text-steel" style={{ fontSize: "0.62rem", display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 4 }}>
-                {r.category && <span>{r.category}</span>}
+                {r.category && <span style={{ textTransform: "uppercase" }}>{t.categories[r.category] ?? r.category}</span>}
                 {r.locationLabel && <span><Pin size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{r.locationLabel}</span>}
                 <span>{formatRecordTime(new Date(r.serverCreatedAt), lang)}</span>
                 {r.authorName && <span>{r.authorName}</span>}

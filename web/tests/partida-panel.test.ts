@@ -33,6 +33,7 @@ function panelT(): PanelCopy {
     moveTo: P.moveTo,
     ungrouped: P.ungrouped,
     tagsLabel: P.tagsLabel,
+    categories: dictionaries.es.composer.categories,
   };
 }
 

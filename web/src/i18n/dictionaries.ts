@@ -7,7 +7,7 @@ import { errorsCopy } from "./errors-copy";
 
 export const dictionaries = {
   es: {
-    common: { app: "Raphel", blackBox: "BLACK BOX" },
+    common: { app: "Raphel", blackBox: "BLACK BOX", loading: "Cargando" },
     nav: { sites: "Obras", team: "Equipo", signOut: "Salir", notifications: "Notificaciones", back: "Volver", backAria: "Volver a la pantalla anterior" },
     sheet: { close: "Cerrar" },
     dateField: dateFieldCopy.es,
@@ -262,6 +262,7 @@ export const dictionaries = {
       entryNoText: "Registro sin texto",
       remindersNoneDue: "Sin recordatorios vencidos o próximos.",
       mediaNone: "Sin archivos.",
+      mediaKinds: { IMAGE: "Imágenes", VIDEO: "Videos", AUDIO: "Audios", PDF: "PDF" },
       spaceTrail: "Obra / Bloque",
       pickPartida: "Elige la partida del registro.",
       siteDetails: "Datos de la obra",
@@ -509,7 +510,15 @@ export const dictionaries = {
       syncNow: "Sincronizar ahora", removeUnsupported: "Quitar archivos incompatibles", pendingOne: "Guardado en el teléfono",
       retryScheduled: "Se volverá a intentar automáticamente.", discardTitle: "¿Descartar registro?", discardBody: "Se quitará de este teléfono y quedará sin sincronizar.", syncing: "Sincronizando…", retry: "Reintentar", discard: "Descartar", capturado: "Capturado", sellado: "Sellado", errorTitle: "No se pudo sincronizar", blockedTitle: "Sesión expirada. Se sincronizará al iniciar sesión.", errorSessionExpired: "Sesión expirada. Inicia sesión y se enviará automáticamente.", errorForbidden: "Sin acceso a esta obra.", errorGeneric: "No se pudo registrar.", errorReminderInvalid: "Recordatorio inválido.", errorReminderFuture: "El recordatorio debe ser una fecha futura.", errorLocationTooLong: "La ubicación es demasiado larga (máx. 200 caracteres).", errorCategoryInvalid: "Categoría inválida.", errorFileType: "Tipo de archivo no permitido. Usa imagen, PDF, video o audio.", errorFileTooBig: "Archivo demasiado grande.", errorFileTooMany: "Demasiados archivos (máx. 10).", errorFileTotal: "El tamaño total de los archivos supera el límite permitido.", errorFileSave: "No se pudo guardar el archivo. Inténtalo de nuevo.", errorCorrectionTarget: "Destino de corrección inválido.", errorReplyTarget: "Destino de respuesta inválido.", errorCapturedAt: "Fecha de captura inválida." },
     record: { synced: "Sincronizado", sealed: "Sellado", sealedNoLocation: "Sellado sin ubicación", immutable: "inalterable", by: "por", document: "Ver documento", categoryFallback: "REGISTRO", replyFallback: "Registro" },
+    operator: {
+      kicker: "OPERADOR", title: "Solicitudes de acceso", pendingCount: "{count} pendientes", empty: "No hay solicitudes pendientes.",
+      approve: "Aprobar", reject: "Rechazar", history: "Historial", resendLink: "Reenviar enlace",
+      status: { PENDING: "Pendiente", APPROVED: "Aprobada", REJECTED: "Rechazada" },
+    },
     admin: {
+      inviteSent: "Invitación enviada. El usuario recibirá un enlace para activar su cuenta.",
+      resendInvite: "Reenviar invitación",
+      emailPlaceholder: "maria@empresa.com",
       title: "Control de Accesos y Roles",
       kicker: "EQUIPO",
       name: "Nombre completo",
@@ -771,7 +780,7 @@ export const dictionaries = {
     },
   },
   en: {
-    common: { app: "Raphel", blackBox: "BLACK BOX" },
+    common: { app: "Raphel", blackBox: "BLACK BOX", loading: "Loading" },
     nav: { sites: "Sites", team: "Team", signOut: "Sign out", notifications: "Notifications", back: "Back", backAria: "Back to the previous screen" },
     sheet: { close: "Close" },
     dateField: dateFieldCopy.en,
@@ -1025,6 +1034,7 @@ export const dictionaries = {
       entryNoText: "Entry without text",
       remindersNoneDue: "No overdue or upcoming reminders.",
       mediaNone: "No files.",
+      mediaKinds: { IMAGE: "Images", VIDEO: "Videos", AUDIO: "Audio", PDF: "PDF" },
       spaceTrail: "Site / Block",
       pickPartida: "Choose the work item for this entry.",
       siteDetails: "Site details",
@@ -1272,7 +1282,15 @@ export const dictionaries = {
       syncNow: "Sync now", removeUnsupported: "Remove unsupported files", pendingOne: "Saved on this phone",
       retryScheduled: "Sync will retry automatically.", discardTitle: "Discard entry?", discardBody: "The entry will be removed from this phone and will remain unsynced.", syncing: "Syncing…", retry: "Retry", discard: "Discard", capturado: "Captured", sellado: "Sealed", errorTitle: "Could not sync", blockedTitle: "Session expired. Sync will resume when you sign in.", errorSessionExpired: "Session expired. Log in and it will be sent automatically.", errorForbidden: "No access to this site.", errorGeneric: "Couldn't log the entry.", errorReminderInvalid: "The reminder isn't a valid date.", errorReminderFuture: "The reminder has to be a future date.", errorLocationTooLong: "The location is too long (max. 200 characters).", errorCategoryInvalid: "That category isn't valid.", errorFileType: "That file type isn't allowed. Use an image, PDF, video or audio.", errorFileTooBig: "The file is too large.", errorFileTooMany: "Too many files (max. 10).", errorFileTotal: "The files together are over the limit.", errorFileSave: "Couldn't save the file. Please try again.", errorCorrectionTarget: "That correction target isn't valid.", errorReplyTarget: "That reply target isn't valid.", errorCapturedAt: "The capture date isn't valid." },
     record: { synced: "Synced", sealed: "Sealed", sealedNoLocation: "Sealed without location", immutable: "immutable", by: "by", document: "View document", categoryFallback: "ENTRY", replyFallback: "Entry" },
+    operator: {
+      kicker: "OPERATOR", title: "Access requests", pendingCount: "{count} pending", empty: "No pending requests.",
+      approve: "Approve", reject: "Reject", history: "History", resendLink: "Resend link",
+      status: { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" },
+    },
     admin: {
+      inviteSent: "Invite sent. The user will receive a link to activate their account.",
+      resendInvite: "Resend invite",
+      emailPlaceholder: "maria@company.com",
       title: "Access Control & Roles",
       kicker: "TEAM",
       name: "Full name",

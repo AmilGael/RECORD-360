@@ -76,7 +76,7 @@ export function BloqueSpacesPanel({
     spacesNav: string; blocksNav: string;
     spaceLog: string; spaceRequests: string; spaceIdeas: string; spaceMedia: string; spaceReminders: string;
     notesEmptyBlock: string; entryNoText: string; remindersNoneDue: string; mediaNone: string;
-    spaceTrail: string; partidasWord: string;
+    spaceTrail: string; partidasWord: string; mediaKinds: Record<AttachmentType, string>;
   };
 }) {
   if (segments.length === 0 || !selectedSegmentId) return null;
@@ -129,7 +129,7 @@ export function BloqueSpacesPanel({
         )}
         {space.key === "cuaderno" && <NotesList notes={notes} lang={lang} empty={t.notesEmptyBlock} entryNoText={t.entryNoText} />}
         {space.key === "solicitudes" && requestsContent}
-        {space.key === "media" && <MediaGroups grouped={grouped} empty={t.mediaNone} />}
+        {space.key === "media" && <MediaGroups grouped={grouped} empty={t.mediaNone} kinds={t.mediaKinds} />}
         {space.key === "recordatorios" && (
           <RemindersList
             reminders={reminders}
@@ -251,12 +251,12 @@ function RemindersList({
   );
 }
 
-function MediaGroups({ grouped, empty }: { grouped: Record<AttachmentType, MediaItem[]>; empty: string }) {
+function MediaGroups({ grouped, empty, kinds }: { grouped: Record<AttachmentType, MediaItem[]>; empty: string; kinds: Record<AttachmentType, string> }) {
   return (
     <div className="media-groups">
       {(["IMAGE", "VIDEO", "AUDIO", "PDF"] as AttachmentType[]).map((kind) => (
         <div key={kind} className="media-group">
-          <div className="media-group-head">{kind}</div>
+          <div className="media-group-head">{kinds[kind]}</div>
           {grouped[kind].length === 0 ? <span className="text-steel">{empty}</span> : grouped[kind].map((m) => (
             <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer">{m.text || m.url.split("/").pop()}</a>
           ))}

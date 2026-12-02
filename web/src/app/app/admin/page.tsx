@@ -123,7 +123,7 @@ export default async function AdminPage() {
       {inviteSent && (
         <div className="card" style={{ padding: "14px 18px", marginBottom: 24, borderColor: "var(--line-strong)", display: "flex", alignItems: "center", gap: 12 }}>
           <Key size={18} style={{ color: "var(--accent)", flexShrink: 0 }} />
-          <p className="mono" style={{ fontSize: "0.78rem", margin: 0 }}>Invitación enviada. El usuario recibirá un enlace para activar su cuenta.</p>
+          <p className="mono" style={{ fontSize: "0.78rem", margin: 0 }}>{A.inviteSent}</p>
         </div>
       )}
 
@@ -190,7 +190,7 @@ export default async function AdminPage() {
                 {user.role === "ADMIN" && !u.emailVerifiedAt && (
                   <form action={resendInvite}>
                     <input type="hidden" name="userId" value={u.id} />
-                    <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.7rem" }}>Reenviar invitación</SubmitButton>
+                    <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.7rem" }}>{A.resendInvite}</SubmitButton>
                   </form>
                 )}
                 {user.role === "ADMIN" && u.id !== user.id && (
@@ -282,7 +282,7 @@ export default async function AdminPage() {
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="team-email">{A.email}</label>
-                <input id="team-email" name="email" type="email" placeholder="maria@empresa.com" required className="input" />
+                <input id="team-email" name="email" type="email" placeholder={A.emailPlaceholder} required className="input" />
               </div>
             </div>
 

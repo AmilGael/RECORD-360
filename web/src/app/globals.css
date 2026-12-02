@@ -1097,6 +1097,7 @@ body {
 }
 .media-group-head {
   font-family: var(--font-mono), monospace; font-size: 0.66rem; letter-spacing: 0.08em; color: var(--steel); margin-bottom: 8px;
+  text-transform: uppercase;
 }
 .media-group a { display: block; color: var(--accent-deep); text-decoration: none; font-size: 0.8rem; margin-top: 5px; overflow-wrap: anywhere; }
 .indicator-grid strong { display: block; font-size: 1.55rem; }

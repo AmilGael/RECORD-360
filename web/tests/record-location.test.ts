@@ -16,7 +16,7 @@ const registro = (gps: { lat: number; lng: number } | null) => ({
 
 const render = (lang: "es" | "en", gps: { lat: number; lng: number } | null) =>
   renderToStaticMarkup(createElement(RecordCard, {
-    r: registro(gps) as never, t: dictionaries[lang].record, lang,
+    r: registro(gps) as never, t: { ...dictionaries[lang].record, categories: dictionaries[lang].composer.categories }, lang,
   }));
 
 describe("formatCoords", () => {

@@ -16,20 +16,21 @@ export default async function AccessRequestsPage() {
   const pending = await prisma.accessRequest.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" } });
   const resolved = await prisma.accessRequest.findMany({ where: { status: { not: "PENDING" } }, orderBy: { reviewedAt: "desc" }, take: 25 });
   const { t } = await getDict();
+  const O = t.operator;
 
   return (
     <div className="reveal" style={{ maxWidth: 720, margin: "0 auto" }}>
       <BackButton fallbackHref="/app" labels={{ label: t.nav.back, aria: t.nav.backAria }} />
       <div className="dash-header">
         <div>
-          <div className="kicker">OPERADOR</div>
-          <h1 className="h-lg" style={{ fontSize: "clamp(1.8rem, 4vw, 2.6rem)", margin: "6px 0 0" }}>Solicitudes de acceso</h1>
+          <div className="kicker">{O.kicker}</div>
+          <h1 className="h-lg" style={{ fontSize: "clamp(1.8rem, 4vw, 2.6rem)", margin: "6px 0 0" }}>{O.title}</h1>
         </div>
-        <span className="counter">{pending.length} pendientes</span>
+        <span className="counter">{O.pendingCount.replace("{count}", String(pending.length))}</span>
       </div>
 
       {pending.length === 0 && (
-        <p className="mono text-steel" style={{ fontSize: "0.8rem" }}>No hay solicitudes pendientes.</p>
+        <p className="mono text-steel" style={{ fontSize: "0.8rem" }}>{O.empty}</p>
       )}
 
       {pending.map((r) => (
@@ -43,11 +44,11 @@ export default async function AccessRequestsPage() {
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
             <form action={approveRequest}>
               <input type="hidden" name="requestId" value={r.id} />
-              <SubmitButton className="btn btn-accent">Aprobar</SubmitButton>
+              <SubmitButton className="btn btn-accent">{O.approve}</SubmitButton>
             </form>
             <form action={rejectRequest}>
               <input type="hidden" name="requestId" value={r.id} />
-              <SubmitButton className="btn btn-ghost">Rechazar</SubmitButton>
+              <SubmitButton className="btn btn-ghost">{O.reject}</SubmitButton>
             </form>
           </div>
         </div>
@@ -55,17 +56,17 @@ export default async function AccessRequestsPage() {
 
       {resolved.length > 0 && (
         <div className="team-section" style={{ marginTop: 24 }}>
-          <div className="team-section-head">Historial</div>
+          <div className="team-section-head">{O.history}</div>
           {resolved.map((r) => (
             <div key={r.id} className="member-card">
               <div className="member-info">
                 <div className="member-name">{r.businessName}</div>
-                <div className="member-email">{r.email} — {r.status}</div>
+                <div className="member-email">{r.email} · {O.status[r.status]}</div>
               </div>
               {r.status === "APPROVED" && r.createdUserId && (
                 <form action={resendActivation}>
                   <input type="hidden" name="requestId" value={r.id} />
-                  <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.7rem" }}>Reenviar enlace</SubmitButton>
+                  <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.7rem" }}>{O.resendLink}</SubmitButton>
                 </form>
               )}
             </div>
