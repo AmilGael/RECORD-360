@@ -448,8 +448,8 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 /* The row clips overflow, so keep the focus ring inside it. */
 .raphel-app .project-tabs .tab:focus-visible { outline-offset: -3px; }
 
-/* The Filtrar disclosure is a 15px label. On a phone the control itself is a 44px target. */
-@media (max-width: 640px) {
+/* The Filtrar disclosure is a 15px label. On a phone or any touch screen the control itself is a 44px target. */
+@media (max-width: 640px), (pointer: coarse) {
   .raphel-app .partida-filter-bar summary {
     min-width: 44px;
     min-height: 44px;

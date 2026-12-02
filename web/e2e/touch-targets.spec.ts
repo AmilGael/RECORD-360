@@ -101,3 +101,15 @@ for (const lang of langs) {
     });
   }
 }
+
+test("R-21 the filter disclosure is a 44px target on a wide touch screen", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "needs the coarse pointer of the touch project");
+  await page.setViewportSize({ width: 900, height: 844 });
+  await setLang(page, "es");
+  await loginAs(page, "admin");
+  await page.goto("/app");
+  await follow(page, startsWith(OBRA));
+  await follow(page, startsWith("Cocina"));
+  expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), "coarse pointer").toBe(true);
+  await expectTarget(page.locator(".partida-filter-bar summary"), "Filtrar");
+});
