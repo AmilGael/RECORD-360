@@ -220,6 +220,7 @@ export const dictionaries = {
       signOut: "Salir",
       openMenu: "Abrir menú",
       closeMenu: "Cerrar menú",
+      skipToContent: "Saltar al contenido",
     },
     project: {
       back: "OBRAS",
@@ -983,6 +984,7 @@ export const dictionaries = {
       signOut: "Sign out",
       openMenu: "Open menu",
       closeMenu: "Close menu",
+      skipToContent: "Skip to content",
     },
     project: {
       back: "SITES",

@@ -41,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="raphel-app grid-bg" style={{ minHeight: "100vh" }}>
+      <a href="#app-content" className="skip-link">{t.sidebar.skipToContent}</a>
       <Suspense fallback={null}>
         <NavTrail />
       </Suspense>
@@ -72,7 +73,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             onSignOut={signOutAction}
           />
         </SidebarDrawer>
-        <main className="app-shell-main">{children}</main>
+        <main id="app-content" tabIndex={-1} className="app-shell-main">{children}</main>
       </div>
       {/* Portal target for the side sheet (Task 4): inside the wrapper so it gets the scoped tokens. */}
       <div id="sheet-root" />
