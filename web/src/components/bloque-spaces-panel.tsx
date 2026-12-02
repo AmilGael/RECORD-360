@@ -29,13 +29,25 @@ type MediaItem = { id: string; url: string; fileType: AttachmentType; text: stri
 type NoteItem = Pick<Registro, "id" | "text" | "serverCreatedAt" | "hash" | "partidaId"> & { partidaName: string };
 type ReminderItem = NoteItem & { resolvedAt: Date | null };
 
-const SPACES: { key: SpaceKey; label: string; kind?: DocumentKind }[] = [
-  { key: "cuaderno", label: "Cuaderno" },
-  { key: "solicitudes", label: "Solicitudes" },
-  { key: "ideas", label: "Ideas", kind: "IDEA" },
-  { key: "media", label: "Media" },
-  { key: "recordatorios", label: "Recordatorios" },
+const SPACES: { key: SpaceKey; kind?: DocumentKind }[] = [
+  { key: "cuaderno" },
+  { key: "solicitudes" },
+  { key: "ideas", kind: "IDEA" },
+  { key: "media" },
+  { key: "recordatorios" },
 ];
+
+type SpaceCopy = {
+  spaceLog: string; spaceRequests: string; spaceIdeas: string; spaceMedia: string; spaceReminders: string;
+};
+
+function spaceLabel(key: SpaceKey, t: SpaceCopy) {
+  if (key === "cuaderno") return t.spaceLog;
+  if (key === "solicitudes") return t.spaceRequests;
+  if (key === "ideas") return t.spaceIdeas;
+  if (key === "media") return t.spaceMedia;
+  return t.spaceReminders;
+}
 
 export function BloqueSpacesPanel({
   projectId, segments, selectedSegmentId, selectedSpace, docs, notes, media, reminders, remindersShowResolved, remindersOpenHref, remindersResolvedHref, requestsContent, canUpload, canResolve, canManageLifecycle, preserved, lang, t,
@@ -62,6 +74,9 @@ export function BloqueSpacesPanel({
     blockClosed: string; closeBlock: string; reopenBlock: string;
     remindersOpen: string; remindersResolved: string; remindersResolvedEmpty: string; reminderResolvedAt: string;
     spacesNav: string; blocksNav: string;
+    spaceLog: string; spaceRequests: string; spaceIdeas: string; spaceMedia: string; spaceReminders: string;
+    notesEmptyBlock: string; entryNoText: string; remindersNoneDue: string; mediaNone: string;
+    spaceTrail: string; partidasWord: string;
   };
 }) {
   if (segments.length === 0 || !selectedSegmentId) return null;
@@ -81,13 +96,13 @@ export function BloqueSpacesPanel({
       <nav className="space-nav space-spaces" aria-label={t.spacesNav}>
         <div className="space-nav-title">{t.spacesNav}</div>
         {SPACES.map((s) => (
-          <Link key={s.key} href={spaceHref(projectId, preserved, selected.id, s.key)} className={`space-link${s.key === selectedSpace ? " is-on" : ""}`}>{s.label}</Link>
+          <Link key={s.key} href={spaceHref(projectId, preserved, selected.id, s.key)} className={`space-link${s.key === selectedSpace ? " is-on" : ""}`}>{spaceLabel(s.key, t)}</Link>
         ))}
       </nav>
       <div className="space-main">
         <div className="space-head">
           <div>
-            <div className="mono text-steel" style={{ fontSize: 11 }}>Obra / Bloque / {space.label}</div>
+            <div className="mono text-steel" style={{ fontSize: 11 }}>{t.spaceTrail} / {spaceLabel(space.key, t)}</div>
             <h2 className="h-md" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               {selected.name}
               {isClosed && <span className="state-badge is-archived">{t.blockClosed}</span>}
@@ -102,7 +117,7 @@ export function BloqueSpacesPanel({
                 </SubmitButton>
               </InlineActionForm>
             )}
-            <div className="space-meter"><span>{selected.progress}%</span><small>{selected.count} partidas</small></div>
+            <div className="space-meter"><span>{selected.progress}%</span><small>{selected.count} {t.partidasWord}</small></div>
           </div>
         </div>
 
@@ -112,9 +127,9 @@ export function BloqueSpacesPanel({
             <DocList docs={docs} lang={lang} t={t} />
           </>
         )}
-        {space.key === "cuaderno" && <NotesList notes={notes} lang={lang} />}
+        {space.key === "cuaderno" && <NotesList notes={notes} lang={lang} empty={t.notesEmptyBlock} entryNoText={t.entryNoText} />}
         {space.key === "solicitudes" && requestsContent}
-        {space.key === "media" && <MediaGroups grouped={grouped} />}
+        {space.key === "media" && <MediaGroups grouped={grouped} empty={t.mediaNone} />}
         {space.key === "recordatorios" && (
           <RemindersList
             reminders={reminders}
@@ -129,6 +144,8 @@ export function BloqueSpacesPanel({
               resolved: t.remindersResolved,
               resolvedEmpty: t.remindersResolvedEmpty,
               resolvedAt: t.reminderResolvedAt,
+              noneDue: t.remindersNoneDue,
+              entryNoText: t.entryNoText,
             }}
           />
         )}
@@ -165,7 +182,7 @@ function DocList({ docs, lang, t }: { docs: Document[]; lang: Lang; t: { emptyDo
   );
 }
 
-function NotesList({ notes, lang, empty = "Sin registros en este bloque." }: { notes: NoteItem[]; lang: Lang; empty?: string }) {
+function NotesList({ notes, lang, empty, entryNoText }: { notes: NoteItem[]; lang: Lang; empty: string; entryNoText: string }) {
   return (
     <div className="repo-list">
       {notes.length === 0 && <div className="repo-list-empty">{empty}</div>}
@@ -174,7 +191,7 @@ function NotesList({ notes, lang, empty = "Sin registros en este bloque." }: { n
           <span className="cr-main">
             <span className="cr-title">{n.partidaName}</span>
             <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)} · HASH {n.hash.slice(0, 8)}…</span>
-            <span style={{ display: "block", marginTop: 5 }}>{n.text ?? "Registro sin texto"}</span>
+            <span style={{ display: "block", marginTop: 5 }}>{n.text ?? entryNoText}</span>
           </span>
         </Link>
       ))}
@@ -191,7 +208,7 @@ function RemindersList({
   showingResolved: boolean;
   openHref: string;
   resolvedHref: string;
-  t: { resolve: string; open: string; resolved: string; resolvedEmpty: string; resolvedAt: string };
+  t: { resolve: string; open: string; resolved: string; resolvedEmpty: string; resolvedAt: string; noneDue: string; entryNoText: string };
 }) {
   return (
     <>
@@ -205,7 +222,7 @@ function RemindersList({
       <div className="repo-list">
         {reminders.length === 0 && (
           <div className="repo-list-empty">
-            {showingResolved ? t.resolvedEmpty : "Sin recordatorios vencidos o próximos."}
+            {showingResolved ? t.resolvedEmpty : t.noneDue}
           </div>
         )}
         {reminders.map((n) => (
@@ -213,7 +230,7 @@ function RemindersList({
             <Link href={`/app/partidas/${n.partidaId}`} className="cr-main">
               <span className="cr-title">{n.partidaName}</span>
               <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)} · HASH {n.hash.slice(0, 8)}…</span>
-              <span style={{ display: "block", marginTop: 5 }}>{n.text ?? "Registro sin texto"}</span>
+              <span style={{ display: "block", marginTop: 5 }}>{n.text ?? t.entryNoText}</span>
             </Link>
             {/* Resolved rows show WHEN they were resolved instead of an action:
                 the state is terminal, so offering the button would be a no-op. */}
@@ -234,13 +251,13 @@ function RemindersList({
   );
 }
 
-function MediaGroups({ grouped }: { grouped: Record<AttachmentType, MediaItem[]> }) {
+function MediaGroups({ grouped, empty }: { grouped: Record<AttachmentType, MediaItem[]>; empty: string }) {
   return (
     <div className="media-groups">
       {(["IMAGE", "VIDEO", "AUDIO", "PDF"] as AttachmentType[]).map((kind) => (
         <div key={kind} className="media-group">
           <div className="media-group-head">{kind}</div>
-          {grouped[kind].length === 0 ? <span className="text-steel">Sin archivos.</span> : grouped[kind].map((m) => (
+          {grouped[kind].length === 0 ? <span className="text-steel">{empty}</span> : grouped[kind].map((m) => (
             <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer">{m.text || m.url.split("/").pop()}</a>
           ))}
         </div>

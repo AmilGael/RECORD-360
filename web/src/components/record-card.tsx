@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Pin, Check, AlertCircle } from "@/components/icons";
 import { formatCoords } from "@/lib/format/coords";
 
-type RecordT = { synced: string; sealed: string; sealedNoLocation: string; immutable: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string };
+type RecordT = { synced: string; sealed: string; sealedNoLocation: string; immutable: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string; categoryFallback: string; replyFallback: string };
 type RegistroWithRelations = Registro & {
   attachments: Attachment[];
   location: Location | null;
@@ -57,7 +57,7 @@ export function RecordCard({
   return (
     <div className="card" style={{ marginBottom: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--ink)", color: "var(--paper)" }}>
-        <span className="mono" style={{ fontSize: 11, letterSpacing: "0.08em" }}>{r.category ?? "REGISTRO"}</span>
+        <span className="mono" style={{ fontSize: 11, letterSpacing: "0.08em" }}>{r.category ?? t.categoryFallback}</span>
         {showDual && capturedRaw ? (
           <span className="mono" style={{ fontSize: 11, opacity: 0.7, textAlign: "right" }}>
             <span style={{ display: "block" }}>{t.capturado ?? "Capturado"}: {formatRecordTime(capturedRaw, lang)}</span>
@@ -80,7 +80,7 @@ export function RecordCard({
         {r.replyTo && (
           <div className="reply-quote">
             <span className="mono">HASH {r.replyTo.hash.slice(0, 8)}…</span>
-            <span>{r.replyTo.text ?? "Registro"}</span>
+            <span>{r.replyTo.text ?? t.replyFallback}</span>
           </div>
         )}
         {r.text && <p style={{ marginBottom: 8 }}>{r.text}</p>}

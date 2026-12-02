@@ -424,6 +424,9 @@ export default async function ProjectPage({
             remindersOpen: P.remindersOpen, remindersResolved: P.remindersResolved,
             remindersResolvedEmpty: P.remindersResolvedEmpty, reminderResolvedAt: P.reminderResolvedAt,
             spacesNav: P.spacesNav, blocksNav: P.bloquesTitle,
+            spaceLog: P.spaceLog, spaceRequests: P.spaceRequests, spaceIdeas: P.spaceIdeas, spaceMedia: P.spaceMedia, spaceReminders: P.spaceReminders,
+            notesEmptyBlock: P.notesEmptyBlock, entryNoText: P.entryNoText, remindersNoneDue: P.remindersNoneDue, mediaNone: P.mediaNone,
+            spaceTrail: P.spaceTrail, partidasWord: P.partidasWord,
           }}
         />
       </div>
