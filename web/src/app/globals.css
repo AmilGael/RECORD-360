@@ -1382,11 +1382,14 @@ body {
 /* 03 — sealed: the full chalk plane (concluded) mark. The record takes the light. */
 .lp-plate--sealed { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
 .lp-plate--sealed .lp-plate-step { color: color-mix(in srgb, var(--paper) 72%, var(--ink)); }
-.lp-plate--sealed dt { color: color-mix(in srgb, var(--paper) 55%, var(--ink)); }
-.lp-plate--sealed .lp-hash { color: var(--accent-deep); }
+/* The 55% mix resolved to #7d8080 on the chalk plane, 3.52:1. #5f6262 is 5.45:1. */
+.lp-plate--sealed dt { color: #5f6262; }
+/* --accent-deep (#c24a2a) is a fill. As small text on this plane it is 4.31:1.
+   The day text token clears 4.5:1. */
+.lp-plate--sealed .lp-hash { color: #922a0c; }
 .lp-seal-mark {
   display: inline-block; margin-top: 16px; padding: 4px 10px;
-  border: 1px solid var(--accent-deep); color: var(--accent-deep);
+  border: 1px solid #922a0c; color: #922a0c;
   font-family: var(--font-mono), monospace; font-size: 0.62rem;
   letter-spacing: 0.12em; text-transform: uppercase;
 }
