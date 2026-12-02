@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyReadOverlay,
+  laneUnreadAfterOverlay,
   belongsInReadWindow,
   moveNotificationToRead,
   type NotificationListItem,
@@ -118,7 +119,50 @@ describe("moveNotificationToRead", () => {
   });
 });
 
+describe("laneUnreadAfterOverlay", () => {
+  it("drops a pinned unread row the overlay has read, and leaves an already-read pin", () => {
+    const pinned = [
+      row({ id: "pin", ids: ["pin"], createdAt: "2026-10-20T12:00:00.000Z" }),
+      row({ id: "pin-read", createdAt: "2026-10-20T11:00:00.000Z", readAt: "x" }),
+    ];
+    // Server groups: the pinned unread row plus one list group. The list group moved.
+    expect(laneUnreadAfterOverlay(2, 1, 0, pinned, ["pin"])).toBe(0);
+    expect(laneUnreadAfterOverlay(1, 0, 0, pinned, ["pin-read"])).toBe(1);
+  });
+
+  it("drops one group when a rolled-up member id moves the row", () => {
+    const rolled = row({
+      id: "rep",
+      ids: ["rep", "m2", "m3", "m4"],
+      createdAt: "2026-10-20T12:00:00.000Z",
+      rollup: { block: "Oficina", project: "Obra", partidas: 4 },
+    });
+    const before = state(section([rolled], 1, 1), section([], 0, 1));
+    const after = applyReadOverlay(before, ["m2"], pageSize);
+    expect(laneUnreadAfterOverlay(1, before.unread.total, after.unread.total, [], ["m2"])).toBe(0);
+  });
+});
+
 describe("applyReadOverlay", () => {
+  it("moves a rolled-up row once when a member id is overlaid", () => {
+    const rolled = row({
+      id: "rep",
+      ids: ["rep", "m2", "m3", "m4"],
+      createdAt: "2026-10-20T12:00:00.000Z",
+      rollup: { block: "Oficina", project: "Obra", partidas: 4 },
+    });
+    const before = state(section([rolled], 1, 1), section([], 0, 1));
+    const next = applyReadOverlay(before, ["m2"], pageSize);
+    expect(next.unread.total).toBe(0);
+    expect(next.unread.items).toEqual([]);
+    expect(next.read.total).toBe(1);
+    expect(next.read.items).toHaveLength(1);
+
+    const all = applyReadOverlay(before, ["rep", "m2", "m3", "m4"], pageSize);
+    expect(all.read.total).toBe(1);
+    expect(all.read.items).toHaveLength(1);
+  });
+
   it("moves overlay ids that are still unread and skips ids already in Leídas", () => {
     const a = row({ id: "a", createdAt: "2026-10-20T12:00:00.000Z" });
     const b = row({ id: "b", createdAt: "2026-10-20T11:00:00.000Z", readAt: "2026-10-20T13:00:00.000Z" });

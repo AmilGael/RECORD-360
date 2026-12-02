@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
-import { countActionUnread, getNotificationSections } from "@/lib/notifications/sections";
+import { countActionUnread, countUnreadByLane, getNotificationSections } from "@/lib/notifications/sections";
 import { laneForNotificationQuery, laneOfEvent } from "@/lib/work/action-rules";
 
 const authMock = vi.hoisted(() => vi.fn());
@@ -179,6 +179,22 @@ describe("lanes", () => {
     await markAllNotificationsRead(activity);
     expect(await countActionUnread(userId)).toBe(1);
     expect((await getNotificationSections(userId, { lane: "activity" }, page)).unread.total).toBe(0);
+  });
+
+  it("counts a lane pill by rolled-up groups, the same way the list does", async () => {
+    const userId = await newUser();
+    await seed(userId, [
+      completion(0, "2026-03-10T14:00:00Z"),
+      completion(1, "2026-03-10T15:00:00Z"),
+      completion(2, "2026-03-10T16:00:00Z"),
+      completion(3, "2026-03-10T17:00:00Z"),
+      { eventKey: "request.created", severity: "IMPORTANT", title: "one request" },
+    ]);
+    const sections = await getNotificationSections(userId, { lane: "activity" }, page);
+    const counts = await countUnreadByLane(userId);
+    expect(sections.unread.total).toBe(1);
+    expect(counts.activity).toBe(1);
+    expect(counts.action).toBe(1);
   });
 
   it("rolls completions into one row per block per day in the app time zone", async () => {

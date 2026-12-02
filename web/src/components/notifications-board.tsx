@@ -17,6 +17,7 @@ import {
 } from "@/lib/notifications/read-overlay";
 import {
   applyReadOverlay,
+  laneUnreadAfterOverlay,
   type NotificationListItem,
   type NotificationSectionsState,
 } from "@/lib/notifications/sections-state";
@@ -105,21 +106,25 @@ export function NotificationsBoard({
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
-    for (const n of data.read.items) removeReadOverlay(n.id);
-  }, [data.read.items]);
+    for (const n of data.read.items) for (const id of idsOf(n)) removeReadOverlay(id);
+    for (const n of pinned) if (n.readAt) for (const id of idsOf(n)) removeReadOverlay(id);
+  }, [data.read.items, pinned]);
 
   const keep = (items: NotificationListItem[]) => items.filter((n) => !cleared.has(n.id));
   const pinnedRows = keep(pinned);
   const unreadRows = keep(view.unread.items);
   const readRows = status === "done" ? view.read.items : keep(view.read.items);
-  const isUnread = (n: NotificationListItem) => !n.readAt && !overlayIds.includes(n.id);
-  // The lane count follows the same overlay as the lists, so a restored page
-  // never says "2" above one unread row.
-  const counts = { ...unreadByLane, [lane]: Math.max(0, unreadByLane[lane] - (data.unread.total - view.unread.total)) };
+  const isUnread = (n: NotificationListItem) => !n.readAt && !idsOf(n).some((id) => overlayIds.includes(id));
+  // The lane count follows the same overlay as the lists, including pinned
+  // rows and every id behind a rolled-up row.
+  const counts = {
+    ...unreadByLane,
+    [lane]: laneUnreadAfterOverlay(unreadByLane[lane], data.unread.total, view.unread.total, pinned, overlayIds),
+  };
   const selectedRows = [...pinnedRows, ...unreadRows, ...readRows].filter((n) => selected.has(n.id));
 
   function markRead(rows: NotificationListItem[], navigating: boolean) {
-    for (const row of rows) addReadOverlay(row.id);
+    for (const row of rows) for (const id of idsOf(row)) addReadOverlay(id);
     void markNotificationRead(form(rows)).then(() => {
       // Navigating away discards the action's revalidation payload (Next 15.5
       // sets needsRefresh and runs one refresh that can beat the write). If
@@ -129,7 +134,7 @@ export function NotificationsBoard({
         router.refresh();
       }
     }).catch(() => {
-      for (const row of rows) removeReadOverlay(row.id);
+      for (const row of rows) for (const id of idsOf(row)) removeReadOverlay(id);
     });
   }
 

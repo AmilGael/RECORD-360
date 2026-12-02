@@ -5,7 +5,7 @@ import { notificationWhereSql, type NotificationFilters } from "@/lib/notificati
 import { projectHrefWithParams } from "@/lib/project/space-links";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 import { APP_TIME_ZONE } from "@/lib/time/zone";
-import { laneSql, unresolvedCriticalSql } from "@/lib/work/action-rules";
+import { unresolvedCriticalSql } from "@/lib/work/action-rules";
 import type { NotificationListItem, NotificationSection, NotificationSectionsState } from "@/lib/notifications/sections-state";
 
 export type { NotificationListItem, NotificationSection, NotificationSectionsState };
@@ -150,11 +150,11 @@ export async function countActionUnread(userId: string): Promise<number> {
   return rows[0]?.n ?? 0;
 }
 
-/** Unread rows per lane, for the two lane tabs. */
+/** Unread groups per lane, for the two lane tabs. Same rollup as the lists. */
 export async function countUnreadByLane(userId: string): Promise<{ action: number; activity: number }> {
-  const rows = await prisma.$queryRaw<{ action: number; activity: number }[]>(Prisma.sql`
-    SELECT count(*) FILTER (WHERE ${laneSql("action")})::int AS action,
-           count(*) FILTER (WHERE ${laneSql("activity")})::int AS activity
-    FROM "Notification" WHERE ${notificationWhereSql(userId, { status: "unread" })}`);
-  return rows[0] ?? { action: 0, activity: 0 };
+  const [action, activity] = await Promise.all([
+    countGroups(notificationWhereSql(userId, { lane: "action", status: "unread" })),
+    countGroups(notificationWhereSql(userId, { lane: "activity", status: "unread" })),
+  ]);
+  return { action, activity };
 }
