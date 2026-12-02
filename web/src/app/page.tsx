@@ -32,7 +32,8 @@ export default async function Landing() {
         </div>
       </header>
 
-      <main style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px" }}>
+      <main>
+        <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px" }}>
         {/* hero: claim, then the mechanism proven as a strip */}
         <section style={{ padding: "84px 0 56px" }}>
           <div className="reveal reveal-1" style={{ display: "inline-flex", alignItems: "center", gap: 12, marginBottom: 26 }}>
@@ -80,12 +81,12 @@ export default async function Landing() {
             </div>
           </div>
         </section>
-      </main>
+        </div>
 
       {/* the yard at night — the world's atmosphere band (generated painting) */}
       <div className="lp-yard" role="presentation" aria-hidden="true" />
 
-      <main style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px" }}>
+      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px" }}>
         {/* capabilities */}
         <section id="caps" style={{ padding: "70px 0", scrollMarginTop: 72 }}>
           <div className="lp-sec-head reveal">
@@ -151,6 +152,7 @@ export default async function Landing() {
           <p className="reveal reveal-2 text-soft" style={{ fontSize: "1.08rem", margin: "24px auto 36px", maxWidth: "46ch" }}>{L.ctaLead}</p>
           <Link href="/request-access" className="reveal reveal-3 btn btn-accent" style={{ fontSize: "0.95rem", padding: "0.95rem 1.8rem" }}>{L.ctaAccess} <span className="arrow">→</span></Link>
         </section>
+        </div>
       </main>
 
       <footer style={{ borderTop: "1px solid var(--line-strong)", padding: "40px 0" }}>

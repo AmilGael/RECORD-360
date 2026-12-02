@@ -9,7 +9,7 @@ export default function RequestAccessPage() {
   const [state, action, pending] = useActionState(requestAccess, initial);
 
   return (
-    <div className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+    <main className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
       <form action={action} className="card" style={{ width: "100%", maxWidth: 420, padding: "26px 22px" }}>
         <div className="kicker">Raphel</div>
         <h1 className="h-md" style={{ margin: "6px 0 18px" }}>Solicitar acceso</h1>
@@ -38,6 +38,6 @@ export default function RequestAccessPage() {
           <Link href="/login" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>¿Ya tienes cuenta? Inicia sesión</Link>
         </div>
       </form>
-    </div>
+    </main>
   );
 }
