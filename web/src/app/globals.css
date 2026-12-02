@@ -234,6 +234,12 @@ body {
   .date-field-button { width: 44px; min-height: 44px; }
 }
 
+/* The Recordatorio field takes its width where there is room and wraps under its label where there is not. */
+.composer-reminder { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; min-width: 0; font-size: 0.68rem; }
+.composer-reminder > .date-field-wrap { width: 320px; max-width: 100%; }
+.composer-reminder > input.input { width: 260px; max-width: 100%; }
+.composer-reminder .date-field > input.input { padding-inline: 0.55rem; }
+
 /* ---------- language switch ---------- */
 .lang-switch { display: inline-flex; align-items: center; gap: 0.4rem; font-family: var(--font-mono), monospace; font-size: 0.72rem; letter-spacing: 0.08em; }
 .lang-switch button { background: none; border: none; cursor: pointer; color: var(--steel); padding: 2px; font-family: inherit; font-size: inherit; transition: color 0.18s var(--ease); }

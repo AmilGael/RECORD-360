@@ -419,7 +419,7 @@ export function LogComposer({
         <datalist id={listId}>
           {locations.map((l) => <option key={l} value={l} />)}
         </datalist>
-        <label className="mono text-steel" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.68rem" }}>
+        <label className="mono text-steel composer-reminder">
           {t.reminder ?? "Reminder"}
           <LocaleDateTimeInput
             name="reminderDueAt"
@@ -428,7 +428,6 @@ export function LogComposer({
             min={reminderMin}
             futureMessage={syncErrors.reminder_future}
             className="input"
-            style={{ width: 260 }}
           />
         </label>
         <FileField name="photos" multiple accept={Object.keys(ALLOWED).join(",")} label={t.attach} disabled={pending} onChange={(event) => addAttachments(event)} />
