@@ -25,14 +25,16 @@ for (const lang of langs) {
       await page.screenshot({ animations: "disabled", caret: "initial", path: `e2e/artifacts/r-23/focused-${lang}-${theme}-${width}.png` });
 
       await page.keyboard.press("Enter");
-      const main = page.locator("main.app-shell-main");
-      await expect(main).toBeFocused();
-      const next = await page.evaluate(() => document.activeElement?.closest("main.app-shell-main, .app-sidebar, .appbar")?.className ?? "");
-      expect(next, "the next stop stays in the content").toContain("app-shell-main");
+      await expect(page.locator("main.app-shell-main")).toBeFocused();
+
       await page.keyboard.press("Tab");
-      const after = await page.evaluate(() => document.activeElement?.closest(".app-sidebar, .appbar, main.app-shell-main")?.className ?? "");
-      expect(after, "tab after the skip does not return to the sidebar").not.toContain("app-sidebar");
-      expect(after, "tab after the skip does not return to the app bar").not.toContain("appbar");
+      // Positive check: focus dropping to <body> or staying on <main> both fail.
+      const where = await page.evaluate(() => {
+        const el = document.activeElement;
+        const main = document.querySelector("main.app-shell-main");
+        return { tag: el?.tagName ?? "none", insideMain: !!el && el !== main && !!main?.contains(el) };
+      });
+      expect(where.insideMain, `the stop after the skip is a control in the content, got <${where.tag}>`).toBe(true);
     });
   }
 }
