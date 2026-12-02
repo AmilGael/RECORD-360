@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Camera, FileText, Mic, Trash, Video } from "@/components/icons";
 import { IndexedDbQueue } from "@/lib/offline/queue";
 import type { QueuedRegistro } from "@/lib/offline/types";
+import { SYNC_PROGRESS_EVENT } from "@/lib/offline/sync-events";
 import { SYNC_ACCEPTED_EVENT, nextCaptureState, syncErrorText, type CaptureState, type SyncErrorLabels } from "@/lib/offline/capture-status";
 import type { Lang } from "@/i18n/dictionaries";
 import { classifyDictationError, mergeTranscript } from "@/lib/dictation";
@@ -177,10 +178,10 @@ export function LogComposer({
       }).catch(() => {});
     };
     check();
-    window.addEventListener("raphl:sync-progress", check);
+    window.addEventListener(SYNC_PROGRESS_EVENT, check);
     window.addEventListener("raphl:queue-changed", check);
     return () => {
-      window.removeEventListener("raphl:sync-progress", check);
+      window.removeEventListener(SYNC_PROGRESS_EVENT, check);
       window.removeEventListener("raphl:queue-changed", check);
     };
   }, [captureId]);

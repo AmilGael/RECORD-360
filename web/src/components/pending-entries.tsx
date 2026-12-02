@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { IndexedDbQueue } from "@/lib/offline/queue";
+import { SYNC_PROGRESS_EVENT } from "@/lib/offline/sync-events";
+import { attachmentKindForType } from "@/lib/storage/upload-types";
 import { syncNeedsAttention } from "@/lib/offline/sync";
-import type { QueuedRegistro } from "@/lib/offline/types";
+import type { QueuedAttachment, QueuedRegistro } from "@/lib/offline/types";
 import { syncErrorText, type SyncErrorLabels } from "@/lib/offline/capture-status";
 
 let queue: IndexedDbQueue | null = null;
@@ -15,6 +17,7 @@ type T = {
   pendingOne: string;
   syncing: string;
   retry: string;
+  removeUnsupported: string;
   discard: string;
   discardTitle: string;
   discardBody: string;
@@ -24,6 +27,20 @@ type T = {
   retryScheduled: string;
   errors: SyncErrorLabels;
 };
+
+const retryPatch = {
+  status: "pending", attempts: 0, nextAttemptAt: undefined, errorCode: undefined, error: undefined,
+} satisfies Partial<QueuedRegistro>;
+
+function isUnsupported(file: QueuedAttachment) {
+  return file.blob.size > 0 && !attachmentKindForType(file.blob.type);
+}
+
+function recoverableFiles(item: QueuedRegistro) {
+  if (item.status !== "error" || (item.errorCode && item.errorCode !== "file_type")) return [];
+  if (!item.text?.trim() && !item.attachments.some((file) => file.blob.size > 0 && !isUnsupported(file))) return [];
+  return item.attachments.filter(isUnsupported);
+}
 
 // Entries on this phone for this partida. Once the server accepts them,
 // the global sync provider refreshes the timeline.
@@ -38,11 +55,11 @@ export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
     }
     reload();
     window.addEventListener("raphl:queue-changed", reload);
-    window.addEventListener("raphl:sync-progress", reload);
+    window.addEventListener(SYNC_PROGRESS_EVENT, reload);
     return () => {
       active = false;
       window.removeEventListener("raphl:queue-changed", reload);
-      window.removeEventListener("raphl:sync-progress", reload);
+      window.removeEventListener(SYNC_PROGRESS_EVENT, reload);
     };
   }, [partidaId]);
 
@@ -51,9 +68,14 @@ export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
   }
 
   function retry(id: string) {
-    void getQueue().update(id, {
-      status: "pending", attempts: 0, nextAttemptAt: undefined, errorCode: undefined, error: undefined,
-    }).then(queueChanged).catch(() => {});
+    void getQueue().update(id, (item) => item.status === "syncing" ? null : retryPatch)
+      .then(queueChanged).catch(() => {});
+  }
+
+  function removeUnsupported(id: string) {
+    void getQueue().update(id, (item) => recoverableFiles(item).length
+      ? { ...retryPatch, attachments: item.attachments.filter((file) => !isUnsupported(file)) }
+      : null).then(queueChanged).catch(() => {});
   }
 
   if (!items.length) return null;
@@ -64,6 +86,7 @@ export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
       {items.map((item) => {
         const needsAttention = syncNeedsAttention(item);
         const stalled = item.status === "pending" && needsAttention;
+        const unsupported = recoverableFiles(item);
         const error = item.status === "blocked"
           ? t.blockedTitle
           : [t.errorTitle, syncErrorText(item, t.errors)].filter(Boolean).join(": ");
@@ -79,9 +102,14 @@ export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
             {needsAttention && item.status !== "syncing" && (
               <p className="queued-entry-error">{error}{stalled && <span>{t.retryScheduled}</span>}</p>
             )}
-            {(stalled || item.status === "error") && (
+            {(stalled || item.status === "error" || item.status === "blocked") && (
               <div className="queued-entry-actions">
                 <button type="button" className="btn btn-ghost" onClick={() => retry(item.id)}>{t.retry}</button>
+                {unsupported.length > 0 && (
+                  <button type="button" className="btn btn-ghost" onClick={() => removeUnsupported(item.id)}>
+                    {t.removeUnsupported} ({unsupported.map((file) => file.filename).join(", ")})
+                  </button>
+                )}
                 {item.status === "error" && (
                   <ConfirmDialog
                     action={async () => {

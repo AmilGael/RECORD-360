@@ -8,13 +8,21 @@ function isUniqueConflict(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
 }
 
+/** A scoped replay has a winner and cannot succeed by rereading the chain tip. */
+export function isIdempotencyConflict(err: unknown): boolean {
+  if (!isUniqueConflict(err)) return false;
+  const target = (err as { meta?: { target?: unknown } }).meta?.target;
+  return Array.isArray(target) && target.length === 2
+    && target.includes("partidaId") && target.includes("idempotencyKey");
+}
+
 export async function retryOnConflict<T>(fn: () => Promise<T>, maxAttempts = 4): Promise<T> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       return await fn();
     } catch (err) {
-      if (!isUniqueConflict(err)) throw err;
+      if (!isUniqueConflict(err) || isIdempotencyConflict(err)) throw err;
       lastErr = err;
     }
   }

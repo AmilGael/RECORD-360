@@ -177,7 +177,7 @@ describe("syncQueue: onAccepted", () => {
 });
 
 describe("syncQueue: a capture queued while a pass is running", () => {
-  it("is sent by the running pass and counted there", async () => {
+  it("lets a new caller await the active upload and its follow-up pass", async () => {
     const q = new InMemoryQueue();
     await q.enqueue(item("a"));
     let release!: () => void;
@@ -186,9 +186,10 @@ describe("syncQueue: a capture queued while a pass is running", () => {
     const slow = async () => { if (++calls === 1) await gate; return ok(); };
     const first = syncQueue({ queue: q, fetchFn: slow, isOnline: () => true });
     await q.enqueue(item("b"));
-    await expect(syncQueue({ queue: q, fetchFn: slow, isOnline: () => true })).resolves.toEqual({ synced: 0 });
+    const joined = syncQueue({ queue: q, fetchFn: slow, isOnline: () => true });
     release();
     await expect(first).resolves.toEqual({ synced: 2 });
+    await expect(joined).resolves.toEqual({ synced: 2 });
     expect(await q.all()).toHaveLength(0);
   });
 });

@@ -1,5 +1,5 @@
 import { createReadStream, existsSync, mkdirSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Storage } from "./types";
@@ -19,6 +19,10 @@ export class LocalDiskStorage implements Storage {
     const key = `${randomUUID()}${ext}`;
     await writeFile(path.join(ROOT, key), file.buffer);
     return { key, url: `/api/media/${key}` };
+  }
+
+  async remove(key: string) {
+    await rm(path.join(ROOT, path.basename(key)), { force: true });
   }
 
   async get(key: string): Promise<NodeJS.ReadableStream> {

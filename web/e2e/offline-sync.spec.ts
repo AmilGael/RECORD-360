@@ -53,3 +53,90 @@ for (const lang of ["es", "en"] as const) {
     });
   }
 }
+
+const t = dictionaries.es;
+const endpoint = "**/api/offline/registros";
+
+for (const control of ["global", "entry"] as const) {
+  test(`a blocked upload can be retried from the ${control} control without reloading`, async ({ page, consoleGuard }) => {
+    consoleGuard.allow(/^console\.error: Failed to load resource: the server responded with a status of 401/);
+    await setLang(page, "es");
+    await loginAs(page, "resident");
+    await openTestPartida(page, t);
+    await page.route(endpoint, (route) => route.fulfill({ status: 401 }));
+    const text = `Auth retry ${control} ${Date.now()}`;
+    await fillAndSubmit(page, t, text);
+    const entry = page.locator(".queued-entry").filter({ hasText: text });
+    await expect(entry).toContainText(t.offlineCapture.blockedTitle);
+    await page.unroute(endpoint);
+
+    const retry = control === "global"
+      ? page.locator(".offline-sync-bar").getByRole("button", { name: t.offlineCapture.syncNow })
+      : entry.getByRole("button", { name: t.offlineCapture.retry });
+    await expect(retry).toBeEnabled({ timeout: 3000 });
+    await retry.click();
+    await expect(sealedCard(page, text)).toBeVisible();
+    await expect(entry).toHaveCount(0);
+  });
+}
+
+test("another tab's seal clears the queue and refreshes the original timeline", async ({ page, context, consoleGuard }, info) => {
+  consoleGuard.allow(/^console\.error: Failed to load resource: the server responded with a status of 401/);
+  await setLang(page, "es");
+  await loginAs(page, "resident");
+  await openTestPartida(page, t);
+  await page.route(endpoint, (route) => route.fulfill({ status: 401 }));
+  const text = `Other tab sync ${Date.now()}`;
+  await fillAndSubmit(page, t, text);
+  const entry = page.locator(".queued-entry").filter({ hasText: text });
+  await expect(entry).toContainText(t.offlineCapture.blockedTitle);
+  const other = await context.newPage();
+  try {
+    await other.goto(page.url());
+    await expect(sealedCard(other, text)).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: t.composer.savedSealed })).toBeVisible({ timeout: 3500 });
+    await expect(entry).toHaveCount(0);
+    await expect(page.locator(".offline-sync-bar")).toHaveCount(0);
+    await expect(sealedCard(page, text)).toBeVisible();
+    await page.screenshot({ path: `e2e/artifacts/offline-sync/other-tab-${info.project.name}.png` });
+  } finally {
+    await other.close();
+  }
+});
+
+test("a legacy file-type failure can drop the unsupported attachment and seal the original text and photo", async ({ page }, info) => {
+  await setLang(page, "es");
+  await loginAs(page, "resident");
+  await openTestPartida(page, t);
+  const text = `Recover legacy capture ${Date.now()}`;
+  const partidaId = new URL(page.url()).pathname.split("/").pop()!;
+  await page.evaluate(({ text, partidaId }) => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open("raphl-offline", 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("registros", "readwrite");
+      tx.onerror = () => { db.close(); reject(tx.error); };
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.objectStore("registros").put({
+        id: crypto.randomUUID(), partidaId, text, status: "error", attempts: 0,
+        clientCapturedAt: new Date().toISOString(),
+        attachments: [
+          { blob: new Blob(["bad"], { type: "video/webm" }), filename: "legacy.webm", contentType: "video/webm" },
+          { blob: new Blob([Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0))], { type: "image/png" }), filename: "proof.png", contentType: "image/png" },
+        ],
+      });
+    };
+  }), { text, partidaId });
+  await page.evaluate(() => window.dispatchEvent(new Event("raphl:queue-changed")));
+  const entry = page.locator(".queued-entry").filter({ hasText: text });
+  await expect(entry).toBeVisible();
+  const recover = entry.getByRole("button", { name: "Quitar archivos incompatibles" });
+  await expect(recover).toBeVisible({ timeout: 3500 });
+  await expect(entry).toContainText("legacy.webm");
+  await expect(entry).not.toContainText("proof.png");
+  await page.screenshot({ path: `e2e/artifacts/offline-sync/recover-file-${info.project.name}.png` });
+  await recover.click();
+  await expect(entry).toHaveCount(0);
+  await expect(sealedCard(page, text).locator("img")).toHaveCount(1);
+});

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IndexedDbQueue } from "@/lib/offline/queue";
 import { shouldRefreshAfterSync, syncNeedsAttention, syncQueue } from "@/lib/offline/sync";
-import { announceAccepted } from "@/lib/offline/capture-status";
+import { SYNC_PROGRESS_EVENT, announceSyncAccepted, announceSyncProgress, listenForOtherTabs } from "@/lib/offline/sync-events";
 
 type SyncCopy = { queuedOne: string; queuedMany: string; syncNow: string; syncing: string };
 
@@ -18,29 +18,37 @@ export function OfflineProvider({ t }: { t: SyncCopy }) {
     let active = true;
     let inFlight = 0;
     let timer: number | undefined;
+    let refreshPending = false;
 
     async function readQueue() {
       const items = await queue.all();
       if (active) setState({
         count: items.length,
-        canSync: navigator.onLine && items.some((item) => item.status === "pending" || item.status === "syncing"),
-        syncing: items.some((item) => item.status === "syncing"),
+        canSync: navigator.onLine && items.some((item) => item.status !== "error"),
+        syncing: navigator.onLine && items.some((item) => item.status === "syncing"),
         attention: items.some(syncNeedsAttention),
       });
       return items;
     }
 
     function onProgress() {
-      window.dispatchEvent(new Event("raphl:sync-progress"));
       void readQueue().catch(() => {});
+    }
+
+    function refreshAccepted() {
+      refreshPending = true;
+      if (navigator.onLine) {
+        refreshPending = false;
+        router.refresh();
+      }
     }
 
     async function kick(options: { retryBlocked?: boolean; force?: boolean } = {}) {
       window.clearTimeout(timer);
       inFlight++;
       try {
-        const result = await syncQueue({ queue, onChange: onProgress, onAccepted: announceAccepted, ...options });
-        if (active && shouldRefreshAfterSync(result)) router.refresh();
+        const result = await syncQueue({ queue, onChange: announceSyncProgress, onAccepted: announceSyncAccepted, ...options });
+        if (active && inFlight === 1 && shouldRefreshAfterSync(result)) refreshAccepted();
       } finally {
         inFlight--;
         if (active && inFlight === 0) {
@@ -54,13 +62,19 @@ export function OfflineProvider({ t }: { t: SyncCopy }) {
       }
     }
 
-    function wake() { void kick().catch(() => {}); }
+    function wake() {
+      onProgress();
+      if (refreshPending && navigator.onLine) refreshAccepted();
+      void kick().catch(() => {});
+    }
 
-    syncNow.current = () => { void kick({ force: true }).catch(() => {}); };
+    syncNow.current = () => { void kick({ force: true, retryBlocked: true }).catch(() => {}); };
     // Read first so persisted rows are visible while the first sync is in flight.
     void readQueue().catch(() => {});
     // Mount follows app load/login. Ordinary events leave auth-blocked items alone.
     void kick({ retryBlocked: true }).catch(() => {});
+    const stopListening = listenForOtherTabs(refreshAccepted);
+    window.addEventListener(SYNC_PROGRESS_EVENT, onProgress);
     window.addEventListener("online", wake);
     window.addEventListener("offline", wake);
     window.addEventListener("focus", wake);
@@ -69,6 +83,8 @@ export function OfflineProvider({ t }: { t: SyncCopy }) {
       active = false;
       syncNow.current = null;
       window.clearTimeout(timer);
+      stopListening();
+      window.removeEventListener(SYNC_PROGRESS_EVENT, onProgress);
       window.removeEventListener("online", wake);
       window.removeEventListener("offline", wake);
       window.removeEventListener("focus", wake);

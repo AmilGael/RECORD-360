@@ -11,8 +11,8 @@ export interface SyncDeps {
   // the only proof of a seal: an item can also leave the queue by a discard.
   onAccepted?: (id: string) => void;
   // "blocked" (401) items are only worth retrying once the session may have
-  // changed — pass true on the app-load kick (which follows a login), never on
-  // online/queue-changed kicks. "error" items are terminal regardless.
+  // changed. Retry on app load or an explicit sync, and skip ordinary wakes.
+  // "error" items require a change to their queue state.
   retryBlocked?: boolean;
   /** User-requested sync may bypass the scheduled delay for pending items. */
   force?: boolean;
@@ -41,7 +41,7 @@ export function syncNeedsAttention(item: QueuedRegistro): boolean {
   return item.status === "blocked" || item.status === "error" || item.attempts >= 3;
 }
 
-let running = false;
+let running: Promise<SyncResult> | undefined;
 // A pass reads the queue once at its start. Merge kicks received while it runs
 // so a new capture or a manual sync is still picked up before leaving the pass.
 let rerunRequested = false;
@@ -57,10 +57,9 @@ export async function syncQueue(deps: SyncDeps): Promise<SyncResult> {
     rerunRequested = true;
     rerunForce ||= deps.force === true;
     rerunBlocked ||= deps.retryBlocked === true;
-    return { synced: 0 };
+    return running;
   }
 
-  running = true;
   const drain = async (): Promise<SyncResult> => {
     let synced = 0;
     let force = deps.force === true || rerunForce;
@@ -92,17 +91,16 @@ export async function syncQueue(deps: SyncDeps): Promise<SyncResult> {
     return { synced };
   };
 
-  try {
-    // Across tabs a browser lock distinguishes a live upload from a row left
-    // "syncing" after a crash. Older browsers fall back to server idempotency.
-    const locks = typeof window === "undefined" ? undefined : navigator.locks;
-    return await (locks ? locks.request("raphl:offline-sync", drain) : drain());
-  } finally {
-    running = false;
+  // Across tabs a browser lock distinguishes a live upload from a row left
+  // "syncing" after a crash. Older browsers fall back to server idempotency.
+  const locks = typeof window === "undefined" ? undefined : navigator.locks;
+  running = Promise.resolve(locks ? locks.request("raphl:offline-sync", drain) : drain()).finally(() => {
+    running = undefined;
     rerunRequested = false;
     rerunForce = false;
     rerunBlocked = false;
-  }
+  });
+  return running;
 }
 
 function postpone(queue: OfflineQueue, item: QueuedRegistro, errorCode?: SyncErrorCode) {
@@ -128,7 +126,7 @@ async function sendItem(queue: OfflineQueue, item: QueuedRegistro, fetchFn: type
     }
 
     if (res.status === 401) {
-      // The next app load can retry this after login.
+      // The next app load or an explicit retry can send this again after login.
       await queue.update(item.id, { status: "blocked", errorCode: "session_expired", error: undefined });
     } else if (res.status === 403) {
       await queue.update(item.id, { status: "error", errorCode: "forbidden", error: undefined });
