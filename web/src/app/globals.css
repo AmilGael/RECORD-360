@@ -1437,6 +1437,8 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 
 /* Location state on record forms, and the chip on a saved entry. */
 .gps-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.84rem; color: var(--ink-soft); }
+.gps-status > svg { flex-shrink: 0; }
+.gps-status > span { flex: 1 1 0; min-width: 12rem; }
 .gps-status.is-ready { color: var(--state-active); }
 .gps-status.is-missing { color: var(--state-blocked); }
 .gps-status-retry { min-height: 44px; }

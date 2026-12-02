@@ -94,7 +94,7 @@ export function RecordCard({
           {coords ? `${t.sealed} · ${coords}` : t.sealedNoLocation}
         </div>
         <div className="mono text-steel" style={{ fontSize: 11, marginTop: 8 }}>
-          HASH {r.hash.slice(0, 8)}…{r.hash.slice(-4)} · <Check size={11} style={{ verticalAlign: -1, marginRight: 2 }} />{t.immutable}
+          HASH {r.hash.slice(0, 8)}…{r.hash.slice(-4)} · <Check size={11} style={{ display: "inline", verticalAlign: -1, marginRight: 2 }} />{t.immutable}
         </div>
         {correctionHref && (
           <Link href={correctionHref} className="mono" style={{ display: "inline-flex", marginTop: 8, fontSize: 11, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
