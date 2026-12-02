@@ -125,7 +125,7 @@ export default async function PartidaPage({
   };
 
   return (
-    <div className="reveal partida-detail">
+    <div className="partida-detail">
       <BackButton fallbackHref={bloqueHref} labels={{ label: t.nav.back, aria: t.nav.backAria }} />
       <Breadcrumbs
         ariaLabel={t.breadcrumb.aria}

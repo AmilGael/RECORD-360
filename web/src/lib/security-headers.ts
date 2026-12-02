@@ -48,7 +48,7 @@ export const SECURITY_HEADERS: { key: string; value: string }[] = [
   {
     key: "Content-Security-Policy",
     value:
-      "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; " +
+      "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; " +
       // 'unsafe-eval' is DEV-ONLY: Next.js react-refresh evaluates strings in
       // development; without it the CSP kills hydration locally (every client
       // effect dead). Production keeps the strict directive.

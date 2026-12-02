@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Upload } from "@/components/icons";
 
@@ -10,8 +10,8 @@ import { Upload } from "@/components/icons";
  * as soon as a file is picked.
  */
 export function FileField({
-  label, submitOnChange = false, className = "btn btn-ghost", onChange, disabled, ...input
-}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: string; submitOnChange?: boolean }) {
+  label, icon = <Upload size={12} />, submitOnChange = false, className = "btn btn-ghost", onChange, disabled, ...input
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: string; icon?: ReactNode; submitOnChange?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   const [names, setNames] = useState("");
   const { pending } = useFormStatus();
@@ -42,10 +42,10 @@ export function FileField({
         aria-busy={submitOnChange && pending}
         onClick={() => ref.current?.click()}
       >
-        <Upload size={12} />
+        {icon}
         {label}
       </button>
-      <input ref={ref} type="file" tabIndex={-1} disabled={disabled} onChange={picked} {...input} />
+      <input ref={ref} type="file" hidden tabIndex={-1} disabled={disabled} onChange={picked} {...input} />
       {names && <span className="file-field-names mono">{names}</span>}
     </span>
   );

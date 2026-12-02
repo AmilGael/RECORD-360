@@ -159,6 +159,24 @@ export function Mic({ size = 14, className, style }: IconProps) {
   );
 }
 
+export function Camera({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <path d="M8 6l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13" r="3" />
+    </svg>
+  );
+}
+
+export function Video({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <rect x="3" y="6" width="12" height="12" rx="2" />
+      <path d="m15 10 6-3v10l-6-3" />
+    </svg>
+  );
+}
+
 export function Bell({ size = 14, className, style }: IconProps) {
   return (
     <svg {...base(size)} className={className} style={style}>

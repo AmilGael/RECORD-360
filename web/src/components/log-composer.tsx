@@ -1,9 +1,9 @@
 "use client";
 import { FileField } from "@/components/file-field";
-import { useEffect, useRef, useState, useId } from "react";
+import { useEffect, useRef, useState, useId, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mic } from "@/components/icons";
+import { Camera, FileText, Mic, Trash, Video } from "@/components/icons";
 import { IndexedDbQueue } from "@/lib/offline/queue";
 import type { QueuedRegistro } from "@/lib/offline/types";
 import { SYNC_ACCEPTED_EVENT, nextCaptureState, syncErrorText, type CaptureState, type SyncErrorLabels } from "@/lib/offline/capture-status";
@@ -39,7 +39,11 @@ type ComposerT = {
   noCategory: string;
   location: string;
   reminder?: string;
-  dictate?: string;
+  captureVoice: string;
+  capturePhoto: string;
+  captureVideo: string;
+  captureNote: string;
+  removeAttachment: string;
   listening?: string;
   dictateUnsupported?: string;
   dictateErrorPermission?: string;
@@ -66,6 +70,36 @@ function emitQueueChanged() {
   window.dispatchEvent(new Event("raphl:queue-changed"));
 }
 
+function AttachmentPreview({ file, removeLabel, disabled, onRemove }: {
+  file: File;
+  removeLabel: string;
+  disabled: boolean;
+  onRemove: () => void;
+}) {
+  const media = useRef<HTMLImageElement | HTMLVideoElement | null>(null);
+  const bindMedia = (el: HTMLImageElement | HTMLVideoElement | null) => { media.current = el; };
+  useEffect(() => {
+    if (!media.current) return;
+    const url = URL.createObjectURL(file);
+    media.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  return (
+    <li className="capture-attachment">
+      {file.type.startsWith("image/") && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img ref={bindMedia} alt="" />
+      )}
+      {file.type.startsWith("video/") && <video ref={bindMedia} muted playsInline preload="auto" />}
+      <span>{file.name}</span>
+      <button type="button" className="btn btn-ghost" aria-label={`${removeLabel} (${file.name})`} disabled={disabled} onClick={onRemove}>
+        <Trash size={16} />
+      </button>
+    </li>
+  );
+}
+
 export function LogComposer({
   partidaId, t, gpsCopy, syncErrors, locations, correction, reply, lang,
 }: {
@@ -81,6 +115,7 @@ export function LogComposer({
   const formRef = useRef<HTMLFormElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
+  const [attachments, setAttachments] = useState<{ id: string; file: File }[]>([]);
   const router = useRouter();
   const gps = useGpsFix();
   const coords = gps.coords;
@@ -162,7 +197,7 @@ export function LogComposer({
     if (!form) return;
     const fd = new FormData(form);
     const text = String(fd.get("text") ?? "").trim() || null;
-    const files = (fd.getAll("photos").filter((f): f is File => f instanceof File)).filter((f) => f.size > 0);
+    const files = attachments.map(({ file }) => file);
     if (!text && files.length === 0) {
       setError(t.error);
       return;
@@ -194,6 +229,7 @@ export function LogComposer({
     try {
       await getQueue().enqueue(item);
       form.reset();
+      setAttachments([]);
       gps.reset();
       setCapture({ id: item.id, state: { kind: "on-device" } });
       // OfflineProvider syncs on this event and refreshes the feed only once
@@ -205,6 +241,16 @@ export function LogComposer({
     } finally {
       setPending(false);
     }
+  }
+
+  function addAttachments(event: ChangeEvent<HTMLInputElement>, scrollToComposer = false) {
+    const files = Array.from(event.currentTarget.files ?? [])
+      .filter((file) => file.size > 0)
+      .map((file) => ({ id: crypto.randomUUID(), file }));
+    if (!files.length) return;
+    event.currentTarget.value = "";
+    setAttachments((current) => [...current, ...files]);
+    if (scrollToComposer) formRef.current?.scrollIntoView({ block: "start" });
   }
 
   function dictationErrorMessage(kind: ReturnType<typeof classifyDictationError>): string {
@@ -265,6 +311,30 @@ export function LogComposer({
 
   return (
     <form id="composer" ref={formRef} onSubmit={handleSubmit} {...gps.startProps} className="card" style={{ padding: 16, marginBottom: 28 }}>
+      <div className="partida-capture-bar">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={!speechSupported}
+          title={speechSupported ? undefined : t.dictateUnsupported}
+          aria-pressed={listening}
+          onClick={() => {
+            formRef.current?.scrollIntoView({ block: "start" });
+            toggleDictation();
+          }}
+        >
+          <Mic size={18} />
+          {t.captureVoice}
+        </button>
+        <FileField name="capturePhoto" accept="image/*" capture="environment" label={t.capturePhoto} icon={<Camera size={18} />} disabled={pending} onChange={(event) => addAttachments(event, true)} />
+        <FileField name="captureVideo" accept="video/*" capture="environment" label={t.captureVideo} icon={<Video size={18} />} disabled={pending} onChange={(event) => addAttachments(event, true)} />
+        <button type="button" className="btn btn-ghost" onClick={() => textRef.current?.focus()}>
+          <FileText size={18} />
+          {t.captureNote}
+        </button>
+      </div>
+      {listening && <p role="status" className="text-steel">{t.listening}</p>}
+      {!speechSupported && <p className="mono text-steel capture-dictation-hint">{t.dictateUnsupported}</p>}
       {correction && (
         <div className="mono" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--paper-2)", border: "1px solid var(--line)", borderRadius: "var(--radius-sm)", padding: "8px 10px", fontSize: "0.7rem", marginBottom: 10 }}>
           <span>{correction.notice} {correction.label}</span>
@@ -278,6 +348,19 @@ export function LogComposer({
         </div>
       )}
       <textarea ref={textRef} name="text" placeholder={t.placeholder} rows={3} className="input" style={{ marginBottom: 10, resize: "vertical" }} />
+      {attachments.length > 0 && (
+        <ul className="capture-attachments">
+          {attachments.map(({ id, file }) => (
+            <AttachmentPreview
+              key={id}
+              file={file}
+              removeLabel={t.removeAttachment}
+              disabled={pending}
+              onRemove={() => setAttachments((current) => current.filter((entry) => entry.id !== id))}
+            />
+          ))}
+        </ul>
+      )}
       {error && (
         <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text, var(--accent-deep))", padding: "8px 11px", borderRadius: "var(--radius-sm)", fontSize: "0.84rem", marginBottom: 10 }}>
           {error}
@@ -333,22 +416,7 @@ export function LogComposer({
           {t.reminder ?? "Reminder"}
         <input type="datetime-local" name="reminderDueAt" min={reminderMin} className="input" style={{ width: 190 }} />
         </label>
-        <button
-          type="button"
-          onClick={toggleDictation}
-          disabled={!speechSupported}
-          title={!speechSupported ? (t.dictateUnsupported ?? "Dictation not supported") : undefined}
-          className="btn btn-ghost"
-          aria-label={!speechSupported ? (t.dictateUnsupported ?? "Dictation not supported") : listening ? (t.listening ?? "Listening…") : (t.dictate ?? "Dictate")}
-          style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
-        >
-          <Mic size={14} />
-          {listening ? (t.listening ?? "Listening…") : (t.dictate ?? "Dictate")}
-        </button>
-        {!speechSupported && (
-          <span className="mono text-steel" style={{ fontSize: "0.66rem" }}>{t.dictateUnsupported ?? "Dictation not supported"}</span>
-        )}
-        <FileField name="photos" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/webm" label={t.attach} />
+        <FileField name="photos" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/webm" label={t.attach} disabled={pending} onChange={(event) => addAttachments(event)} />
         <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-accent" style={{ marginLeft: "auto" }}>
           {pending ? t.sending : <>{t.submit} <span className="arrow">→</span></>}
         </button>
