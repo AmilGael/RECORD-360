@@ -40,16 +40,20 @@ export function ProjectAssignmentsPanel({
       {canManage && (
         <InlineActionForm action={assignProjectUserForm} className="assignment-form">
           <input type="hidden" name="projectId" value={projectId} />
-          <label className="form-label" htmlFor={`assign-role-${projectId}`}>{t.selectRole}</label>
-          <select id={`assign-role-${projectId}`} name="role" className="input" defaultValue="SUPERVISOR">
-            <option value="SUPERVISOR">{t.supervisor}</option>
-            <option value="RESIDENT">{t.resident}</option>
-          </select>
-          <label className="form-label" htmlFor={`assign-user-${projectId}`}>{t.chooseUser}</label>
-          <select id={`assign-user-${projectId}`} name="userId" className="input" required defaultValue="">
-            <option value="" disabled>{t.chooseUser}</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{u.name} · {u.email}</option>)}
-          </select>
+          <div className="form-group">
+            <label className="form-label" htmlFor={`assign-role-${projectId}`}>{t.selectRole}</label>
+            <select id={`assign-role-${projectId}`} name="role" className="input" defaultValue="SUPERVISOR">
+              <option value="SUPERVISOR">{t.supervisor}</option>
+              <option value="RESIDENT">{t.resident}</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor={`assign-user-${projectId}`}>{t.chooseUser}</label>
+            <select id={`assign-user-${projectId}`} name="userId" className="input" required defaultValue="">
+              <option value="" disabled>{t.chooseUser}</option>
+              {users.map((u) => <option key={u.id} value={u.id}>{u.name} · {u.email}</option>)}
+            </select>
+          </div>
           <SubmitButton className="btn btn-ghost">{t.assign}</SubmitButton>
         </InlineActionForm>
       )}

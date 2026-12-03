@@ -1,7 +1,8 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
+import { assertNoHorizontalOverflow } from "./helpers/watch";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 
 const langs: Lang[] = ["es", "en"];
@@ -106,6 +107,50 @@ for (const lang of langs) {
           expect(await unlabeled(page), "partida").toEqual([]);
         }
       }
+    });
+  }
+}
+
+for (const lang of langs) {
+  for (const theme of themes) {
+    test(`R-29 the assignment form keeps each label with its control (${lang}, ${theme})`, async ({ page }, info) => {
+      const phone = info.project.name === "phone";
+      const width = phone ? 390 : 1440;
+      await page.setViewportSize({ width, height: phone ? 844 : 900 });
+      await setLang(page, lang);
+      await setTheme(page, theme);
+      await loginAs(page, "admin");
+      const href = await page.getByRole("link", { name: "E2E Obra Demo" }).first().getAttribute("href");
+      await page.goto(`${href}/equipo`);
+      const t = dictionaries[lang].project;
+      const form = page.locator(".assignment-form");
+      await expect(form).toBeVisible();
+
+      const box = async (locator: Locator) => (await locator.boundingBox())!;
+      const role = form.getByLabel(dictionaries[lang].admin.selectRole);
+      const user = form.getByLabel(t.chooseUser);
+      const parts = {
+        roleLabel: await box(form.locator("label").first()),
+        role: await box(role),
+        userLabel: await box(form.locator("label").nth(1)),
+        user: await box(user),
+        submit: await box(form.getByRole("button", { name: t.assign, exact: true })),
+      };
+      for (const [label, control] of [[parts.roleLabel, parts.role], [parts.userLabel, parts.user]]) {
+        expect(control.y, "control sits under its label").toBeGreaterThanOrEqual(label.y + label.height - 1);
+        expect(Math.abs(control.x - label.x), "label and control share a left edge").toBeLessThanOrEqual(2);
+      }
+      const bottom = (b: { y: number; height: number }) => b.y + b.height;
+      if (phone) {
+        expect(parts.userLabel.y).toBeGreaterThan(bottom(parts.role));
+        expect(parts.submit.y).toBeGreaterThan(bottom(parts.user));
+        expect(Math.abs(parts.role.width - parts.user.width)).toBeLessThanOrEqual(2);
+      } else {
+        expect(Math.abs(bottom(parts.role) - bottom(parts.user)), "one row").toBeLessThanOrEqual(4);
+        expect(Math.abs(bottom(parts.submit) - bottom(parts.user)), "button on the row").toBeLessThanOrEqual(6);
+      }
+      await assertNoHorizontalOverflow(page, "equipo");
+      await form.screenshot({ path: `e2e/artifacts/r-29/assignment-${lang}-${theme}-${width}.png`, animations: "disabled", caret: "initial" });
     });
   }
 }
