@@ -77,9 +77,9 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <h1 className="h-lg" style={{ fontSize: "clamp(1.9rem, 4vw, 2.7rem)", margin: "10px 0 20px" }}>{N.title}</h1>
 
       <FiltersSheet title={F.sheetTitle}>
-        <form action="/app/notifications" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16, alignItems: "end" }}>
+        <form action="/app/notifications">
           {laneParam && <input type="hidden" name="lane" value={laneParam} />}
-          <label className="form-group" style={{ flex: "1 1 220px", margin: 0 }}>
+          <label className="form-group filters-search" style={{ margin: 0 }}>
             <span className="form-label">{F.searchPlaceholder} {t.common.optional}</span>
             <input type="text" name="q" defaultValue={sp.q ?? ""} placeholder={F.searchPlaceholder} className="input" />
           </label>

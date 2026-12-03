@@ -1336,7 +1336,8 @@ body {
    suppression), which shipped desktop-invisible filters the first time. */
 .filters-sheet > .filters-sheet-summary { display: none; }
 .filters-sheet > .filters-sheet-body { display: block; }
-.filters-sheet > .filters-sheet-body > form { display: flex; }
+.filters-sheet > .filters-sheet-body > form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: end; }
+.filters-sheet .filters-search { flex: 1 1 220px; }
 .filters-sheet > .filters-sheet-body > form .input { width: auto; }
 @media (max-width: 640px) {
   .filters-sheet {
@@ -1351,7 +1352,8 @@ body {
   }
   .filters-sheet > .filters-sheet-body { display: none; }
   .filters-sheet > .filters-sheet-body.is-open { display: block; padding: 0 14px 14px; }
-  .filters-sheet > .filters-sheet-body > form { flex-direction: column; align-items: stretch; }
+  .filters-sheet > .filters-sheet-body > form { flex-direction: column; flex-wrap: nowrap; align-items: stretch; margin-bottom: 0; }
+  .filters-sheet .filters-search { flex: none; }
   .filters-sheet > .filters-sheet-body > form .input { width: 100%; }
 }
 

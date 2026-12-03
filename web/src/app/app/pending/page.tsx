@@ -65,7 +65,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
       <h1 className="h-lg" style={{ fontSize: "clamp(1.9rem, 4vw, 2.7rem)", margin: "10px 0 20px" }}>{P.title}</h1>
 
       <FiltersSheet title={P.sheetTitle}>
-        <form action="/app/pending" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16, alignItems: "end" }}>
+        <form action="/app/pending">
           <label className="form-group" style={{ margin: 0 }}>
             <span className="form-label">{P.filterTypeLabel} {t.common.optional}</span>
             <select name="kind" defaultValue={sp.kind ?? ""} className="input">
