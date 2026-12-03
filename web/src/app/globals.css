@@ -1369,7 +1369,7 @@ body {
   text-transform: uppercase; display: block; margin-bottom: 14px;
 }
 .lp-plate dl { margin: 0; display: flex; flex-direction: column; gap: 10px; }
-.lp-plate dl div { display: flex; justify-content: space-between; gap: 12px; }
+.lp-plate dl div { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .lp-plate dt {
   font-family: var(--font-mono), monospace; font-size: 0.64rem; letter-spacing: 0.1em;
   text-transform: uppercase; color: var(--steel); flex-shrink: 0;
@@ -1384,6 +1384,19 @@ body {
 /* The 6px rust band is the stamp; its small type stays ink. */
 .lp-plate--stamp .lp-plate-step { color: var(--ink); }
 .lp-plate--stamp .lp-hash { color: var(--ink); }
+/* The sample seal is a button. Hover never reveals the hash; a tap or Enter does. */
+.lp-seal { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; width: fit-content; max-width: 100%; }
+.lp-seal-chip {
+  display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px;
+  cursor: pointer; max-width: 100%;
+  border: 1px solid currentColor; padding: 6px 8px;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.06em;
+  text-transform: uppercase; line-height: 1.3; text-align: right;
+  color: inherit; background: transparent;
+}
+.lp-seal-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lp-seal .lp-hash { margin-top: 6px; text-align: right; }
+.lp-seal .lp-hash[hidden] { display: none; }
 /* 03 — sealed: the full chalk plane (concluded) mark. The record takes the light. */
 .lp-plate--sealed { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
 .lp-plate--sealed .lp-plate-step { color: color-mix(in srgb, var(--paper) 72%, var(--ink)); }

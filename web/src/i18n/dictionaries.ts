@@ -134,6 +134,10 @@ export const dictionaries = {
         evidenceVal: "02 fotos · 01 nota de voz",
         seal: "Sello único",
         verified: "Inalterable · verificado",
+        whenVal: "31 may 2026 · 4:42 a. m.",
+        gpsVal: "18.4861°N · 69.9312°O",
+        hash: "0x7f3a9c…e91c",
+        sealVerified: "Sello verificado",
       },
       capsTitle: "Hecho para el campo. Pensado para la oficina.",
       caps: [
@@ -907,6 +911,10 @@ export const dictionaries = {
         evidenceVal: "02 photos · 01 voice note",
         seal: "Unique seal",
         verified: "Immutable · verified",
+        whenVal: "May 31, 2026 · 4:42 AM",
+        gpsVal: "18.4861°N · 69.9312°W",
+        hash: "0x7f3a9c…e91c",
+        sealVerified: "Seal verified",
       },
       capsTitle: "Built for the field. Designed for the office.",
       caps: [

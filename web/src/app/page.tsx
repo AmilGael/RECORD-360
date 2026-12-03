@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDict } from "@/i18n/server";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { SealChip } from "@/components/seal-chip";
 
 /*
 LANDING SURFACE — Registro Strip (seed da5cc0ba, surface scope, Persuade)
@@ -52,7 +53,7 @@ export default async function Landing() {
           </div>
 
           {/* the registro strip: capture → stamp → sealed, in the app's own state marks */}
-          <div className="lp-strip reveal reveal-4" role="img" aria-label={`${L.flow[0].t} → ${L.flow[1].t} → ${L.rec.verified}`}>
+          <div className="lp-strip reveal reveal-4" role="group" aria-label={`${L.flow[0].t} → ${L.flow[1].t} → ${L.rec.verified}`}>
             <span className="lp-sample" aria-hidden="true">{L.sampleTag}</span>
             <div className="lp-plate lp-plate--outline">
               <span className="lp-plate-step">01 · {L.flow[0].t}</span>
@@ -65,9 +66,9 @@ export default async function Landing() {
             <div className="lp-plate lp-plate--stamp">
               <span className="lp-plate-step">02 · {L.flow[1].t}</span>
               <dl>
-                <div><dt>{L.rec.when}</dt><dd>2026-05-31T08:42:17Z</dd></div>
-                <div><dt>{L.rec.gps}</dt><dd>18.4861°N · 69.9312°O</dd></div>
-                <div><dt>{L.rec.seal}</dt><dd className="lp-hash">0x7f3a9c…e91c</dd></div>
+                <div><dt>{L.rec.when}</dt><dd>{L.rec.whenVal}</dd></div>
+                <div><dt>{L.rec.gps}</dt><dd>{L.rec.gpsVal}</dd></div>
+                <div><dt>{L.rec.seal}</dt><dd><SealChip label={L.rec.sealVerified} hash={L.rec.hash} /></dd></div>
               </dl>
             </div>
             <span className="lp-strip-joint" aria-hidden="true">→</span>
@@ -75,7 +76,7 @@ export default async function Landing() {
               <span className="lp-plate-step">03 · {L.rec.id}</span>
               <dl>
                 <div><dt>{L.rec.partida}</dt><dd>{L.rec.partidaVal}</dd></div>
-                <div><dt>{L.rec.seal}</dt><dd className="lp-hash">0x7f3a9c…e91c</dd></div>
+                <div><dt>{L.rec.seal}</dt><dd><SealChip label={L.rec.sealVerified} hash={L.rec.hash} /></dd></div>
               </dl>
               <span className="lp-seal-mark">{L.rec.verified}</span>
             </div>
