@@ -15,8 +15,9 @@ async function expectTarget(locator: Locator, name: string) {
   await expect(locator, name).toBeVisible();
   const box = await locator.boundingBox();
   expect(box, name).toBeTruthy();
-  expect(box!.width, `${name} width`).toBeGreaterThanOrEqual(44);
-  expect(box!.height, `${name} height`).toBeGreaterThanOrEqual(44);
+  // Layout can report 43.99994 for a 44px box after a fractional offset.
+  expect(Math.round(box!.width * 100) / 100, `${name} width`).toBeGreaterThanOrEqual(44);
+  expect(Math.round(box!.height * 100) / 100, `${name} height`).toBeGreaterThanOrEqual(44);
 }
 
 /** What assistive tech is told, read from Chromium's accessibility tree. */
