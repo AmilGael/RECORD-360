@@ -1415,6 +1415,7 @@ body {
   color: inherit; background: transparent;
 }
 .lp-seal-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) { .lp-seal-chip { min-width: 44px; min-height: 44px; } }
 .lp-seal .lp-hash { margin-top: 6px; text-align: right; }
 .lp-seal .lp-hash[hidden] { display: none; }
 /* 03 — sealed: the full chalk plane (concluded) mark. The record takes the light. */

@@ -22,6 +22,15 @@ for (const lang of langs) {
 
       const chips = page.getByRole("button", { name: rec.sealVerified });
       await expect(chips).toHaveCount(2);
+      // The phone project reports a coarse pointer: each seal is a 44px target.
+      if (phone) {
+        for (const chip of await chips.all()) {
+          await chip.scrollIntoViewIfNeeded();
+          const box = (await chip.boundingBox())!;
+          expect(Math.round(box.height * 100) / 100, "seal chip height").toBeGreaterThanOrEqual(44);
+          expect(Math.round(box.width * 100) / 100, "seal chip width").toBeGreaterThanOrEqual(44);
+        }
+      }
       const hashes = page.locator(".lp-seal .lp-hash");
       await expect(hashes).toHaveCount(2);
       await expect(hashes.first()).not.toBeVisible();
