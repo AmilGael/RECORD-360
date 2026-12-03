@@ -61,6 +61,10 @@ for (const theme of ["light", "dark"] as const) {
       await screen.open(page);
       const alert = page.locator('form [role="alert"]');
       await expect(alert, screen.name).toBeVisible();
+      // Measure the screen at rest: the pointer is still on the button it clicked,
+      // and the button fades back from its pending and hover states.
+      await page.mouse.move(0, 0);
+      await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && a instanceof CSSTransition).length), screen.name).toBe(0);
       const found = await textContrast(alert);
       if (found.ratio < 4.5) failures.push(`${screen.name} ${found.ratio.toFixed(2)}:1 (${found.detail})`);
       const axe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
