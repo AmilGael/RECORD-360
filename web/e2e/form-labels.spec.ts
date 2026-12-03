@@ -1,39 +1,68 @@
 import type { Locator, Page } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 import { test, expect } from "./helpers/guards";
-import { loginAs } from "./helpers/auth";
+import { credentialsFor, loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { assertNoHorizontalOverflow } from "./helpers/watch";
+import { BLOQUE, OBRA, follow, openTestPartida, startsWith } from "./helpers/partida";
+import { assertLocalDatabase } from "./setup/carga-load";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 
 const langs: Lang[] = ["es", "en"];
 const themes = ["dark", "light"] as const;
 
-/** Controls a person can use. Hidden honeypots, file inputs, and picker stand-ins stay out. */
+const prisma = new PrismaClient();
+test.afterAll(() => prisma.$disconnect());
+
+/**
+ * Controls without a label a person can read. Hidden honeypots, file inputs,
+ * and picker stand-ins stay out. A label that is not rendered does not count
+ * for a control that is, except on the selection checkboxes in a list, which
+ * only need a name for assistive technology.
+ */
 async function unlabeled(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const text = (label: HTMLLabelElement) => {
-      const clone = label.cloneNode(true) as HTMLLabelElement;
-      clone.querySelectorAll("input, textarea, select").forEach((node) => node.remove());
-      return (clone.textContent ?? "").replace(/\s+/g, " ").trim();
+    const shown = (el: Element) => el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
+    const text = (label: HTMLLabelElement, onlyShown: boolean) => {
+      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      const parts: string[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement!;
+        if (parent.closest("select, textarea, option, [aria-hidden='true']")) continue;
+        if (onlyShown && (!shown(parent) || parent.closest(".sr-only"))) continue;
+        parts.push(node.textContent ?? "");
+      }
+      return parts.join(" ").replace(/\s+/g, " ").trim();
     };
     const bad: string[] = [];
     for (const el of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select")) {
       if (el instanceof HTMLInputElement && (el.type === "hidden" || el.type === "file")) continue;
       if (el.closest("[hidden], [aria-hidden='true']")) continue;
-      const labels: HTMLLabelElement[] = [];
-      if (el.id) {
-        document.querySelectorAll("label").forEach((label) => {
-          if (label.htmlFor === el.id) labels.push(label);
-        });
-      }
-      const wrap = el.closest("label");
-      if (wrap) labels.push(wrap);
-      const name = labels.map(text).join(" ").trim();
+      const onlyShown = shown(el) && !el.closest(".notif-select");
+      const name = [...(el.labels ?? [])].map((label) => text(label, onlyShown)).join(" ").trim();
       if (!name) bad.push(`${el.tagName.toLowerCase()}[name=${el.getAttribute("name") ?? ""}]`);
     }
     return bad;
   });
 }
+
+/** Opens every disclosure, so folded fields are checked as a person sees them. */
+async function unfold(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelectorAll("details").forEach((node) => { node.open = true; });
+    document.querySelectorAll(".filters-sheet-body").forEach((node) => node.classList.add("is-open"));
+  });
+}
+
+test("R-29 the label check does not accept a label nobody can see", async ({ page }) => {
+  await page.setContent(`
+    <label style="display:none" for="a">Hidden</label><input id="a" name="hidden-label">
+    <label><span style="visibility:hidden">Invisible</span><input name="invisible-text"></label>
+    <label><input type="checkbox" name="empty-label"></label>
+    <label for="b">Shown</label><input id="b" name="shown">
+  `);
+  expect(await unlabeled(page)).toEqual(["input[name=hidden-label]", "input[name=invisible-text]", "input[name=empty-label]"]);
+});
 
 for (const lang of langs) {
   for (const theme of themes) {
@@ -81,31 +110,70 @@ for (const lang of langs) {
       await setTheme(page, theme);
       await loginAs(page, "admin");
 
+      const check = async (where: string) => {
+        await page.waitForLoadState("networkidle");
+        await unfold(page);
+        expect(await unlabeled(page), where).toEqual([]);
+      };
+      const shot = (name: string) => page.screenshot({
+        path: `e2e/artifacts/r-29/${name}-${lang}-${theme}-${width}.png`, fullPage: true, animations: "disabled", caret: "initial",
+      });
+
       await page.goto("/app");
-      expect(await unlabeled(page), "home").toEqual([]);
-      await page.screenshot({ path: `e2e/artifacts/r-29/home-${lang}-${theme}-${width}.png`, fullPage: true, animations: "disabled", caret: "initial" });
-      const demo = page.getByRole("link", { name: "E2E Obra Demo" });
-      const projectHref = (await demo.count())
-        ? await demo.getAttribute("href")
-        : await page.locator('a[href^="/app/projects/"]').first().getAttribute("href");
+      await check("home");
+      await shot("home");
 
       await page.goto("/app/pending");
-      expect(await unlabeled(page), "pending").toEqual([]);
-      await page.goto("/app/notifications");
-      expect(await unlabeled(page), "notifications").toEqual([]);
+      await check("pending");
       await page.goto("/app/admin");
-      expect(await unlabeled(page), "admin").toEqual([]);
+      await check("admin");
 
-      if (projectHref) {
-        await page.goto(projectHref);
-        expect(await unlabeled(page), "project").toEqual([]);
-        await page.screenshot({ path: `e2e/artifacts/r-29/project-${lang}-${theme}-${width}.png`, fullPage: true, animations: "disabled", caret: "initial" });
-        const partida = page.locator('a[href^="/app/partidas/"]').first();
-        if (await partida.count()) {
-          await partida.click();
-          await page.waitForURL(/\/app\/partidas\//);
-          expect(await unlabeled(page), "partida").toEqual([]);
-        }
+      // The demo fixture is required: a missing obra must fail, not skip.
+      await page.goto("/app");
+      await follow(page, startsWith(OBRA));
+      await check("project");
+      await shot("project");
+      await follow(page, startsWith(BLOQUE));
+      await expect(page.locator(".partida-filter-bar")).toBeVisible();
+      await check("block");
+      await shot("block");
+
+      await openTestPartida(page, dictionaries[lang]);
+      await expect(page).toHaveURL(/\/app\/partidas\//);
+      await expect(page.locator("#composer")).toBeVisible();
+      await check("partida");
+      await shot("partida");
+    });
+
+    test(`R-29 a notification row checkbox has a name (${lang}, ${theme})`, async ({ page, baseURL }, info) => {
+      expect(["localhost", "127.0.0.1"]).toContain(new URL(baseURL!).hostname);
+      assertLocalDatabase();
+      const phone = info.project.name === "phone";
+      await page.setViewportSize({ width: phone ? 390 : 1440, height: phone ? 844 : 900 });
+      await setLang(page, lang);
+      await setTheme(page, theme);
+      await loginAs(page, "admin");
+
+      // An empty inbox has no checkbox to check, so seed one row.
+      const admin = await prisma.user.findUniqueOrThrow({ where: { email: credentialsFor("admin").email } });
+      const title = `Aviso etiqueta ${lang} ${theme} ${info.project.name} ${Date.now()}`;
+      const row = await prisma.notification.create({
+        data: { companyId: admin.companyId, userId: admin.id, type: "request.created", eventKey: "request.created", title },
+      });
+      try {
+        await page.goto("/app/notifications");
+        await page.waitForLoadState("networkidle");
+        const name = dictionaries[lang].notifications.select.replace("{title}", title);
+        const box = page.getByRole("checkbox", { name, exact: true });
+        await expect(box).toBeVisible();
+        const labelText = await box.evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent?.trim() ?? "");
+        expect(labelText, "the wrapping label names the row").toBe(name);
+        await unfold(page);
+        expect(await unlabeled(page), "notifications").toEqual([]);
+        await assertNoHorizontalOverflow(page, "notifications");
+        await page.locator(".notif-row").filter({ hasText: title }).screenshot({ path: `e2e/artifacts/r-29/notification-row-${lang}-${theme}-${phone ? 390 : 1440}.png`, animations: "disabled", caret: "initial" });
+      } finally {
+        await prisma.notification.delete({ where: { id: row.id } });
       }
     });
   }

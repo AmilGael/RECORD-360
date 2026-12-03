@@ -469,8 +469,10 @@ body {
 .notif-row.is-read:hover .notif-title { color: var(--ink); }
 .notif-row.notif-row { align-items: flex-start; }
 .notif-pinned .notif-row { border-left: 3px solid var(--state-blocked); }
-.notif-select { display: inline-flex; align-items: flex-start; justify-content: center; flex: none; min-width: 28px; padding-top: 3px; cursor: pointer; }
+.notif-select { position: relative; display: inline-flex; align-items: flex-start; justify-content: center; flex: none; min-width: 28px; padding-top: 3px; cursor: pointer; }
 .notif-select input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+/* Text for assistive technology that takes no room on screen. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .notif-done { flex: none; font-size: 0.76rem; padding: 0.3rem 0.65rem; }
 .notif-bulk {
   position: sticky; top: 64px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;

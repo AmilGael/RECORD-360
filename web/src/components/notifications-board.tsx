@@ -346,7 +346,8 @@ function NotificationRow({
     <div className={`row notif-row${unread ? " is-unread" : " is-read"}`}>
       {onToggle && (
         <label className="notif-select">
-          <input type="checkbox" checked={selected} onChange={onToggle} aria-label={labels.select.replace("{title}", heading)} />
+          <input type="checkbox" checked={selected} onChange={onToggle} />
+          <span className="sr-only">{labels.select.replace("{title}", heading)}</span>
         </label>
       )}
       <div className="notif-row-main">
