@@ -16,13 +16,16 @@ function walk(dir: string, out: string[]) {
   }
 }
 
-/** CSS `font-size` and JSX `fontSize` literals. 1rem is the 16px root. */
+/**
+ * CSS `font-size` and JSX `fontSize` literals. 1rem is the 16px root, and a
+ * bare number in a style object is pixels.
+ */
 function underFloor(source: string): string[] {
   const found: string[] = [];
-  const re = /font-size:\s*(\d*\.?\d+)(rem|px)|fontSize:\s*(["'])(\d*\.?\d+)(rem|px)\3/g;
+  const re = /font-size:\s*(\d*\.?\d+)(rem|px)|fontSize:\s*(["'])(\d*\.?\d+)(rem|px)\3|fontSize:\s*(\d*\.?\d+)(?![\d.])/g;
   for (const match of source.matchAll(re)) {
-    const size = Number(match[1] ?? match[4]);
-    const unit = match[2] ?? match[5];
+    const size = Number(match[1] ?? match[4] ?? match[6]);
+    const unit = match[2] ?? match[5] ?? "px";
     const px = unit === "px" ? size : size * 16;
     if (px < 12) found.push(match[0]);
   }
@@ -30,6 +33,12 @@ function underFloor(source: string): string[] {
 }
 
 describe("R-30 type floor", () => {
+  it("reads quoted, CSS and bare numeric sizes", () => {
+    expect(underFloor(`style={{ fontSize: 11 }} style={{ fontSize: 11.5, opacity: 1 }}`)).toHaveLength(2);
+    expect(underFloor(`style={{ fontSize: "0.7rem" }} a { font-size: 10px; }`)).toHaveLength(2);
+    expect(underFloor(`style={{ fontSize: 12 }} style={{ fontSize: 110 }} style={{ fontSize: "0.75rem" }}`)).toEqual([]);
+  });
+
   it("keeps public and app text at least 12px", () => {
     const files: string[] = [];
     walk(src, files);

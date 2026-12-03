@@ -2,8 +2,9 @@ import { mkdir } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
+import { BLOQUE, OBRA, fillAndSubmit, follow, openTestPartida, sealedCard, startsWith } from "./helpers/partida";
 import { setLang, setTheme } from "./helpers/prefs";
-import type { Lang } from "../src/i18n/dictionaries";
+import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 
 const langs: Lang[] = ["es", "en"];
 const themes = ["dark", "light"] as const;
@@ -16,8 +17,53 @@ async function fontPx(page: Page, selector: string): Promise<number> {
   return page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 }
 
+/** Every piece of text on screen that renders under 12px, as "size: text". */
+async function smallText(page: Page, scope: string): Promise<string[]> {
+  return page.locator(scope).first().evaluate((root) => {
+    const found: string[] = [];
+    for (const el of [root, ...root.querySelectorAll("*")]) {
+      const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? "").join("").trim();
+      if (!own || el.closest(".sr-only, option") || !el.checkVisibility({ checkVisibilityCSS: true })) continue;
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (size < 11.99) found.push(`${size}px: ${own.slice(0, 40)}`);
+    }
+    return found;
+  });
+}
+
 for (const lang of langs) {
   for (const theme of themes) {
+    test(`R-30 entry cards and the block page keep 12px text (${lang}, ${theme})`, async ({ page }, info) => {
+      test.setTimeout(120_000);
+      const phone = info.project.name === "phone";
+      const width = phone ? 390 : 1440;
+      await page.setViewportSize({ width, height: phone ? 844 : 900 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await setLang(page, lang);
+      await setTheme(page, theme);
+      await loginAs(page, "admin");
+      const t = dictionaries[lang];
+
+      await page.goto("/app");
+      await follow(page, startsWith(OBRA));
+      await follow(page, startsWith(BLOQUE));
+      await expect(page.locator(".space-head")).toBeVisible();
+      expect(await smallText(page, ".space-panel"), "block page").toEqual([]);
+      if (phone) expect(await overflow(page), "block").toBeLessThanOrEqual(1);
+
+      await openTestPartida(page, t);
+      const cards = page.locator(".card").filter({ hasText: "HASH" });
+      if ((await cards.count()) === 0) {
+        const text = `R-30 type floor ${Date.now()}`;
+        await fillAndSubmit(page, t, text);
+        await expect(sealedCard(page, text)).toBeVisible({ timeout: 30_000 });
+      }
+      await expect(cards.first()).toBeVisible();
+      expect(await smallText(page, "main"), "entry cards").toEqual([]);
+      if (phone) expect(await overflow(page), "entry cards").toBeLessThanOrEqual(1);
+      await cards.first().screenshot({ path: `e2e/artifacts/r-30/card-${lang}-${theme}-${width}.png`, animations: "disabled", caret: "initial" });
+    });
+
     test(`R-30 type stays at least 12px and the page does not overflow (${lang}, ${theme})`, async ({ page }, info) => {
       const phone = info.project.name === "phone";
       const width = phone ? 390 : 1440;

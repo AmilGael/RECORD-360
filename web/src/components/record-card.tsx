@@ -57,14 +57,14 @@ export function RecordCard({
   return (
     <div className="card" style={{ marginBottom: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--ink)", color: "var(--paper)" }}>
-        <span className="mono" style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase" }}>{r.category ? t.categories[r.category] ?? r.category : t.categoryFallback}</span>
+        <span className="mono" style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase" }}>{r.category ? t.categories[r.category] ?? r.category : t.categoryFallback}</span>
         {showDual && capturedRaw ? (
-          <span className="mono" style={{ fontSize: 11, opacity: 0.7, textAlign: "right" }}>
+          <span className="mono" style={{ fontSize: 12, opacity: 0.7, textAlign: "right" }}>
             <span style={{ display: "block" }}>{t.capturado ?? "Capturado"}: {formatRecordTime(capturedRaw, lang)}</span>
             <span style={{ display: "block" }}>{t.sellado ?? "Sellado"}: {sealedAt}</span>
           </span>
         ) : (
-          <span className="mono" style={{ fontSize: 11, opacity: 0.7, textAlign: "right" }}>
+          <span className="mono" style={{ fontSize: 12, opacity: 0.7, textAlign: "right" }}>
             {recent && <span style={{ display: "block" }}>{ts}</span>}
             <span style={{ display: "block" }}>{sealedAt}</span>
           </span>
@@ -72,10 +72,10 @@ export function RecordCard({
       </div>
       <div style={{ padding: 14 }}>
         {authorName && (
-          <div className="mono text-steel" style={{ fontSize: 11, marginBottom: 8 }}>{t.by ?? "by"} {authorName}</div>
+          <div className="mono text-steel" style={{ fontSize: 12, marginBottom: 8 }}>{t.by ?? "by"} {authorName}</div>
         )}
         {r.location && (
-          <div className="mono text-steel" style={{ fontSize: 11, marginBottom: 8 }}><Pin size={12} style={{ verticalAlign: -2, marginRight: 4 }} />{r.location.label}</div>
+          <div className="mono text-steel" style={{ fontSize: 12, marginBottom: 8 }}><Pin size={12} style={{ verticalAlign: -2, marginRight: 4 }} />{r.location.label}</div>
         )}
         {r.replyTo && (
           <div className="reply-quote">
@@ -96,16 +96,16 @@ export function RecordCard({
             {coords ? `${t.sealed} · ${coords}` : t.sealedNoLocation}
           </div>
         </div>
-        <div className="mono text-steel" style={{ fontSize: 11, marginTop: 8 }}>
+        <div className="mono text-steel" style={{ fontSize: 12, marginTop: 8 }}>
           HASH {r.hash.slice(0, 8)}…{r.hash.slice(-4)} · <Check size={11} style={{ display: "inline", verticalAlign: -1, marginRight: 2 }} />{t.immutable}
         </div>
         {correctionHref && (
-          <Link href={correctionHref} className="mono" style={{ display: "inline-flex", marginTop: 8, fontSize: 11, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
+          <Link href={correctionHref} className="mono" style={{ display: "inline-flex", marginTop: 8, fontSize: 12, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
             {t.correct ?? "Correct"}
           </Link>
         )}
         {replyHref && (
-          <Link href={replyHref} className="mono" style={{ display: "inline-flex", marginTop: 8, marginLeft: correctionHref ? 12 : 0, fontSize: 11, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
+          <Link href={replyHref} className="mono" style={{ display: "inline-flex", marginTop: 8, marginLeft: correctionHref ? 12 : 0, fontSize: 12, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
             {t.reply ?? "Reply"}
           </Link>
         )}

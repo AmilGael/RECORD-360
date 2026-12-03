@@ -102,7 +102,7 @@ export function BloqueSpacesPanel({
       <div className="space-main">
         <div className="space-head">
           <div>
-            <div className="mono text-steel" style={{ fontSize: 11 }}>{t.spaceTrail} / {spaceLabel(space.key, t)}</div>
+            <div className="mono text-steel" style={{ fontSize: 12 }}>{t.spaceTrail} / {spaceLabel(space.key, t)}</div>
             <h2 className="h-md" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               {selected.name}
               {isClosed && <span className="state-badge is-archived">{t.blockClosed}</span>}
