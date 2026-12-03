@@ -119,14 +119,14 @@ export default async function NotificationsPage({ searchParams }: { searchParams
               <option value="CRITICAL">{t.severity.critical}</option>
             </select>
           </label>
-          <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.fromLabel} {t.common.optional}</span>
-            <LocaleDateInput key={`from-${sp.from ?? ""}`} name="from" lang={lang} defaultValue={sp.from ?? ""} className="input" />
-          </label>
-          <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.toLabel} {t.common.optional}</span>
-            <LocaleDateInput key={`to-${sp.to ?? ""}`} name="to" lang={lang} defaultValue={sp.to ?? ""} className="input" />
-          </label>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label className="form-label" htmlFor="notif-from">{F.fromLabel} {t.common.optional}</label>
+            <LocaleDateInput key={`from-${sp.from ?? ""}`} id="notif-from" name="from" lang={lang} defaultValue={sp.from ?? ""} className="input" />
+          </div>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label className="form-label" htmlFor="notif-to">{F.toLabel} {t.common.optional}</label>
+            <LocaleDateInput key={`to-${sp.to ?? ""}`} id="notif-to" name="to" lang={lang} defaultValue={sp.to ?? ""} className="input" />
+          </div>
           <button type="submit" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.apply}</button>
           {hasActiveFilters && (
             <Link href={notificationsHref({ lane: laneParam })} className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.clear}</Link>

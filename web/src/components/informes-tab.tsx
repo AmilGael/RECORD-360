@@ -115,14 +115,14 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
               {partidas.map((p) => <option key={p.id} value={`partida:${p.id}`}>{t.scopePartida}: {p.name}</option>)}
             </select>
           </label>
-          <label className="form-label">
-            {t.from}
-            <LocaleDateInput name="from" lang={lang} ariaLabel={t.from} className="input" style={{ display: "block", marginTop: 4 }} />
-          </label>
-          <label className="form-label">
-            {t.to}
-            <LocaleDateInput name="to" lang={lang} ariaLabel={t.to} className="input" style={{ display: "block", marginTop: 4 }} />
-          </label>
+          <div className="form-label">
+            <label htmlFor="informe-from">{t.from}</label>
+            <LocaleDateInput id="informe-from" name="from" lang={lang} className="input" style={{ display: "block", marginTop: 4 }} />
+          </div>
+          <div className="form-label">
+            <label htmlFor="informe-to">{t.to}</label>
+            <LocaleDateInput id="informe-to" name="to" lang={lang} className="input" style={{ display: "block", marginTop: 4 }} />
+          </div>
           <SubmitButton className="btn btn-accent" disabled={!hasCompanySeal}>{pending ? t.generating : t.generate}</SubmitButton>
         </div>
         {/* While generating: reassure that leaving the page is safe — the

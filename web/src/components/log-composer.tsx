@@ -430,17 +430,17 @@ export function LogComposer({
         <datalist id={listId}>
           {locations.map((l) => <option key={l} value={l} />)}
         </datalist>
-        <label className="mono text-steel composer-reminder">
-          {t.reminder ?? "Reminder"}
+        <div className="mono text-steel composer-reminder">
+          <label htmlFor={`reminder-${partidaId}`}>{t.reminder ?? "Reminder"}</label>
           <LocaleDateTimeInput
+            id={`reminder-${partidaId}`}
             name="reminderDueAt"
             lang={lang ?? "es"}
-            ariaLabel={t.reminder ?? "Reminder"}
             min={reminderMin}
             futureMessage={syncErrors.reminder_future}
             className="input"
           />
-        </label>
+        </div>
         <FileField name="photos" multiple accept={Object.keys(ALLOWED).join(",")} label={t.attach} disabled={pending} onChange={(event) => addAttachments(event)} />
         <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-accent" style={{ marginLeft: "auto" }}>
           {pending ? t.sending : <>{t.submit} <span className="arrow">→</span></>}

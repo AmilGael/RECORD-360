@@ -20,9 +20,9 @@ for (const lang of langs) {
       const box = form.getBoundingClientRect();
       const style = getComputedStyle(form);
       const right = box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
-      const label = [...form.querySelectorAll("label")].find((el) => el.querySelector('[name="reminderDueAt"]'));
-      if (!label) throw new Error("no reminder label");
-      return [label, ...label.querySelectorAll("input:not([type=hidden]), button")]
+      const field = form.querySelector(".composer-reminder");
+      if (!field?.querySelector('[name="reminderDueAt"]')) throw new Error("no reminder field");
+      return [field, ...field.querySelectorAll("label, input:not([type=hidden]), button")]
         .filter((el) => el.getBoundingClientRect().right > right + 0.5)
         .map((el) => `${el.tagName} ${Math.round(el.getBoundingClientRect().right)} > ${Math.round(right)}`);
     });

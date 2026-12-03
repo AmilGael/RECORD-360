@@ -91,28 +91,30 @@ export function PartidaFilterBar({
           </label>
           <div role="group" aria-label={t.facetCreated} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
             <span className="form-label" style={{ margin: 0 }}>{t.facetCreated}</span>
-            <label className="form-group" style={{ margin: 0 }}>
-              <span className="form-label">{t.facetCreatedFrom} {t.optional}</span>
+            <div className="form-group" style={{ margin: 0 }}>
+              <label className="form-label" htmlFor={`partida-ffrom-${projectId}`}>{t.facetCreatedFrom} {t.optional}</label>
               <LocaleDateInput
                 key={`from-${facets.selected.createdFrom}`}
+                id={`partida-ffrom-${projectId}`}
                 name="ffrom"
                 lang={lang}
                 className="input"
                 style={{ width: 170 }}
                 defaultValue={facets.selected.createdFrom}
               />
-            </label>
-            <label className="form-group" style={{ margin: 0 }}>
-              <span className="form-label">{t.facetCreatedTo} {t.optional}</span>
+            </div>
+            <div className="form-group" style={{ margin: 0 }}>
+              <label className="form-label" htmlFor={`partida-fto-${projectId}`}>{t.facetCreatedTo} {t.optional}</label>
               <LocaleDateInput
                 key={`to-${facets.selected.createdTo}`}
+                id={`partida-fto-${projectId}`}
                 name="fto"
                 lang={lang}
                 className="input"
                 style={{ width: 170 }}
                 defaultValue={facets.selected.createdTo}
               />
-            </label>
+            </div>
           </div>
         </div>
       </details>
