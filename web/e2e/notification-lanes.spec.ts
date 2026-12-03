@@ -61,7 +61,7 @@ for (const lang of ["es", "en"] as const) {
         const pinned = page.getByRole("region", { name: new RegExp(`^${escapeRe(N.pinnedSection.split(" (")[0])}`) });
         await expect(pinned.getByRole("link", { name: "SC-2: se debe rehacer la orden" })).toBeVisible();
         await expect(page.locator(".notif-row").first()).toContainText("SC-2");
-        await expect(page.getByText("Informe fallido de prueba")).toBeVisible();
+        await expect(page.getByText("Informe fallido de prueba", { exact: true })).toBeVisible();
         await expect(page.getByText(/Mueble/)).toHaveCount(0);
         // No "no leída" tag on the rows, and no per-row mark-read button.
         await expect(page.locator(".notif-unread-tag")).toHaveCount(0);
@@ -88,10 +88,10 @@ for (const lang of ["es", "en"] as const) {
 
         // Hecho clears a row from the inbox.
         await page.getByRole("button", { name: `${N.done}: Informe fallido de prueba` }).click();
-        await expect(page.getByText("Informe fallido de prueba")).toHaveCount(0);
+        await expect(page.getByText("Informe fallido de prueba", { exact: true })).toHaveCount(0);
         await expect.poll(() => prisma.notification.count({ where: { userId: admin.id, projectId: project.id, doneAt: { not: null } } })).toBe(1);
         await page.reload();
-        await expect(page.getByText("Informe fallido de prueba")).toHaveCount(0);
+        await expect(page.getByText("Informe fallido de prueba", { exact: true })).toHaveCount(0);
 
         // Completions: one row per block per day.
         await page.goto("/app/notifications?lane=activity");

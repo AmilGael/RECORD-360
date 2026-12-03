@@ -48,7 +48,7 @@ for (const lang of ["es", "en"] as const) {
       await expect(actions.locator(":scope > *")).toHaveCount(2);
       const more = actions.getByRole("button", { name: t.project.moreActions });
       await more.click();
-      await expect(actions.getByText(t.project.rename, { exact: true })).toBeVisible();
+      await expect(actions.locator("summary", { hasText: t.project.rename })).toBeVisible();
       await expect(actions.getByRole("link", { name: t.project.changeCover })).toBeVisible();
       await expect(actions.getByRole("link", { name: t.project.qrMenu })).toBeVisible();
       await expect(actions.getByRole("button", { name: t.dash.archive })).toBeVisible();
