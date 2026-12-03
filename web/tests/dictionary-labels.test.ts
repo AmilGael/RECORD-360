@@ -69,8 +69,11 @@ describe("R-22 one English term per concept", () => {
     expect(es.signatures.boundTo).toBe("Estado del Cuaderno");
     expect(es.signatures.emptyLedger).toBe("Cuaderno vacío");
     // Left for the R-22 question: the PDF button and the landing glossary.
+    // The features block that held "Immutable record" is gone (R-27). The
+    // remaining marketing copy still says "site" and "Record".
     expect(en.exports.partidaPdf).toBe("Export Progress Record");
-    expect(JSON.stringify(en.landing)).toContain("Immutable record");
+    expect(en.landing.heroAccent).toBe("site");
+    expect(en.landing.flow[0].t).toBe("Record");
   });
 
   it("sends the block-space labels and entry fallbacks through both dictionaries", () => {

@@ -1425,13 +1425,6 @@ body {
   border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong);
 }
 
-/* Capabilities as numbered planes. */
-.lp-caps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-.lp-cap { background: var(--paper-2); border: 1px solid var(--line); box-shadow: var(--shadow-soft); padding: 26px 24px 28px; }
-.lp-cap-num { font-family: var(--font-stencil), var(--font-archivo), sans-serif; font-size: 1.5rem; color: var(--steel); }
-.lp-cap h3 { font-family: var(--font-archivo), sans-serif; font-stretch: 86%; text-transform: uppercase; font-weight: 800; font-size: 1.1rem; letter-spacing: 0.02em; margin: 14px 0 8px; }
-.lp-cap p { color: var(--ink-soft); font-size: 0.94rem; line-height: 1.55; margin: 0; max-width: 34ch; }
-
 /* The page's one authored moment: the registro writes, stamps, and seals.
    Plates enter in narrative order; the seal mark lands last with the stamp
    ease. Reduced-motion visitors see everything already sealed. */

@@ -24,7 +24,6 @@ export default async function Landing() {
         <div className="appbar-inner" style={{ maxWidth: 1180 }}>
           <Link href="/" className="brand"><b>Raphel<span className="dot" aria-hidden="true">.</span></b><span className="tag">{t.common.blackBox}</span></Link>
           <div className="lp-nav-links">
-            <a href="#caps" className="lp-anchor">{L.navCaps}</a>
             <a href="#flujo" className="lp-anchor">{L.navHow}</a>
             <LanguageSwitcher current={lang} />
             <Link href="/login" className="btn btn-ghost" style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>{L.ctaEnter}</Link>
@@ -88,28 +87,11 @@ export default async function Landing() {
       <div className="lp-yard" role="presentation" aria-hidden="true" />
 
       <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px" }}>
-        {/* capabilities */}
-        <section id="caps" style={{ padding: "70px 0", scrollMarginTop: 72 }}>
-          <div className="lp-sec-head reveal">
-            <h2 className="h-md" style={{ fontSize: "clamp(1.6rem, 3.4vw, 2.5rem)", maxWidth: "22ch" }}>{L.capsTitle}</h2>
-            <span className="lp-sec-num" aria-hidden="true">01</span>
-          </div>
-          <div className="lp-caps-grid">
-            {L.caps.map((c, i) => (
-              <div key={c.t} className="lp-cap reveal" style={{ animationDelay: `${0.1 + i * 0.08}s` }}>
-                <span className="lp-cap-num">{String(i + 1).padStart(2, "0")}</span>
-                <h3>{c.t}</h3>
-                <p>{c.b}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         {/* flow: the path of every entry */}
         <section id="flujo" style={{ padding: "70px 0", scrollMarginTop: 72 }}>
           <div className="lp-sec-head reveal">
             <h2 className="h-md" style={{ fontSize: "clamp(1.6rem, 3.4vw, 2.5rem)", maxWidth: "22ch" }}>{L.flowSecTitle}</h2>
-            <span className="lp-sec-num" aria-hidden="true">02</span>
+            <span className="lp-sec-num" aria-hidden="true">01</span>
           </div>
 
           <div className="lp-flow reveal">
