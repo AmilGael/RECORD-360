@@ -20,6 +20,11 @@ for (const lang of langs) {
       await expect(page.getByText(rec.gpsVal).first()).toBeVisible();
       await expect(page.getByText("2026-05-31T08:42:17Z")).toHaveCount(0);
 
+      // The sample tag sits above the strip and never covers the first plate.
+      const tag = (await page.locator(".lp-sample").boundingBox())!;
+      const plate = (await page.locator(".lp-strip .lp-plate").first().boundingBox())!;
+      expect(tag.y + tag.height, "sample tag overlaps the first plate").toBeLessThanOrEqual(plate.y);
+
       const chips = page.getByRole("button", { name: rec.sealVerified });
       await expect(chips).toHaveCount(2);
       // The phone project reports a coarse pointer: each seal is a 44px target.

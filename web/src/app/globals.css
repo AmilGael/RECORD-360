@@ -1471,7 +1471,7 @@ body {
    diluting the strip (reviewer: keep the strip undiluted). */
 .lp-strip { position: relative; }
 .lp-sample {
-  position: absolute; top: -22px; right: 0;
+  position: absolute; bottom: calc(100% + 4px); right: 0;
   font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--steel); border: 1px solid var(--line); padding: 2px 7px;
 }
