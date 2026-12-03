@@ -90,7 +90,7 @@ test("R-18 a time is typed with digits, blanks fail required", async ({ page }) 
     await page.getByRole("button", { name: t.changes.new }).click();
     await expect(sheet).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
-  const required = sheet.getByLabel(t.changes.fieldReminderPlaceholder);
+  const required = sheet.getByLabel(t.changes.fieldReminder);
   await required.fill("   ");
   expect(await required.evaluate((el) => (el as HTMLInputElement).checkValidity())).toBe(false);
 });

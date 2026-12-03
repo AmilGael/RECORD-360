@@ -11,7 +11,7 @@ import { useGpsFix } from "@/components/use-gps-fix";
 
 type T = {
   new: string; fieldTitle: string; fieldDescription: string; optional: string; fieldPartidas: string;
-  fieldReminder: string; fieldReminderPlaceholder: string;
+  fieldReminder: string;
   requiredMark: string; requiredHelp: string;
   evidence: string; attach: string;
   kindLabel: string; kindChange: string; kindAlert: string;

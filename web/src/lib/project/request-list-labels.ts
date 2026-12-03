@@ -10,7 +10,7 @@ export function requestListLabels(t: Dict) {
     empty: t.changes.empty, emptyHint: t.changes.emptyHint, states: t.changes.states,
     new: t.changes.new, attach: t.changes.attach, fieldTitle: t.changes.fieldTitle, fieldDescription: t.changes.fieldDescription, optional: t.changes.optional,
     fieldPartidas: t.changes.fieldPartidas,
-    fieldReminder: t.changes.fieldReminder, fieldReminderPlaceholder: t.changes.fieldReminderPlaceholder,
+    fieldReminder: t.changes.fieldReminder,
     requiredMark: t.changes.requiredMark, requiredHelp: t.changes.requiredHelp,
     holdOpen: t.changes.holdOpen, holdResolved: t.changes.holdResolved,
     holdResolvedUnknown: t.changes.holdResolvedUnknown,

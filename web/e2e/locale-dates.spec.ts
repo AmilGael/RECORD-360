@@ -80,7 +80,7 @@ for (const lang of langs) {
         await openRequest.click();
       }
       await expect(sheet).toBeVisible();
-      const requestWhen = sheet.getByLabel(t.changes.fieldReminderPlaceholder);
+      const requestWhen = sheet.getByLabel(t.changes.fieldReminder);
       await expect(requestWhen).toBeVisible();
       if (lang === "es") {
         await expect(requestWhen).toHaveAttribute("placeholder", TIME_PLACEHOLDER);
