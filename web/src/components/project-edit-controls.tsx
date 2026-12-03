@@ -17,7 +17,8 @@ export function RenameProjectForm({ projectId, currentName, t }: { projectId: st
       <summary><Pencil size={12} />{t.rename}</summary>
       <InlineActionForm action={renameProjectForm}>
         <input type="hidden" name="projectId" value={projectId} />
-        <input name="name" defaultValue={currentName} required className="input" />
+        <label className="form-label" htmlFor={`rename-project-${projectId}`}>{t.rename}</label>
+        <input id={`rename-project-${projectId}`} name="name" defaultValue={currentName} required className="input" />
         <SubmitButton className="btn btn-ghost">{t.save}</SubmitButton>
       </InlineActionForm>
     </details>
@@ -30,7 +31,8 @@ export function RenameSegmentForm({ segmentId, currentName, t }: { segmentId: st
       <summary><Pencil size={11} />{t.rename}</summary>
       <InlineActionForm action={renameSegmentForm}>
         <input type="hidden" name="segmentId" value={segmentId} />
-        <input name="name" defaultValue={currentName} required className="input" />
+        <label className="form-label" htmlFor={`rename-segment-${segmentId}`}>{t.rename}</label>
+        <input id={`rename-segment-${segmentId}`} name="name" defaultValue={currentName} required className="input" />
         <SubmitButton className="btn btn-ghost">{t.save}</SubmitButton>
       </InlineActionForm>
     </details>

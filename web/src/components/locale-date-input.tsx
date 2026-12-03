@@ -19,6 +19,7 @@ const TIME_PLACEHOLDER = "dd/mm/aaaa, 4:42 p. m.";
 type FieldProps = {
   name: string;
   lang: Lang;
+  id?: string;
   defaultValue?: string;
   ariaLabel?: string;
   className?: string;
@@ -93,7 +94,7 @@ function Picker({ type, value, min, onPick }: { type: "date" | "datetime-local";
   );
 }
 
-function EsDateField({ name, defaultValue = "", ariaLabel, className, required, style }: FieldProps) {
+function EsDateField({ name, id, defaultValue = "", ariaLabel, className, required, style }: FieldProps) {
   const initial = displayDateToIso(defaultValue, "es");
   const [text, setText] = useState(initial ? isoDateToDisplay(initial, "es") : "");
   const [iso, setIso] = useState(initial);
@@ -117,6 +118,7 @@ function EsDateField({ name, defaultValue = "", ariaLabel, className, required, 
         <span className="date-field">
           <input
             ref={visibleRef}
+            id={id}
             type="text"
             inputMode="numeric"
             placeholder={DATE_PLACEHOLDER}
@@ -143,7 +145,7 @@ function EsDateField({ name, defaultValue = "", ariaLabel, className, required, 
   );
 }
 
-function EsDateTimeField({ name, defaultValue = "", ariaLabel, className, required, style, min, futureMessage }: FieldProps) {
+function EsDateTimeField({ name, id, defaultValue = "", ariaLabel, className, required, style, min, futureMessage }: FieldProps) {
   const initial = displayDateTimeToLocal(defaultValue, "es");
   const [text, setText] = useState(initial ? localToDisplayDateTime(initial, "es") : "");
   const [local, setLocal] = useState(initial);
@@ -167,6 +169,7 @@ function EsDateTimeField({ name, defaultValue = "", ariaLabel, className, requir
         <span className="date-field">
           <input
             ref={visibleRef}
+            id={id}
             type="text"
             inputMode="numeric"
             placeholder={TIME_PLACEHOLDER}
@@ -201,6 +204,7 @@ export function LocaleDateInput(props: FieldProps) {
   if (props.lang !== "es") {
     return (
       <input
+        id={props.id}
         type="date"
         name={props.name}
         defaultValue={props.defaultValue}
@@ -218,6 +222,7 @@ export function LocaleDateTimeInput(props: FieldProps) {
   if (props.lang !== "es") {
     return (
       <input
+        id={props.id}
         type="datetime-local"
         name={props.name}
         defaultValue={props.defaultValue}

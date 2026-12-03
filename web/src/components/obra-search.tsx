@@ -5,6 +5,7 @@ import { ProjectSearchResultsPanel, type SearchResultsView } from "@/components/
 
 type T = {
   searchObra: string;
+  optional: string;
   filter: string;
   searchLoading: string;
   searchError: string;
@@ -91,16 +92,17 @@ export function ObraSearch({
 
   return (
     <>
-      <form action={`/app/projects/${projectId}`} style={{ display: "flex", gap: 8, marginTop: 16 }}>
-        <input
-          name="q"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t.searchObra}
-          className="search-input"
-          style={{ flex: 1 }}
-          aria-label={t.searchObra}
-        />
+      <form action={`/app/projects/${projectId}`} style={{ display: "flex", gap: 8, marginTop: 16, alignItems: "end" }}>
+        <label className="form-group" style={{ flex: 1, margin: 0 }}>
+          <span className="form-label">{t.searchObra} {t.optional}</span>
+          <input
+            name="q"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t.searchObra}
+            className="search-input"
+          />
+        </label>
         <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.78rem" }}>{t.filter}</SubmitButton>
       </form>
       {loading && <p className="mono text-steel" style={{ fontSize: "0.78rem", margin: "8px 0 0" }}>{t.searchLoading}</p>}

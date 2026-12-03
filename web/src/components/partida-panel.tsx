@@ -200,7 +200,8 @@ export function PartidaPanelView({
                 onRename(shell.id, String(new FormData(e.currentTarget).get("name") ?? ""));
               }}
             >
-              <input name="name" defaultValue={name} required className="input" key={`name-${shell.id}-${name}`} aria-label={t.rename} />
+              <label className="form-label" htmlFor={`rename-${shell.id}`}>{t.rename}</label>
+              <input id={`rename-${shell.id}`} name="name" defaultValue={name} required className="input" key={`name-${shell.id}-${name}`} />
               <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
             </form>
             <form
@@ -209,11 +210,12 @@ export function PartidaPanelView({
                 onMove(shell.id, String(new FormData(e.currentTarget).get("segmentId") ?? ""));
               }}
             >
+              <label className="form-label" htmlFor={`move-${shell.id}`}>{t.moveTo}</label>
               <select
+                id={`move-${shell.id}`}
                 name="segmentId"
                 defaultValue={preview?.segment?.id ?? ""}
                 className="input"
-                aria-label={t.moveTo}
                 key={`seg-${shell.id}-${preview?.segment?.id ?? ""}`}
               >
                 <option value="">{t.ungrouped}</option>
@@ -227,11 +229,12 @@ export function PartidaPanelView({
                 onTags(shell.id, String(new FormData(e.currentTarget).get("tags") ?? ""));
               }}
             >
+              <label className="form-label" htmlFor={`tags-${shell.id}`}>{t.tagsLabel}</label>
               <input
+                id={`tags-${shell.id}`}
                 name="tags"
                 defaultValue={tags.join(", ")}
                 className="input"
-                aria-label={t.tagsLabel}
                 key={`tags-${shell.id}-${tags.join(",")}`}
               />
               <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>

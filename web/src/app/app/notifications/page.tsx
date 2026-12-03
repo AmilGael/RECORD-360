@@ -77,35 +77,56 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <h1 className="h-lg" style={{ fontSize: "clamp(1.9rem, 4vw, 2.7rem)", margin: "10px 0 20px" }}>{N.title}</h1>
 
       <FiltersSheet title={F.sheetTitle}>
-        <form action="/app/notifications" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16, alignItems: "center" }}>
+        <form action="/app/notifications" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16, alignItems: "end" }}>
           {laneParam && <input type="hidden" name="lane" value={laneParam} />}
-          <input type="text" name="q" defaultValue={sp.q ?? ""} placeholder={F.searchPlaceholder} className="input" style={{ flex: "1 1 220px" }} />
-          <select name="status" defaultValue={sp.status ?? ""} className="input" aria-label={F.statusLabel}>
-            <option value="">{F.statusAll}</option>
-            <option value="unread">{F.statusUnread}</option>
-            <option value="read">{F.statusRead}</option>
-            <option value="done">{F.statusDone}</option>
-          </select>
-          <select name="projectId" defaultValue={sp.projectId ?? ""} className="input" aria-label={F.projectLabel}>
-            <option value="">{F.projectAll}</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-          <select name="type" defaultValue={sp.type ?? ""} className="input" aria-label={F.typeLabel}>
-            <option value="">{F.typeAll}</option>
-            {EVENT_KEYS.map((k) => (
-              <option key={k} value={k}>{F.eventLabels[k]}</option>
-            ))}
-          </select>
-          <select name="severity" defaultValue={sp.severity ?? ""} className="input" aria-label={F.severityLabel}>
-            <option value="">{F.severityAll}</option>
-            <option value="SUCCESS">{t.severity.success}</option>
-            <option value="IMPORTANT">{t.severity.important}</option>
-            <option value="CRITICAL">{t.severity.critical}</option>
-          </select>
-          <LocaleDateInput key={`from-${sp.from ?? ""}`} name="from" lang={lang} defaultValue={sp.from ?? ""} ariaLabel={F.fromLabel} className="input" />
-          <LocaleDateInput key={`to-${sp.to ?? ""}`} name="to" lang={lang} defaultValue={sp.to ?? ""} ariaLabel={F.toLabel} className="input" />
+          <label className="form-group" style={{ flex: "1 1 220px", margin: 0 }}>
+            <span className="form-label">{F.searchPlaceholder} {t.common.optional}</span>
+            <input type="text" name="q" defaultValue={sp.q ?? ""} placeholder={F.searchPlaceholder} className="input" />
+          </label>
+          <label className="form-group" style={{ margin: 0 }}>
+            <span className="form-label">{F.statusLabel} {t.common.optional}</span>
+            <select name="status" defaultValue={sp.status ?? ""} className="input">
+              <option value="">{F.statusAll}</option>
+              <option value="unread">{F.statusUnread}</option>
+              <option value="read">{F.statusRead}</option>
+              <option value="done">{F.statusDone}</option>
+            </select>
+          </label>
+          <label className="form-group" style={{ margin: 0 }}>
+            <span className="form-label">{F.projectLabel} {t.common.optional}</span>
+            <select name="projectId" defaultValue={sp.projectId ?? ""} className="input">
+              <option value="">{F.projectAll}</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="form-group" style={{ margin: 0 }}>
+            <span className="form-label">{F.typeLabel} {t.common.optional}</span>
+            <select name="type" defaultValue={sp.type ?? ""} className="input">
+              <option value="">{F.typeAll}</option>
+              {EVENT_KEYS.map((k) => (
+                <option key={k} value={k}>{F.eventLabels[k]}</option>
+              ))}
+            </select>
+          </label>
+          <label className="form-group" style={{ margin: 0 }}>
+            <span className="form-label">{F.severityLabel} {t.common.optional}</span>
+            <select name="severity" defaultValue={sp.severity ?? ""} className="input">
+              <option value="">{F.severityAll}</option>
+              <option value="SUCCESS">{t.severity.success}</option>
+              <option value="IMPORTANT">{t.severity.important}</option>
+              <option value="CRITICAL">{t.severity.critical}</option>
+            </select>
+          </label>
+          <label className="form-group" style={{ margin: 0 }}>
+            <span className="form-label">{F.fromLabel} {t.common.optional}</span>
+            <LocaleDateInput key={`from-${sp.from ?? ""}`} name="from" lang={lang} defaultValue={sp.from ?? ""} className="input" />
+          </label>
+          <label className="form-group" style={{ margin: 0 }}>
+            <span className="form-label">{F.toLabel} {t.common.optional}</span>
+            <LocaleDateInput key={`to-${sp.to ?? ""}`} name="to" lang={lang} defaultValue={sp.to ?? ""} className="input" />
+          </label>
           <button type="submit" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.apply}</button>
           {hasActiveFilters && (
             <Link href={notificationsHref({ lane: laneParam })} className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.clear}</Link>

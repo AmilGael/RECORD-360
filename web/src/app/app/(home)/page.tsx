@@ -209,7 +209,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="dash-layout">
         {/* Left column: project explorer */}
         <div>
-          <DashboardSearch placeholder={D.search} />
+          <DashboardSearch placeholder={D.search} label={`${D.search} ${t.common.optional}`} />
           <div className="dash-table-link">
             <Link href="/app?view=activas">{D.openTable}</Link>
           </div>
@@ -331,7 +331,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <input id="dash-desc" name="description" placeholder="Av. Winston Churchill, Ens. Naco" className="input" />
               </div>
               <div className="form-group">
-                <label className="form-label" htmlFor="dash-owner">{t.projectFields.owner}</label>
+                <label className="form-label" htmlFor="dash-owner">{t.projectFields.owner} {t.common.optional}</label>
                 <input id="dash-owner" name="ownerName" placeholder={t.projectFields.ownerPlaceholder} className="input" />
               </div>
               <div className="form-group">

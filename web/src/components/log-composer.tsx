@@ -34,6 +34,7 @@ type WindowWithSpeech = {
 
 type ComposerT = {
   placeholder: string;
+  noteLabel: string;
   submit: string;
   attach: string;
   sending: string;
@@ -41,6 +42,7 @@ type ComposerT = {
   category: string;
   noCategory: string;
   location: string;
+  locationLabel: string;
   reminder?: string;
   captureVoice: string;
   capturePhoto: string;
@@ -354,7 +356,10 @@ export function LogComposer({
           <Link href={`/app/partidas/${partidaId}`} style={{ color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>{reply.cancelLabel}</Link>
         </div>
       )}
-      <textarea ref={textRef} name="text" placeholder={t.placeholder} rows={3} className="input" style={{ marginBottom: 10, resize: "vertical" }} />
+      <div className="form-group" style={{ marginBottom: 10 }}>
+        <label className="form-label" htmlFor={`note-${partidaId}`}>{t.noteLabel}</label>
+        <textarea ref={textRef} id={`note-${partidaId}`} name="text" placeholder={t.placeholder} rows={3} className="input" style={{ resize: "vertical" }} />
+      </div>
       {attachments.length > 0 && (
         <ul className="capture-attachments">
           {attachments.map(({ id, file }) => (
@@ -409,13 +414,19 @@ export function LogComposer({
         </div>
       )}
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <select name="category" className="input" defaultValue="" style={{ width: "auto" }} aria-label={t.category}>
-          <option value="">{t.noCategory}</option>
-          {Object.entries(t.categories).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-        <input name="location" list={listId} placeholder={t.location} className="input" style={{ maxWidth: 240 }} />
+        <label className="form-group" style={{ margin: 0 }}>
+          <span className="form-label">{t.category}</span>
+          <select name="category" className="input" defaultValue="" style={{ width: "auto" }}>
+            <option value="">{t.noCategory}</option>
+            {Object.entries(t.categories).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="form-group" style={{ margin: 0 }}>
+          <span className="form-label">{t.locationLabel}</span>
+          <input name="location" list={listId} placeholder={t.location} className="input" style={{ maxWidth: 240 }} />
+        </label>
         <datalist id={listId}>
           {locations.map((l) => <option key={l} value={l} />)}
         </datalist>

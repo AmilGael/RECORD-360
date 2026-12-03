@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { createPartidaForm, createSegmentForm } from "@/app/actions/admin";
 import type { FormError } from "@/lib/errors/form-result";
 import { CreateSheet } from "@/components/create-sheet";
@@ -38,6 +38,7 @@ export function NewBloqueSheet({ projectId, t, triggerClassName = "card new-bloq
   triggerClassName?: string;
   t: { newBloque: string; newSegment: string; add: string; close: string };
 }) {
+  const nameId = useId();
   return (
     <CreateSheet
       label={t.newBloque}
@@ -48,7 +49,8 @@ export function NewBloqueSheet({ projectId, t, triggerClassName = "card new-bloq
       {(close) => (
         <SheetCreateForm action={createSegmentForm} close={close}>
           <input type="hidden" name="projectId" value={projectId} />
-          <input name="name" required placeholder={t.newSegment} className="input" />
+          <label className="form-label" htmlFor={nameId}>{t.newSegment}</label>
+          <input id={nameId} name="name" required placeholder={t.newSegment} className="input" />
           <SubmitButton className="btn btn-accent" style={{ justifySelf: "start" }}>{t.add}</SubmitButton>
         </SheetCreateForm>
       )}
@@ -62,13 +64,15 @@ export function NewPartidaSheet({ projectId, segmentName, t }: {
   segmentName: string | null;
   t: { newPartidaButton: string; newPartida: string; add: string; close: string };
 }) {
+  const nameId = useId();
   return (
     <CreateSheet label={t.newPartidaButton} closeLabel={t.close} triggerIcon={<Plus size={12} />}>
       {(close) => (
         <SheetCreateForm action={createPartidaForm} close={close}>
           <input type="hidden" name="projectId" value={projectId} />
           {segmentName && <input type="hidden" name="segment" value={segmentName} />}
-          <input name="name" placeholder={t.newPartida} required className="input" />
+          <label className="form-label" htmlFor={nameId}>{t.newPartida}</label>
+          <input id={nameId} name="name" placeholder={t.newPartida} required className="input" />
           <SubmitButton className="btn btn-accent" style={{ justifySelf: "start" }}>{t.add}</SubmitButton>
         </SheetCreateForm>
       )}

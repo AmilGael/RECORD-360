@@ -6,7 +6,7 @@ describe("R-28 Solicitar acceso has one primary style", () => {
   it("keeps the in-page action orange and makes the header button an outline", () => {
     const page = readFileSync(path.resolve(__dirname, "../src/app/page.tsx"), "utf8");
     const css = readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
-    const access = readFileSync(path.resolve(__dirname, "../src/app/request-access/page.tsx"), "utf8");
+    const access = readFileSync(path.resolve(__dirname, "../src/app/request-access/form.tsx"), "utf8");
     const header = page.slice(page.indexOf("lp-nav-links"), page.indexOf("</header>"));
     expect(header).toContain('href="/request-access"');
     expect(header).toContain("btn-outline");

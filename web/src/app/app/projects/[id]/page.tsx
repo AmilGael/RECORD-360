@@ -357,7 +357,7 @@ export default async function ProjectPage({
               ungrouped: P.ungrouped, newPartida: P.newPartida, add: P.add,
               segmentPlaceholder: P.segmentPlaceholder, newSegment: P.newSegment,
               addSegment: P.addSegment, rename: P.rename, save: P.save,
-              move: P.move, moveTo: P.moveTo, searchPartidas: P.searchPartidas,
+              move: P.move, moveTo: P.moveTo, searchPartidas: P.searchPartidas, optional: t.common.optional,
               allBlocks: P.allBlocks, filter: P.filter, clear: P.clear,
               noResults: P.noResults,
               recordsOne: P.recordsOne, recordsMany: P.recordsMany,
@@ -459,7 +459,7 @@ export default async function ProjectPage({
         initialQuery={partidaFilters.q}
         initialResults={searchResults}
         t={{
-          searchObra: P.searchObra, filter: P.filter, searchLoading: P.searchLoading, searchError: P.searchError,
+          searchObra: P.searchObra, optional: t.common.optional, filter: P.filter, searchLoading: P.searchLoading, searchError: P.searchError,
           searchResults: P.searchResults, searchNoResults: P.searchNoResults, searchInPartidas: P.searchInPartidas,
           searchInRegistros: P.searchInRegistros, searchInDocumentos: P.searchInDocumentos, searchInCambios: P.searchInCambios,
         }}

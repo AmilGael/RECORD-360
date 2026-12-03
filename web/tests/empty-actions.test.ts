@@ -32,7 +32,7 @@ async function tree(isAdmin: boolean, closed = false) {
     t: {
       ...P, noResults: P.noResults, blockClosedNoCreate: t.lifecycle.blockClosedNoCreate,
       concluded: t.lifecycle.concluded, close: P.panelClose, statusNotStarted: "", statusInProgress: "",
-      facetCreatedFrom: "Desde", facetCreatedTo: "Hasta",
+      facetCreatedFrom: "Desde", facetCreatedTo: "Hasta", optional: t.common.optional,
     },
   }));
 }

@@ -175,7 +175,7 @@ export default async function AdminPage() {
                   photoUrl={u.photoKey ? `/api/media/${u.photoKey}` : null}
                   signatureUrl={u.signatureKey ? `/api/media/${u.signatureKey}` : null}
                   t={{
-                    editProfile: A.editProfile, phone: A.phone, photo: A.photo, signature: A.signature, saveProfile: A.saveProfile,
+                    editProfile: A.editProfile, phone: `${A.phone} ${t.common.optional}`, phoneHint: t.common.phoneHint, photo: `${A.photo} ${t.common.optional}`, signature: `${A.signature} ${t.common.optional}`, saveProfile: A.saveProfile,
                     photoHint: A.photoHint, signatureHint: A.signatureHint, invalidFormat: A.invalidFormat, fileTooLarge: A.fileTooLarge,
                     currentSignature: A.currentSignature, newSignaturePreview: A.newSignaturePreview, currentPhoto: A.currentPhoto, newPhotoPreview: A.newPhotoPreview,
                     chooseFile: A.chooseFile,

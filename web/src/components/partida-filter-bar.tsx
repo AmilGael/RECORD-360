@@ -7,7 +7,7 @@ import { Search } from "@/components/icons";
 import { projectTabHref } from "@/lib/project/tabs";
 
 export type PartidaFilterBarT = {
-  searchPartidas: string; filter: string; clear: string;
+  searchPartidas: string; filter: string; clear: string; optional: string;
   facetTags: string; facetProgress: string; facetProgressMin: string; facetProgressMax: string;
   facetOpenCambios: string; facetCreated: string; facetCreatedFrom: string; facetCreatedTo: string;
 };
@@ -41,16 +41,20 @@ export function PartidaFilterBar({
 }) {
   return (
     <form action={projectTabHref(projectId, "partidas")} className="tree-filter partida-filter-bar">
-      <label className="search-wrap" style={{ marginBottom: 0 }}>
-        <span className="icon"><Search size={13} /></span>
-        <input
-          name="q"
-          value={q}
-          onChange={(e) => onQueryChange(e.target.value)}
-          placeholder={t.searchPartidas}
-          className="search-input"
-        />
-      </label>
+      <div className="form-group" style={{ marginBottom: 0 }}>
+        <label className="form-label" htmlFor={`partida-q-${projectId}`}>{t.searchPartidas} {t.optional}</label>
+        <div className="search-wrap" style={{ marginBottom: 0 }}>
+          <span className="icon" aria-hidden="true"><Search size={13} /></span>
+          <input
+            id={`partida-q-${projectId}`}
+            name="q"
+            value={q}
+            onChange={(e) => onQueryChange(e.target.value)}
+            placeholder={t.searchPartidas}
+            className="search-input"
+          />
+        </div>
+      </div>
       {/* WS4F: the active block is fixed by the workspace context (Bloques
           overview / space nav switch it), not by a second selector nested
           inside this filter form — a hidden field just preserves it across
@@ -70,10 +74,16 @@ export function PartidaFilterBar({
               ))}
             </div>
           )}
-          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 6, alignItems: "end", flexWrap: "wrap" }}>
             <span className="form-label" style={{ margin: 0 }}>{t.facetProgress}</span>
-            <input name="pmin" type="number" min={0} max={100} defaultValue={facets.selected.progressMin ?? ""} placeholder={t.facetProgressMin} className="input" style={{ width: 80 }} />
-            <input name="pmax" type="number" min={0} max={100} defaultValue={facets.selected.progressMax ?? ""} placeholder={t.facetProgressMax} className="input" style={{ width: 80 }} />
+            <label className="form-group" style={{ margin: 0 }}>
+              <span className="form-label">{t.facetProgressMin} {t.optional}</span>
+              <input name="pmin" type="number" min={0} max={100} defaultValue={facets.selected.progressMin ?? ""} placeholder={t.facetProgressMin} className="input" style={{ width: 80 }} />
+            </label>
+            <label className="form-group" style={{ margin: 0 }}>
+              <span className="form-label">{t.facetProgressMax} {t.optional}</span>
+              <input name="pmax" type="number" min={0} max={100} defaultValue={facets.selected.progressMax ?? ""} placeholder={t.facetProgressMax} className="input" style={{ width: 80 }} />
+            </label>
           </div>
           <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "0.8rem" }}>
             <input type="checkbox" name="cambios" value="open" defaultChecked={facets.selected.openCambios} />
@@ -81,24 +91,28 @@ export function PartidaFilterBar({
           </label>
           <div role="group" aria-label={t.facetCreated} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
             <span className="form-label" style={{ margin: 0 }}>{t.facetCreated}</span>
-            <LocaleDateInput
-              key={`from-${facets.selected.createdFrom}`}
-              name="ffrom"
-              lang={lang}
-              ariaLabel={t.facetCreatedFrom}
-              className="input"
-              style={{ width: 170 }}
-              defaultValue={facets.selected.createdFrom}
-            />
-            <LocaleDateInput
-              key={`to-${facets.selected.createdTo}`}
-              name="fto"
-              lang={lang}
-              ariaLabel={t.facetCreatedTo}
-              className="input"
-              style={{ width: 170 }}
-              defaultValue={facets.selected.createdTo}
-            />
+            <label className="form-group" style={{ margin: 0 }}>
+              <span className="form-label">{t.facetCreatedFrom} {t.optional}</span>
+              <LocaleDateInput
+                key={`from-${facets.selected.createdFrom}`}
+                name="ffrom"
+                lang={lang}
+                className="input"
+                style={{ width: 170 }}
+                defaultValue={facets.selected.createdFrom}
+              />
+            </label>
+            <label className="form-group" style={{ margin: 0 }}>
+              <span className="form-label">{t.facetCreatedTo} {t.optional}</span>
+              <LocaleDateInput
+                key={`to-${facets.selected.createdTo}`}
+                name="fto"
+                lang={lang}
+                className="input"
+                style={{ width: 170 }}
+                defaultValue={facets.selected.createdTo}
+              />
+            </label>
           </div>
         </div>
       </details>

@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useId, useRef } from "react";
 import { createChangeRequest, type CreateChangeRequestState } from "@/app/actions/cambios";
 import { ClipboardPlus } from "@/components/icons";
 import { FileField } from "@/components/file-field";
@@ -10,7 +10,7 @@ import { GpsStatus, type GpsCopy } from "@/components/gps-status";
 import { useGpsFix } from "@/components/use-gps-fix";
 
 type T = {
-  new: string; fieldTitle: string; fieldDescription: string; fieldPartidas: string;
+  new: string; fieldTitle: string; fieldDescription: string; optional: string; fieldPartidas: string;
   fieldReminder: string; fieldReminderPlaceholder: string;
   requiredMark: string; requiredHelp: string;
   evidence: string; attach: string;
@@ -69,6 +69,10 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, lang, futu
     resetGps();
   }, [state, resetGps]);
 
+  const titleId = useId();
+  const descriptionId = useId();
+  const segmentsId = useId();
+  const reminderId = useId();
   const canSubmit = gps.state === "acquired" && coords !== null && !pending;
   const gpsFailed = gps.state !== "idle" && gps.state !== "acquiring" && gps.state !== "acquired";
 
@@ -111,33 +115,42 @@ export function CambiosCreate({ projectId, segments, fixedSegment, t, lang, futu
         </label>
       </div>
 
-      <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldTitle} <RequiredMark label={t.requiredMark} /></div>
-      <input name="title" required placeholder={t.fieldTitle} aria-label={t.fieldTitle} className="input" style={{ marginBottom: 10 }} />
-      <textarea name="description" rows={2} placeholder={t.fieldDescription} className="input" style={{ marginBottom: 10, resize: "vertical" }} />
-      <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldPartidas} <RequiredMark label={t.requiredMark} /></div>
+      <div className="form-group" style={{ marginBottom: 10 }}>
+        <label className="form-label" htmlFor={titleId}>{t.fieldTitle} <RequiredMark label={t.requiredMark} /></label>
+        <input id={titleId} name="title" required placeholder={t.fieldTitle} className="input" />
+      </div>
+      <div className="form-group" style={{ marginBottom: 10 }}>
+        <label className="form-label" htmlFor={descriptionId}>{t.fieldDescription} {t.optional}</label>
+        <textarea id={descriptionId} name="description" rows={2} placeholder={t.fieldDescription} className="input" style={{ resize: "vertical" }} />
+      </div>
       {fixedSegment ? (
         <>
+          <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldPartidas}</div>
           <input type="hidden" name="segmentIds" value={fixedSegment.id} />
-          <div className="input" aria-label={t.fieldPartidas} style={{ marginBottom: 10, background: "var(--paper-3)" }}>
+          <div className="input" style={{ marginBottom: 10, background: "var(--paper-3)" }}>
             {fixedSegment.name}
           </div>
         </>
       ) : (
-        <select name="segmentIds" multiple required className="input" style={{ marginBottom: 10, minHeight: 90 }}>
-          {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        <>
+          <label className="form-label" htmlFor={segmentsId} style={{ marginBottom: 4 }}>{t.fieldPartidas} <RequiredMark label={t.requiredMark} /></label>
+          <select id={segmentsId} name="segmentIds" multiple required className="input" style={{ marginBottom: 10, minHeight: 90 }}>
+            {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </>
       )}
-      <div className="form-label" style={{ marginBottom: 4 }}>{t.fieldReminder} <RequiredMark label={t.requiredMark} /></div>
-      <LocaleDateTimeInput
-        name="reminderDueAt"
-        lang={lang}
-        required
-        min={reminderMin}
-        ariaLabel={t.fieldReminderPlaceholder}
-        futureMessage={futureMessage}
-        className="input"
-        style={{ marginBottom: 10 }}
-      />
+      <div className="form-group" style={{ marginBottom: 10 }}>
+        <label className="form-label" htmlFor={reminderId}>{t.fieldReminder} <RequiredMark label={t.requiredMark} /></label>
+        <LocaleDateTimeInput
+          id={reminderId}
+          name="reminderDueAt"
+          lang={lang}
+          required
+          min={reminderMin}
+          futureMessage={futureMessage}
+          className="input"
+        />
+      </div>
       <GpsStatus state={gps.state} t={t.gps} onRetry={gps.acquire} />
       {gpsFailed && <p className="text-steel" style={{ fontSize: "0.8rem", marginBottom: 10 }}>{t.gpsRequired}</p>}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>

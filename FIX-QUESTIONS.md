@@ -16,4 +16,3 @@ The in-app English UI now uses one term per concept: work item, log, entry, site
 1. The English button still says "Export Progress Record". The PDF body stays in Spanish even when the UI is English, including "Estado del Cuaderno" in the partida report route. Should the PDF follow the UI language, or stay a Spanish document?
 2. The browser title, the meta description (`web/src/app/layout.tsx`), and the PWA manifest name and description (`web/src/app/manifest.ts`) are Spanish ("Raphel — La caja negra de tu obra"). Should the tab title and the install name follow the language?
 3. The public landing page still uses "record" and "project" in its marketing copy. Should that copy be rewritten to the in-app glossary?
-4. The request access, forgot password, reset password, and activate account screens are fixed Spanish, even when the visitor picked English on the sign-in page. Should they follow the language choice?

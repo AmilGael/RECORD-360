@@ -25,7 +25,7 @@ type TreeT = {
   ungrouped: string; newPartida: string; add: string;
   segmentPlaceholder: string; newSegment: string; addSegment: string;
   rename: string; save: string; move: string; moveTo: string;
-  searchPartidas: string; allBlocks: string; filter: string; clear: string; noResults: string;
+  searchPartidas: string; allBlocks: string; filter: string; clear: string; optional: string; noResults: string;
   facetTags: string; facetProgress: string; facetProgressMin: string; facetProgressMax: string;
   facetOpenCambios: string; facetCreated: string; facetCreatedFrom: string; facetCreatedTo: string;
   blockClosedNoCreate: string;

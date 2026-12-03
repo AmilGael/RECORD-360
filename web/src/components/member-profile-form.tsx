@@ -6,7 +6,7 @@ import { FileField } from "@/components/file-field";
 import { Pencil } from "@/components/icons";
 
 type T = {
-  editProfile: string; phone: string; photo: string; signature: string; saveProfile: string;
+  editProfile: string; phone: string; phoneHint: string; photo: string; signature: string; saveProfile: string;
   photoHint: string; signatureHint: string; invalidFormat: string; fileTooLarge: string;
   currentSignature: string; newSignaturePreview: string; currentPhoto: string; newPhotoPreview: string;
   chooseFile: string;
@@ -119,7 +119,7 @@ export function MemberProfileForm({
         <input type="hidden" name="userId" value={userId} />
         <label className="form-label">
           {t.phone}
-          <input name="phone" defaultValue={phone ?? ""} maxLength={30} className="input" style={{ marginTop: 4 }} />
+          <input name="phone" defaultValue={phone ?? ""} maxLength={30} placeholder={t.phoneHint} inputMode="tel" autoComplete="tel" className="input" style={{ marginTop: 4 }} />
         </label>
         <FilePreviewField
           name="photo" accept="image/jpeg,image/png,image/webp" hint={t.photoHint} label={t.photo} kind="photo"
