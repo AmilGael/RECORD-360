@@ -27,7 +27,7 @@ export default async function Landing() {
             <a href="#flujo" className="lp-anchor">{L.navHow}</a>
             <LanguageSwitcher current={lang} />
             <Link href="/login" className="btn btn-ghost" style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>{L.ctaEnter}</Link>
-            <Link href="/request-access" className="btn btn-ink" style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>{L.ctaAccess} <span className="arrow">→</span></Link>
+            <Link href="/request-access" className="btn btn-outline" style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>{L.ctaAccess} <span className="arrow">→</span></Link>
           </div>
         </div>
       </header>

@@ -168,6 +168,9 @@ body {
 .btn-accent:hover { background: var(--accent-deep); transform: translateY(-1px); }
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
 .btn-ghost:hover { border-color: var(--ink); transform: translateY(-1px); }
+/* Outline, not a second filled primary. The orange btn-accent stays the one fill. */
+.btn-outline { background: transparent; color: var(--ink); border-color: var(--ink); }
+.btn-outline:hover { border-color: var(--accent); color: var(--accent-text, var(--accent)); transform: translateY(-1px); }
 /* "Volver": compact on desktop, sits above the breadcrumbs; the coarse-pointer
    rule below still lifts it to 44px. */
 .btn-back { padding: 0.4rem 0.8rem; font-size: 0.74rem; margin-bottom: 10px; }

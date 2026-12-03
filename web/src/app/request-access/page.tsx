@@ -31,7 +31,7 @@ export default function RequestAccessPage() {
         <textarea name="message" placeholder="Cuéntanos sobre tu empresa (opcional)" className="input" style={{ marginBottom: 18, minHeight: 72 }} />
         {/* Honeypot: hidden from users, bots fill it. */}
         <input name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1 }} />
-        <button type="submit" className="btn btn-ink" style={{ width: "100%" }} disabled={pending}>
+        <button type="submit" className="btn btn-accent" style={{ width: "100%" }} disabled={pending}>
           {pending ? "…" : "Enviar solicitud →"}
         </button>
         <div style={{ marginTop: 14 }}>
