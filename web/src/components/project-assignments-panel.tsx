@@ -36,7 +36,7 @@ export function ProjectAssignmentsPanel({
       <div className="assignment-head">{t.title}</div>
       <AssignmentGroup label={t.supervisor} rows={supervisors} t={t} canManage={canManage} />
       <AssignmentGroup label={t.resident} rows={residents} t={t} canManage={canManage} />
-      {assignments.length === 0 && <div className="mono text-steel" style={{ fontSize: "0.7rem" }}>{t.noAssigned}</div>}
+      {assignments.length === 0 && <div className="mono text-steel" style={{ fontSize: "0.75rem" }}>{t.noAssigned}</div>}
       {canManage && (
         <InlineActionForm action={assignProjectUserForm} className="assignment-form">
           <input type="hidden" name="projectId" value={projectId} />

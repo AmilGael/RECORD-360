@@ -75,19 +75,19 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
       {/* Deterministic period report (no AI) */}
       <div className="card" style={{ padding: 16 }}>
         <div className="form-label" style={{ marginBottom: 4 }}>{t.reportSection}</div>
-        <p className="mono text-steel" style={{ fontSize: "0.72rem", margin: "0 0 10px" }}>{t.reportHint}</p>
+        <p className="mono text-steel" style={{ fontSize: "0.75rem", margin: "0 0 10px" }}>{t.reportHint}</p>
         <a href={`/api/projects/${projectId}/report`} className="btn btn-ghost" style={{ fontSize: "0.8rem", textDecoration: "none" }}>
           <FileText size={12} style={{ verticalAlign: -1, marginRight: 5 }} />{t.downloadReport}
         </a>
         {!hasCompanySeal && (
-          <p className="mono text-steel" role="note" style={{ fontSize: "0.7rem", margin: "10px 0 0" }}>{t.noSealNotice}</p>
+          <p className="mono text-steel" role="note" style={{ fontSize: "0.75rem", margin: "10px 0 0" }}>{t.noSealNotice}</p>
         )}
       </div>
 
       {/* AI generator */}
       <form action={formAction} className="card" style={{ padding: 16 }}>
         <div className="form-label" style={{ marginBottom: 4 }}>{t.title}</div>
-        <p className="mono text-steel" style={{ fontSize: "0.72rem", margin: "0 0 10px" }}>{t.hint}</p>
+        <p className="mono text-steel" style={{ fontSize: "0.75rem", margin: "0 0 10px" }}>{t.hint}</p>
         <input type="hidden" name="projectId" value={projectId} />
         <label className="form-label" style={{ display: "block", marginBottom: 10 }}>
           {t.brief}
@@ -128,10 +128,10 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
         {/* While generating: reassure that leaving the page is safe — the
             server finishes on its own and a notification announces the result. */}
         {pending && (
-          <p role="status" className="mono text-steel" style={{ fontSize: "0.72rem", margin: 0 }}>{t.backgroundNote}</p>
+          <p role="status" className="mono text-steel" style={{ fontSize: "0.75rem", margin: 0 }}>{t.backgroundNote}</p>
         )}
         {!pending && state?.ok && state.status !== "READY" && (
-          <p role="status" className="mono text-steel" style={{ fontSize: "0.72rem", margin: 0 }}>{t.alreadyGenerating}</p>
+          <p role="status" className="mono text-steel" style={{ fontSize: "0.75rem", margin: 0 }}>{t.alreadyGenerating}</p>
         )}
         {state && !state.ok && (
           <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text, var(--accent-deep))", padding: "8px 11px", borderRadius: "var(--radius-sm)", fontSize: "0.84rem" }}>

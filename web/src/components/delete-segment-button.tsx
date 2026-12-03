@@ -10,7 +10,7 @@ export function DeleteSegmentButton({ segmentId, t }: { segmentId: string; t: T 
   const [confirming, setConfirming] = useState(false);
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className="btn btn-danger-soft mono" style={{ padding: "0.22rem 0.6rem", fontSize: "0.64rem", letterSpacing: "0.08em" }}>
+      <button type="button" onClick={() => setConfirming(true)} className="btn btn-danger-soft mono" style={{ padding: "0.22rem 0.6rem", fontSize: "0.75rem", letterSpacing: "0.08em" }}>
         <Trash size={10} />{t.deleteBloque}
       </button>
     );
@@ -18,9 +18,9 @@ export function DeleteSegmentButton({ segmentId, t }: { segmentId: string; t: T 
   return (
     <form action={deleteSegment} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
       <input type="hidden" name="segmentId" value={segmentId} />
-      <span className="mono" style={{ fontSize: "0.66rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.deleteBloqueConfirm}</span>
-      <SubmitButton className="btn btn-accent" style={{ padding: "0.22rem 0.6rem", fontSize: "0.68rem" }}>{t.yes}</SubmitButton>
-      <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost" style={{ padding: "0.22rem 0.6rem", fontSize: "0.68rem" }}>{t.no}</button>
+      <span className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.deleteBloqueConfirm}</span>
+      <SubmitButton className="btn btn-accent" style={{ padding: "0.22rem 0.6rem", fontSize: "0.75rem" }}>{t.yes}</SubmitButton>
+      <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost" style={{ padding: "0.22rem 0.6rem", fontSize: "0.75rem" }}>{t.no}</button>
     </form>
   );
 }

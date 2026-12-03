@@ -19,7 +19,7 @@ export function PartidaVerifyButton({ partidaId, t }: { partidaId: string; t: T 
       <input type="hidden" name="partidaId" value={partidaId} />
       <SubmitButton
         className="btn btn-ghost"
-        style={{ padding: "0.3rem 0.7rem", fontSize: "0.72rem", letterSpacing: "0.04em" }}
+        style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem", letterSpacing: "0.04em" }}
         pendingLabel={t.verify}
       >
         {t.verify}
@@ -27,7 +27,7 @@ export function PartidaVerifyButton({ partidaId, t }: { partidaId: string; t: T 
       {state && state.status === "ok" && (
         <span
           className="mono"
-          style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.72rem", color: "var(--steel)" }}
+          style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.75rem", color: "var(--steel)" }}
         >
           <Check size={12} />
           {t.verifyOk} ({state.count})
@@ -36,7 +36,7 @@ export function PartidaVerifyButton({ partidaId, t }: { partidaId: string; t: T 
       {state && state.status === "broken" && (
         <span
           className="mono"
-          style={{ fontSize: "0.72rem", color: "var(--accent-text, var(--accent-deep))" }}
+          style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}
         >
           {t.verifyBroken}
         </span>
@@ -44,7 +44,7 @@ export function PartidaVerifyButton({ partidaId, t }: { partidaId: string; t: T 
       {state && state.status === "error" && (
         <span
           className="mono"
-          style={{ fontSize: "0.72rem", color: "var(--accent-text, var(--accent-deep))" }}
+          style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}
         >
           {t.verifyError}
         </span>

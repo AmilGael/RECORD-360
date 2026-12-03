@@ -36,7 +36,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main style={{ flex: 1, display: "grid", placeItems: "center", padding: 24 }}>
         <form action={doLogin} className="reveal reveal-2 card" style={{ width: "100%", maxWidth: 360, borderColor: "var(--line-strong)", overflow: "hidden", boxShadow: "var(--shadow-card)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "11px 16px", background: "var(--ink)", color: "var(--paper)" }}>
-            <span className="mono" style={{ fontSize: "0.62rem", letterSpacing: "0.16em" }}>{T.kicker}</span>
+            <span className="mono" style={{ fontSize: "0.75rem", letterSpacing: "0.16em" }}>{T.kicker}</span>
             <span style={{ width: 9, height: 9, background: "var(--accent)" }} />
           </div>
           <div style={{ padding: "26px 22px 24px" }}>
@@ -63,13 +63,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <input id="login-password" name="password" type="password" placeholder={T.password} required className="input" autoComplete="current-password" />
             </div>
             <div style={{ textAlign: "right", marginBottom: 18 }}>
-              <Link href="/forgot-password" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>{T.forgot}</Link>
+              <Link href="/forgot-password" className="mono text-steel" style={{ fontSize: "0.75rem", textDecoration: "none" }}>{T.forgot}</Link>
             </div>
             <SubmitButton className="btn btn-ink" style={{ width: "100%" }} pendingLabel="…">{T.submit} <span className="arrow">→</span></SubmitButton>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "11px 16px", borderTop: "1px solid var(--line)" }}>
-            <Link href="/" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>← {T.back}</Link>
-            <Link href="/request-access" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>{T.noAccount}</Link>
+          <div className="login-foot">
+            <Link href="/" className="mono text-steel">← {T.back}</Link>
+            <Link href="/request-access" className="mono text-steel">{T.noAccount}</Link>
           </div>
         </form>
       </main>

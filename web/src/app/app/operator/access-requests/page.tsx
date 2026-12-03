@@ -36,7 +36,7 @@ export default async function AccessRequestsPage() {
       {pending.map((r) => (
         <div key={r.id} className="card" style={{ padding: 16, marginBottom: 14 }}>
           <div style={{ fontWeight: 600 }}>{r.businessName}</div>
-          <div className="mono text-steel" style={{ fontSize: "0.74rem", marginTop: 4 }}>
+          <div className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 4 }}>
             {r.contactName} · {r.email} · {r.phone}
             {r.website ? ` · ${r.website}` : ""}
           </div>
@@ -66,7 +66,7 @@ export default async function AccessRequestsPage() {
               {r.status === "APPROVED" && r.createdUserId && (
                 <form action={resendActivation}>
                   <input type="hidden" name="requestId" value={r.id} />
-                  <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.7rem" }}>{O.resendLink}</SubmitButton>
+                  <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.75rem" }}>{O.resendLink}</SubmitButton>
                 </form>
               )}
             </div>

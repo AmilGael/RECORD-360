@@ -17,7 +17,7 @@ export function PurgeProjectButton({ projectId, t }: { projectId: string; t: T }
         className="btn btn-danger-soft mono"
         style={{
           padding: "0.28rem 0.7rem",
-          fontSize: "0.68rem",
+          fontSize: "0.75rem",
           letterSpacing: "0.08em",
         }}
       >
@@ -29,17 +29,17 @@ export function PurgeProjectButton({ projectId, t }: { projectId: string; t: T }
   return (
     <form action={purgeProject} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
       <input type="hidden" name="projectId" value={projectId} />
-      <span className="mono" style={{ fontSize: "0.7rem", color: "var(--accent-text, var(--accent-deep))" }}>
+      <span className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}>
         {t.purgeConfirm}
       </span>
-      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}>
+      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}>
         {t.yes}
       </SubmitButton>
       <button
         type="button"
         onClick={() => setConfirming(false)}
         className="btn btn-ghost"
-        style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}
+        style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}
       >
         {t.no}
       </button>

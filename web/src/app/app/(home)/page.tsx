@@ -74,17 +74,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <h1 className="h-lg" style={{ margin: "10px 0 16px" }}>{tableView === "activas" ? D.tableTitleActive : D.tableTitleArchived}</h1>
         <div className="card" style={{ padding: 0, overflowX: "auto" }}>
           <table className="dash-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.86rem" }}>
-            <thead><tr className="mono" style={{ fontSize: "0.7rem", borderBottom: "1px solid var(--line-strong)" }}>
+            <thead><tr className="mono" style={{ fontSize: "0.75rem", borderBottom: "1px solid var(--line-strong)" }}>
               {th(D.colName, "name")}{th(D.colCode, "code")}{th(D.colProgress, "progress")}{th(D.colResident, "resident")}{th(D.colDate, "date")}
             </tr></thead>
             <tbody>
               {tableRows.map((r) => (
                 <tr key={r.id} style={{ borderBottom: "1px solid var(--line, #8884)" }}>
                   <td data-label={D.colName} style={{ padding: "8px 10px" }}><Link href={`/app/projects/${r.id}`} style={{ color: "inherit" }}>{r.name}</Link></td>
-                  <td data-label={D.colCode} className="mono" style={{ padding: "8px 10px", fontSize: "0.74rem" }}>{r.code}</td>
+                  <td data-label={D.colCode} className="mono" style={{ padding: "8px 10px", fontSize: "0.75rem" }}>{r.code}</td>
                   <td data-label={D.colProgress} style={{ padding: "8px 10px" }}>{r.progress}%</td>
                   <td data-label={D.colResident} style={{ padding: "8px 10px" }}>{r.resident}</td>
-                  <td data-label={D.colDate} className="mono" style={{ padding: "8px 10px", fontSize: "0.74rem" }}>{formatDate(r.createdAt, lang as Lang)}</td>
+                  <td data-label={D.colDate} className="mono" style={{ padding: "8px 10px", fontSize: "0.75rem" }}>{formatDate(r.createdAt, lang as Lang)}</td>
                 </tr>
               ))}
             </tbody>

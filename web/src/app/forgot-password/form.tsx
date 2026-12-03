@@ -35,7 +35,7 @@ export function ForgotPasswordForm({ copy }: { copy: Dict["forgotPassword"] }) {
           {pending ? copy.pending : copy.submit}
         </button>
         <div style={{ marginTop: 14 }}>
-          <Link href="/login" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>{copy.back}</Link>
+          <Link href="/login" className="mono text-steel" style={{ fontSize: "0.75rem", textDecoration: "none" }}>{copy.back}</Link>
         </div>
       </form>
     </main>

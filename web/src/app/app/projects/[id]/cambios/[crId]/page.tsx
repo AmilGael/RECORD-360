@@ -46,7 +46,7 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
     <div className="reveal" style={{ maxWidth: 640, margin: "0 auto" }}>
       <div className="cr-detail card" style={{ marginTop: 2 }}>
         <div className="cr-detail-head">
-          <span className="mono" style={{ fontSize: "0.7rem", letterSpacing: "0.1em" }}>{cr.code}</span>
+          <span className="mono" style={{ fontSize: "0.75rem", letterSpacing: "0.1em" }}>{cr.code}</span>
           <span className="state-badge" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span className={`pdot ${dot}`} aria-hidden="true" /> {C.states[cr.status]}
           </span>
@@ -126,7 +126,7 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
               <textarea id="reject-note" name="resolutionNote" required rows={2} className="input" placeholder={C.resolutionNotePlaceholder} style={{ width: "min(100%, 360px)", resize: "vertical" }} />
               <SubmitButton className="btn btn-ghost">{C.reject}</SubmitButton>
             </form>
-            <span className="mono text-steel" style={{ fontSize: "0.62rem", marginLeft: "auto", alignSelf: "center" }}>{C.managerOnly}</span>
+            <span className="mono text-steel" style={{ fontSize: "0.75rem", marginLeft: "auto", alignSelf: "center" }}>{C.managerOnly}</span>
           </div>
         )}
       </div>

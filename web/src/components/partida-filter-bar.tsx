@@ -69,7 +69,7 @@ export function PartidaFilterBar({
               {facets.tagCounts.map(([name, count]) => (
                 <label key={name} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "0.8rem" }}>
                   <input type="checkbox" name="tags" value={name} defaultChecked={facets.selected.tags.includes(name)} />
-                  {name} <span className="mono text-steel" style={{ fontSize: "0.66rem" }}>({count})</span>
+                  {name} <span className="mono text-steel" style={{ fontSize: "0.75rem" }}>({count})</span>
                 </label>
               ))}
             </div>
@@ -117,13 +117,13 @@ export function PartidaFilterBar({
         </div>
       </details>
       <div style={{ display: "flex", gap: 8 }}>
-        <SubmitButton className="btn btn-ghost" style={{ padding: "0.45rem 0.7rem", fontSize: "0.74rem" }}>{t.filter}</SubmitButton>
+        <SubmitButton className="btn btn-ghost" style={{ padding: "0.45rem 0.7rem", fontSize: "0.75rem" }}>{t.filter}</SubmitButton>
         {hasFilters && (
           <Link
             href={projectTabHref(projectId, "partidas", { block })}
             onClick={onClear}
             className="btn btn-ghost"
-            style={{ padding: "0.45rem 0.7rem", fontSize: "0.74rem" }}
+            style={{ padding: "0.45rem 0.7rem", fontSize: "0.75rem" }}
           >
             {t.clear}
           </Link>

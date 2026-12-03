@@ -79,7 +79,7 @@ export function PlanosBackfill({ docs, t }: { docs: BackfillDoc[]; t: T }) {
           : fill(t.backfill, { count: docs.length })}
       </button>
       {finished && (
-        <p className="mono text-steel" style={{ fontSize: "0.72rem", marginTop: 6 }} role="status">
+        <p className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 6 }} role="status">
           {fill(t.backfillDone, { ok, fail })}
         </p>
       )}

@@ -36,7 +36,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
             <div style={{ fontSize: "0.9rem", marginBottom: 16 }}>{formatTimestamp(project.createdAt, lang as Lang)}</div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={await registrationQrDataUrl(code, 160)} alt={code} style={{ width: 160, height: 160, margin: "0 auto" }} />
-            <p className="mono text-steel" style={{ fontSize: "0.68rem", marginTop: 14 }}>{V.tagline}</p>
+            <p className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 14 }}>{V.tagline}</p>
           </>
         ) : (
           <>

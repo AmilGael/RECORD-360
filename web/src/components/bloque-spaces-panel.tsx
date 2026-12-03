@@ -112,7 +112,7 @@ export function BloqueSpacesPanel({
             {canManageLifecycle && (
               <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
                 <input type="hidden" name="segmentId" value={selected.id} />
-                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.72rem" }}>
+                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>
                   {isClosed ? t.reopenBlock : t.closeBlock}
                 </SubmitButton>
               </InlineActionForm>
@@ -241,7 +241,7 @@ function RemindersList({
             ) : canResolve ? (
               <form action={resolveReminder}>
                 <input type="hidden" name="registroId" value={n.id} />
-                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.74rem" }}>{t.resolve}</SubmitButton>
+                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>{t.resolve}</SubmitButton>
               </form>
             ) : null}
           </div>

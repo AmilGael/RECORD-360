@@ -55,7 +55,7 @@ export function MediaGalleries({ projectId, tab, items, page, hasMore, partidasH
                 {m.kind === "audio" ? <Mic size={22} /> : <FileText size={22} />}
               </div>
             )}
-            <div className="mono text-steel" style={{ fontSize: "0.62rem", marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <div className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {m.label} · {m.date}
             </div>
           </a>

@@ -19,7 +19,7 @@ export function ResetPasswordButton({ userId, t }: { userId: string; t: T }) {
           border: "none",
           cursor: "pointer",
           color: "var(--steel)",
-          fontSize: "0.7rem",
+          fontSize: "0.75rem",
           letterSpacing: "0.08em",
           transition: "color 0.18s var(--ease)",
         }}
@@ -32,13 +32,13 @@ export function ResetPasswordButton({ userId, t }: { userId: string; t: T }) {
   return (
     <form action={resetUserPassword} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
       <input type="hidden" name="userId" value={userId} />
-      <span className="mono" style={{ fontSize: "0.7rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.resetConfirm}</span>
-      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}>{t.yes}</SubmitButton>
+      <span className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.resetConfirm}</span>
+      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}>{t.yes}</SubmitButton>
       <button
         type="button"
         onClick={() => setConfirming(false)}
         className="btn btn-ghost"
-        style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}
+        style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}
       >
         {t.no}
       </button>

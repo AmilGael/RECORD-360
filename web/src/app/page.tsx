@@ -141,7 +141,7 @@ export default async function Landing() {
       <footer style={{ borderTop: "1px solid var(--line-strong)", padding: "40px 0" }}>
         <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
           <span className="brand"><b>Raphel<span className="dot" aria-hidden="true">.</span></b></span>
-          <span className="mono text-steel" style={{ fontSize: "0.72rem", letterSpacing: "0.08em" }}>{L.footerTagline} · SANTO DOMINGO · © 2026</span>
+          <span className="mono text-steel" style={{ fontSize: "0.75rem", letterSpacing: "0.08em" }}>{L.footerTagline} · SANTO DOMINGO · © 2026</span>
           <LanguageSwitcher current={lang} />
         </div>
       </footer>

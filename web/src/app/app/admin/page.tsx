@@ -146,16 +146,16 @@ export default async function AdminPage() {
                   <div className="member-name" title={u.name}>{u.name}</div>
                   <div className="member-email" title={`${u.email}${u.phone ? ` · ${u.phone}` : ""}`}>{u.email}{u.phone ? ` · ${u.phone}` : ""}</div>
                   {u.signatureKey && (
-                    <div className="mono text-steel" style={{ fontSize: "0.62rem" }}>{A.signed}</div>
+                    <div className="mono text-steel" style={{ fontSize: "0.75rem" }}>{A.signed}</div>
                   )}
                   {(u.role === "SUPERVISOR" || u.role === "RESIDENT") && (
                     <details style={{ marginTop: 2 }}>
-                      <summary className="mono text-steel" style={{ fontSize: "0.66rem", cursor: "pointer" }}>
+                      <summary className="mono text-steel" style={{ fontSize: "0.75rem", cursor: "pointer" }}>
                         {(assignmentsByUser.get(u.id) ?? []).length} {A.assignedObras}
                       </summary>
                       <div style={{ display: "grid", gap: 2, marginTop: 4 }}>
                         {(assignmentsByUser.get(u.id) ?? []).map((p) => (
-                          <Link key={p.id} href={`/app/projects/${p.id}`} className="mono" style={{ fontSize: "0.7rem", color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
+                          <Link key={p.id} href={`/app/projects/${p.id}`} className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
                             {p.name}{p.archivedAt ? A.archivedSuffix : ""}
                           </Link>
                         ))}
@@ -190,7 +190,7 @@ export default async function AdminPage() {
                 {user.role === "ADMIN" && !u.emailVerifiedAt && (
                   <form action={resendInvite}>
                     <input type="hidden" name="userId" value={u.id} />
-                    <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.7rem" }}>{A.resendInvite}</SubmitButton>
+                    <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.75rem" }}>{A.resendInvite}</SubmitButton>
                   </form>
                 )}
                 {user.role === "ADMIN" && u.id !== user.id && (
@@ -252,13 +252,13 @@ export default async function AdminPage() {
       {user.role === "ADMIN" && (
         <div className="card" style={{ padding: 16, marginBottom: 24 }}>
           <div className="form-label" style={{ marginBottom: 6 }}>{A.sealTitle}</div>
-          <p className="mono text-steel" style={{ fontSize: "0.7rem", margin: "0 0 10px" }}>{A.sealHint}</p>
+          <p className="mono text-steel" style={{ fontSize: "0.75rem", margin: "0 0 10px" }}>{A.sealHint}</p>
           <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
             {company.sealKey ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={`/api/media/${company.sealKey}`} alt={A.sealTitle} style={{ width: 72, height: 72, objectFit: "contain", background: "#fff", borderRadius: "var(--radius-sm)", border: "1px solid var(--line-strong)" }} />
             ) : (
-              <span className="mono text-steel" style={{ fontSize: "0.74rem" }}>{A.noSeal}</span>
+              <span className="mono text-steel" style={{ fontSize: "0.75rem" }}>{A.noSeal}</span>
             )}
             <InlineActionForm action={updateCompanySealForm} style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap", maxWidth: "100%" }}>
               <FileField name="seal" required requiredMessage={t.serverErrors.fileRequired} accept="image/png" label={A.chooseFile} />

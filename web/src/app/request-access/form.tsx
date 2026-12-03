@@ -60,7 +60,7 @@ export function RequestAccessForm({ copy }: { copy: Dict["requestAccess"] }) {
           {pending ? copy.pending : copy.submit}
         </button>
         <div style={{ marginTop: 14 }}>
-          <Link href="/login" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>{copy.haveAccount}</Link>
+          <Link href="/login" className="mono text-steel" style={{ fontSize: "0.75rem", textDecoration: "none" }}>{copy.haveAccount}</Link>
         </div>
       </form>
     </main>

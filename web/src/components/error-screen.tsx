@@ -41,7 +41,7 @@ export function ErrorScreen({
         <h1 className="h-lg" style={{ fontSize: "clamp(1.6rem, 4vw, 2.2rem)", margin: "8px 0 10px" }}>{T.title}</h1>
         <p className="text-steel" style={{ marginBottom: 16 }}>{T.body}</p>
         {error.digest && (
-          <p className="mono text-steel" style={{ fontSize: "0.72rem", letterSpacing: "0.06em", marginBottom: 16, overflowWrap: "anywhere" }}>
+          <p className="mono text-steel" style={{ fontSize: "0.75rem", letterSpacing: "0.06em", marginBottom: 16, overflowWrap: "anywhere" }}>
             {T.code}: {error.digest}
           </p>
         )}

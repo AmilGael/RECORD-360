@@ -108,7 +108,7 @@ export function PartidaPanelView({
           </p>
         )}
         {formError && (
-          <p role="alert" className="mono" style={{ fontSize: "0.74rem", color: "var(--accent-text, var(--accent-deep))", margin: "0 0 10px" }}>{formError}</p>
+          <p role="alert" className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", margin: "0 0 10px" }}>{formError}</p>
         )}
         {preview && preview.registros.length === 0 && <p className="text-steel" style={{ fontSize: "0.88rem" }}>{t.noEntries}</p>}
         {preview?.registros.map((r) => (
@@ -118,7 +118,7 @@ export function PartidaPanelView({
               <img src={r.firstImageUrl} alt="" className="panel-thumb" />
             )}
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="mono text-steel" style={{ fontSize: "0.62rem", display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 4 }}>
+              <div className="mono text-steel" style={{ fontSize: "0.75rem", display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 4 }}>
                 {r.category && <span style={{ textTransform: "uppercase" }}>{t.categories[r.category] ?? r.category}</span>}
                 {r.locationLabel && <span><Pin size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{r.locationLabel}</span>}
                 <span>{formatRecordTime(new Date(r.serverCreatedAt), lang)}</span>
@@ -161,7 +161,7 @@ export function PartidaPanelView({
                 onConclude(shell.id);
               }}
             >
-              <button type="submit" className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.72rem" }} disabled={busy}>
+              <button type="submit" className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }} disabled={busy}>
                 {t.conclude}
               </button>
             </form>

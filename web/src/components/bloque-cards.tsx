@@ -52,7 +52,7 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
               <div style={{ marginBottom: 8 }}>
                 <BloqueLabel name={b.name} closed={isClosed} closedLabel={t.blockClosed} />
               </div>
-              <div className="mono text-steel" style={{ fontSize: "0.72rem", marginBottom: 8 }}>
+              <div className="mono text-steel" style={{ fontSize: "0.75rem", marginBottom: 8 }}>
                 {b.count} {t.bloqueCard} · {b.progress}%
               </div>
               <div className="progress-track" aria-hidden="true">
@@ -60,14 +60,14 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
               </div>
             </Link>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, flexWrap: "wrap", gap: 6 }}>
-              <Link href={`/app/projects/${projectId}?block=${b.id}`} className="mono" style={{ fontSize: "0.7rem", color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
+              <Link href={`/app/projects/${projectId}?block=${b.id}`} className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
                 {t.openBloque}
               </Link>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 {canEdit && (
                   <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
                     <input type="hidden" name="segmentId" value={b.id} />
-                    <SubmitButton className="btn btn-ghost" style={{ padding: "0.25rem 0.6rem", fontSize: "0.68rem" }}>
+                    <SubmitButton className="btn btn-ghost" style={{ padding: "0.25rem 0.6rem", fontSize: "0.75rem" }}>
                       {isClosed ? t.reopenBlock : t.closeBlock}
                     </SubmitButton>
                   </InlineActionForm>
@@ -85,7 +85,7 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
             <div style={{ marginBottom: 8 }}>
               <BloqueLabel name={t.ungrouped} />
             </div>
-            <div className="mono text-steel" style={{ fontSize: "0.72rem" }}>{ungroupedCount} {t.bloqueCard}</div>
+            <div className="mono text-steel" style={{ fontSize: "0.75rem" }}>{ungroupedCount} {t.bloqueCard}</div>
           </Link>
         )}
         {canEdit && bloques.length > 0 && newBloque}

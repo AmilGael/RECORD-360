@@ -30,15 +30,15 @@ export function PartidaRecycle({
             <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
               <form action={restorePartida}>
                 <input type="hidden" name="partidaId" value={p.id} />
-                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.74rem" }}>{t.restore}</SubmitButton>
+                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>{t.restore}</SubmitButton>
               </form>
               {canPurge && p._count.registros === 0 ? (
                 <form action={purgePartida}>
                   <input type="hidden" name="partidaId" value={p.id} />
-                  <SubmitButton className="btn btn-accent" style={{ padding: "0.3rem 0.7rem", fontSize: "0.74rem" }}>{t.deleteForever}</SubmitButton>
+                  <SubmitButton className="btn btn-accent" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>{t.deleteForever}</SubmitButton>
                 </form>
               ) : p._count.registros > 0 ? (
-                <span className="mono text-steel" style={{ fontSize: "0.66rem" }}>{t.hasRecords}</span>
+                <span className="mono text-steel" style={{ fontSize: "0.75rem" }}>{t.hasRecords}</span>
               ) : null}
             </span>
           </div>

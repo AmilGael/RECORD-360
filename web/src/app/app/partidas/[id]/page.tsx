@@ -248,7 +248,7 @@ export default async function PartidaPage({
               {canEditStructure && (
                 <InlineActionForm action={concludePartidaForm} style={{ marginBottom: 8 }}>
                   <input type="hidden" name="partidaId" value={partida.id} />
-                  <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.72rem" }}>
+                  <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>
                     {t.lifecycle.concludePartida}
                   </SubmitButton>
                 </InlineActionForm>

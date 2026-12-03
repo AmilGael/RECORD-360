@@ -147,13 +147,13 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .btn-danger-soft { border-color: color-mix(in srgb, var(--state-blocked) 34%, transparent); }
 .raphel-app .btn-danger-soft:hover { border-color: var(--state-blocked); }
 /* `.raphel-app .btn` outranks the compact sizes globals.css sets; restate them. */
-.raphel-app .btn-back { font-size: 0.74rem; }
+.raphel-app .btn-back { font-size: 0.75rem; }
 .raphel-app .notif-done { font-size: 0.76rem; }
 .raphel-app .inline-edit .btn,
 .raphel-app .assignment-row .btn,
-.raphel-app .assignment-form .btn { font-size: 0.72rem; }
-.raphel-app .progress-edit .btn { font-size: 0.74rem; }
-.raphel-app .tag-edit .btn { font-size: 0.65rem; }
+.raphel-app .assignment-form .btn { font-size: 0.75rem; }
+.raphel-app .progress-edit .btn { font-size: 0.75rem; }
+.raphel-app .tag-edit .btn { font-size: 0.75rem; }
 
 /* ---------- accent as text ---------- */
 .raphel-app .icon-action.is-danger:hover,
@@ -377,8 +377,8 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 }
 .raphel-app .overflow-panel .icon-action,
 .raphel-app .overflow-panel .inline-edit summary,
-.raphel-app .overflow-panel .btn-danger-soft { min-height: 40px; font-size: 0.74rem; }
-.raphel-app .overflow-panel .inline-edit { display: block; width: 100%; font-size: 0.74rem; letter-spacing: 0.08em; }
+.raphel-app .overflow-panel .btn-danger-soft { min-height: 40px; font-size: 0.75rem; }
+.raphel-app .overflow-panel .inline-edit { display: block; width: 100%; font-size: 0.75rem; letter-spacing: 0.08em; }
 .raphel-app .overflow-panel form { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; }
 @media (pointer: coarse) {
   .raphel-app .overflow-trigger { min-width: 44px; }
@@ -497,10 +497,10 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .partida-card-name { font-size: 1.02rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .raphel-app .partida-card-meta {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
-  font-size: 0.7rem; color: var(--steel); letter-spacing: 0.02em;
+  font-size: 0.75rem; color: var(--steel); letter-spacing: 0.02em;
 }
 .raphel-app .partida-card-meta .is-aging-7 { color: var(--brass); }
-.raphel-app .partida-card-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.72rem; }
+.raphel-app .partida-card-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.75rem; }
 .raphel-app .partida-card-track {
   position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--paper-3);
 }
@@ -573,7 +573,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .partida-capture-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .raphel-app .partida-capture-bar .btn { width: 100%; min-height: 44px; padding: 6px; gap: 6px; }
 .raphel-app .partida-capture-bar .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); }
-.raphel-app .capture-dictation-hint { font-size: 0.74rem; }
+.raphel-app .capture-dictation-hint { font-size: 0.75rem; }
 .raphel-app .capture-attachments { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 8px; padding: 0; margin: 0 0 12px; }
 .raphel-app .capture-attachment { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .raphel-app .capture-attachment img,

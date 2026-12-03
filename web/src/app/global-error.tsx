@@ -25,11 +25,11 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
       <body style={{ margin: 0, minHeight: "100vh", display: "grid", placeItems: "center", padding: "28px 16px", boxSizing: "border-box", background: C.ground, color: C.chalk, fontFamily: "system-ui, sans-serif" }}>
         <main style={{ width: "100%", maxWidth: 440 }}>
           <div role="alert" style={{ width: "100%", maxWidth: 440, padding: "24px 22px", boxSizing: "border-box", background: C.plane, border: `1px solid ${C.line}`, borderRadius: 0, boxShadow: "6px 7px 0 rgba(0, 0, 0, 0.38)" }}>
-            <div style={{ fontFamily: "monospace", fontSize: "0.72rem", letterSpacing: "0.2em", color: C.steel }}>{T.kicker}</div>
+            <div style={{ fontFamily: "monospace", fontSize: "0.75rem", letterSpacing: "0.2em", color: C.steel }}>{T.kicker}</div>
             <h1 style={{ margin: "8px 0 10px", fontSize: "1.8rem", fontWeight: 800, textTransform: "uppercase", lineHeight: 1 }}>{T.title}</h1>
             <p style={{ margin: "0 0 16px", color: C.steel, lineHeight: 1.5 }}>{T.body}</p>
             {error.digest && (
-              <p style={{ margin: "0 0 16px", fontFamily: "monospace", fontSize: "0.72rem", letterSpacing: "0.06em", color: C.steel, overflowWrap: "anywhere" }}>
+              <p style={{ margin: "0 0 16px", fontFamily: "monospace", fontSize: "0.75rem", letterSpacing: "0.06em", color: C.steel, overflowWrap: "anywhere" }}>
                 {T.code}: {error.digest}
               </p>
             )}

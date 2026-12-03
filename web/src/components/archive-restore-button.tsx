@@ -50,9 +50,9 @@ export function ArchiveRestoreButton({ userId, mode, name, role, t }: {
   return (
     <form action={restoreUser} style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       <input type="hidden" name="userId" value={userId} />
-      <span className="mono" style={{ fontSize: "0.7rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.restoreConfirm}</span>
-      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}>{t.yes}</SubmitButton>
-      <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost" style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}>
+      <span className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.restoreConfirm}</span>
+      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}>{t.yes}</SubmitButton>
+      <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost" style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}>
         {t.no}
       </button>
     </form>
