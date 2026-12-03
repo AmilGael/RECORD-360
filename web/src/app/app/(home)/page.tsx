@@ -209,7 +209,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="dash-layout">
         {/* Left column: project explorer */}
         <div>
-          <DashboardSearch placeholder={D.search} label={`${D.search} ${t.common.optional}`} />
+          <DashboardSearch placeholder={D.search} label={D.search} />
           <div className="dash-table-link">
             <Link href="/app?view=activas">{D.openTable}</Link>
           </div>

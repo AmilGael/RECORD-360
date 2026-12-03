@@ -80,11 +80,11 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         <form action="/app/notifications">
           {laneParam && <input type="hidden" name="lane" value={laneParam} />}
           <label className="form-group filters-search" style={{ margin: 0 }}>
-            <span className="form-label">{F.searchPlaceholder} {t.common.optional}</span>
+            <span className="form-label">{F.searchPlaceholder}</span>
             <input type="text" name="q" defaultValue={sp.q ?? ""} placeholder={F.searchPlaceholder} className="input" />
           </label>
           <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.statusLabel} {t.common.optional}</span>
+            <span className="form-label">{F.statusLabel}</span>
             <select name="status" defaultValue={sp.status ?? ""} className="input">
               <option value="">{F.statusAll}</option>
               <option value="unread">{F.statusUnread}</option>
@@ -93,7 +93,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             </select>
           </label>
           <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.projectLabel} {t.common.optional}</span>
+            <span className="form-label">{F.projectLabel}</span>
             <select name="projectId" defaultValue={sp.projectId ?? ""} className="input">
               <option value="">{F.projectAll}</option>
               {projects.map((p) => (
@@ -102,7 +102,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             </select>
           </label>
           <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.typeLabel} {t.common.optional}</span>
+            <span className="form-label">{F.typeLabel}</span>
             <select name="type" defaultValue={sp.type ?? ""} className="input">
               <option value="">{F.typeAll}</option>
               {EVENT_KEYS.map((k) => (
@@ -111,7 +111,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             </select>
           </label>
           <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.severityLabel} {t.common.optional}</span>
+            <span className="form-label">{F.severityLabel}</span>
             <select name="severity" defaultValue={sp.severity ?? ""} className="input">
               <option value="">{F.severityAll}</option>
               <option value="SUCCESS">{t.severity.success}</option>

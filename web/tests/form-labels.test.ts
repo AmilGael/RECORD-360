@@ -83,3 +83,36 @@ describe("R-29 visible labels and account-screen languages", () => {
     expect(passwords).toContain("htmlFor");
   });
 });
+
+describe("R-29 only blank-able form fields are marked optional", () => {
+  const read = (file: string) => readFileSync(path.resolve(__dirname, "../src", file), "utf8");
+  const labelsFor = (source: string, key: string) =>
+    source.split("\n").filter((line) => line.includes(`{${key}}`) || line.includes(`{${key} `));
+
+  it("leaves filter selects, which have a real default, unmarked", () => {
+    const keys: [string, string[]][] = [
+      ["app/app/notifications/page.tsx", ["F.statusLabel", "F.projectLabel", "F.typeLabel", "F.severityLabel"]],
+      ["app/app/pending/page.tsx", ["P.filterTypeLabel", "P.filterProjectLabel", "P.filterSeverityLabel", "P.filterDueLabel"]],
+    ];
+    for (const [file, list] of keys) {
+      const source = read(file);
+      for (const key of list) {
+        const lines = labelsFor(source, key).filter((line) => line.includes("form-label"));
+        expect(lines, `${file} ${key}`).toHaveLength(1);
+        expect(lines[0], `${file} ${key}`).not.toContain("optional");
+      }
+    }
+  });
+
+  it("leaves search boxes unmarked", () => {
+    expect(read("app/app/notifications/page.tsx")).not.toMatch(/F\.searchPlaceholder\} \{t\.common\.optional/);
+    expect(read("app/app/(home)/page.tsx")).not.toMatch(/D\.search\} \$\{t\.common\.optional/);
+    expect(read("components/partida-filter-bar.tsx")).not.toMatch(/t\.searchPartidas\} \{t\.optional/);
+    expect(read("components/obra-search.tsx")).not.toMatch(/t\.searchObra\} \{t\.optional/);
+  });
+
+  it("still marks the filter fields that may be left blank", () => {
+    expect(read("app/app/notifications/page.tsx")).toContain("{F.fromLabel} {t.common.optional}");
+    expect(read("components/partida-filter-bar.tsx")).toContain("{t.facetProgressMin} {t.optional}");
+  });
+});

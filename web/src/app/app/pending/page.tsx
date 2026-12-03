@@ -67,7 +67,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
       <FiltersSheet title={P.sheetTitle}>
         <form action="/app/pending">
           <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{P.filterTypeLabel} {t.common.optional}</span>
+            <span className="form-label">{P.filterTypeLabel}</span>
             <select name="kind" defaultValue={sp.kind ?? ""} className="input">
               <option value="">{P.filterTypeAll}</option>
               <option value="request">{P.typeRequest}</option>
@@ -76,7 +76,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
             </select>
           </label>
           <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{P.filterProjectLabel} {t.common.optional}</span>
+            <span className="form-label">{P.filterProjectLabel}</span>
             <select name="projectId" defaultValue={sp.projectId ?? ""} className="input">
               <option value="">{P.filterProjectAll}</option>
               {projects.map((p) => (
@@ -85,7 +85,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
             </select>
           </label>
           <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{P.filterSeverityLabel} {t.common.optional}</span>
+            <span className="form-label">{P.filterSeverityLabel}</span>
             <select name="severity" defaultValue={sp.severity ?? ""} className="input">
               <option value="">{P.filterSeverityAll}</option>
               <option value="IMPORTANT">{t.severity.important}</option>
@@ -93,7 +93,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
             </select>
           </label>
           <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{P.filterDueLabel} {t.common.optional}</span>
+            <span className="form-label">{P.filterDueLabel}</span>
             <select name="due" defaultValue={sp.due ?? ""} className="input">
               <option value="">{P.filterDueAll}</option>
               <option value="overdue">{P.filterDueOverdue}</option>

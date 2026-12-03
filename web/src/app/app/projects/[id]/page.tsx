@@ -459,7 +459,7 @@ export default async function ProjectPage({
         initialQuery={partidaFilters.q}
         initialResults={searchResults}
         t={{
-          searchObra: P.searchObra, optional: t.common.optional, filter: P.filter, searchLoading: P.searchLoading, searchError: P.searchError,
+          searchObra: P.searchObra, filter: P.filter, searchLoading: P.searchLoading, searchError: P.searchError,
           searchResults: P.searchResults, searchNoResults: P.searchNoResults, searchInPartidas: P.searchInPartidas,
           searchInRegistros: P.searchInRegistros, searchInDocumentos: P.searchInDocumentos, searchInCambios: P.searchInCambios,
         }}

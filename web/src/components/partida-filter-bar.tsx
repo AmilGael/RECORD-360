@@ -42,7 +42,7 @@ export function PartidaFilterBar({
   return (
     <form action={projectTabHref(projectId, "partidas")} className="tree-filter partida-filter-bar">
       <div className="form-group" style={{ marginBottom: 0 }}>
-        <label className="form-label" htmlFor={`partida-q-${projectId}`}>{t.searchPartidas} {t.optional}</label>
+        <label className="form-label" htmlFor={`partida-q-${projectId}`}>{t.searchPartidas}</label>
         <div className="search-wrap" style={{ marginBottom: 0 }}>
           <span className="icon" aria-hidden="true"><Search size={13} /></span>
           <input
