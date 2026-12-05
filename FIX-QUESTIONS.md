@@ -10,8 +10,8 @@ No per-item assignee exists either, so "assigned to me" means "on an obra I can 
 
 ## R-22 English for the PDF, the install name, and the public landing page
 
-The in-app English UI now uses one term per concept: work item, log, entry, site, blueprints. These three surfaces were left unchanged, because translating them changes a document, an install name, or public marketing copy.
+Answered 2026-12-05.
 
-1. The English button still says "Export Progress Record". The PDF body stays in Spanish even when the UI is English, including "Estado del Cuaderno" in the partida report route. Should the PDF follow the UI language, or stay a Spanish document?
-2. The browser title, the meta description (`web/src/app/layout.tsx`), and the PWA manifest name and description (`web/src/app/manifest.ts`) are Spanish ("Raphel — La caja negra de tu obra"). Should the tab title and the install name follow the language?
-3. The public landing page still uses "record" and "project" in its marketing copy. Should that copy be rewritten to the in-app glossary?
+1. PDFs follow the user's language, and so does newly written AI report text. Built; stored reports are not regenerated.
+2. The tab title, meta description and install name follow the language. Built. An app already installed keeps its name until the phone or browser refreshes it.
+3. The public landing page copy is left as it is.

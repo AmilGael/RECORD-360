@@ -60,7 +60,6 @@ describe("R-29 visible labels and account-screen languages", () => {
   it("drops the account-screens question once those screens follow the language", () => {
     const questions = readFileSync(path.join(root, "FIX-QUESTIONS.md"), "utf8");
     expect(questions).not.toContain("Should they follow the language choice?");
-    expect(questions).toContain("Export Progress Record");
   });
 
   it("ties a visible label to the login fields and stops hardcoding the account screens", () => {
