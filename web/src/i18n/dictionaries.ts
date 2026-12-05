@@ -439,7 +439,7 @@ export const dictionaries = {
       facetCreated: "Creada entre",
     },
     // Cambios = the "pull request" surface, in construction terms. A change request
-    // is proposed → revisada → Aprobada (the INTEGRATED status) / Rechazada.
+    // is proposed → revisada → Integrada (merged into the record) / Rechazada.
     // Tab label lives in `requests.tab` ("Solicitudes").
     changes: {
       attach: "Adjuntar fotos",
@@ -448,9 +448,9 @@ export const dictionaries = {
       empty: "Sin solicitudes de cambio todavía.",
       emptyHint: "Crea la primera para proponer un cambio o reportar una alerta.",
       review: "Revisar",
-      integrate: "Aprobar",
+      integrate: "Integrar al expediente",
       reject: "Rechazar",
-      states: { OPEN: "Abierta", INTEGRATED: "Aprobada", REJECTED: "Rechazada" },
+      states: { OPEN: "Abierta", INTEGRATED: "Integrada", REJECTED: "Rechazada" },
       fieldTitle: "Título",
       fieldDescription: "Descripción",
       optional: "(opcional)",
@@ -1269,7 +1269,7 @@ export const dictionaries = {
       facetCreated: "Created between",
     },
     // Changes = the "pull request" surface. A change request is
-    // proposed → reviewed → Approved (the INTEGRATED status) / Rejected.
+    // proposed → reviewed → Integrated (merged into the record) / Rejected.
     changes: {
       attach: "Attach photos",
       item: "Change request",
@@ -1277,9 +1277,9 @@ export const dictionaries = {
       empty: "No change requests yet.",
       emptyHint: "Create the first one to propose a change or report an alert.",
       review: "Review",
-      integrate: "Approve",
+      integrate: "Integrate into record",
       reject: "Reject",
-      states: { OPEN: "Open", INTEGRATED: "Approved", REJECTED: "Rejected" },
+      states: { OPEN: "Open", INTEGRATED: "Integrated", REJECTED: "Rejected" },
       fieldTitle: "Title",
       fieldDescription: "Description",
       optional: "(optional)",
