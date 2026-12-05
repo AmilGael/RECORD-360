@@ -12,6 +12,7 @@ import { revalidatePath } from "next/cache";
 import { requireFreshSession, type FreshSessionUser } from "@/lib/auth/session";
 import { requireProjectStructureAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { writeAudit } from "@/lib/audit/log";
+import { lockPartidaLedger } from "@/lib/registro/ledger-lock";
 import { notifyEvent } from "@/lib/notifications/events";
 import { UserError } from "@/lib/errors/user-error";
 import { formResult, type FormError } from "@/lib/errors/form-result";
@@ -75,8 +76,11 @@ export async function concludePartida(formData: FormData) {
   // the same statement (updateMany cannot reference the current column value).
   // completedAt comes from the app clock, like Signature.signedAt, which
   // Pendientes compares it with. SQL NOW() would write this zone-less column in
-  // the database session's time zone.
+  // the database session's time zone. The clock is read only once the ledger
+  // lock is held: signPartida signs under the same lock, so a signature started
+  // on the open partida is always older than the conclusion.
   const didChange = await prisma.$transaction(async (tx) => {
+    await lockPartidaLedger(tx, partida.id);
     const count = await tx.$executeRaw`
       UPDATE "Partida"
       SET "priorProgressPct" = "progressPct", "progressPct" = 100,

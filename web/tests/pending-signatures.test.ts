@@ -10,6 +10,7 @@ vi.mock("@/auth", () => ({ auth: authMock }));
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
 
 import { concludePartida, reopenPartida } from "@/app/actions/lifecycle";
+import { lockPartidaLedger } from "@/lib/registro/ledger-lock";
 import { signPartida } from "@/app/actions/signatures";
 import { loadPendingItems, countPendingItems } from "@/lib/notifications/pending";
 
@@ -226,5 +227,61 @@ describe("how the queue reads signatures", () => {
     expect(rows.map((r) => r.indexname)).toEqual(
       expect.arrayContaining(["Partida_projectId_completedAt_idx", "Partida_projectId_dueDate_idx"]),
     );
+  });
+});
+
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => { open = resolve; });
+  return { open, opened };
+}
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe("concluding while the ledger is locked", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("a signature started on the open partida does not count as signing the conclusion", async () => {
+    const p = await partida("Carrera");
+    as(admin());
+    // signPartida checks the password while it holds the ledger lock.
+    const holding = gate(), release = gate();
+    const compare = bcrypt.compare.bind(bcrypt) as (a: string, b: string) => Promise<boolean>;
+    vi.spyOn(bcrypt, "compare").mockImplementationOnce((async (a: string, b: string) => {
+      holding.open();
+      await release.opened;
+      return compare(a, b);
+    }) as never);
+
+    const signing = signPartida(fd({ partidaId: p.id, password: PASSWORD }));
+    await holding.opened;
+    const concluding = concludePartida(fd({ partidaId: p.id }));
+    await pause(300);
+    release.open();
+    await Promise.all([signing, concluding]);
+
+    const { completedAt } = await prisma.partida.findUniqueOrThrow({ where: { id: p.id } });
+    const { signedAt } = await prisma.signature.findFirstOrThrow({ where: { partidaId: p.id } });
+    expect(signedAt.getTime()).toBeLessThan(completedAt!.getTime());
+    expect(await waitingNames()).toEqual(["Carrera"]);
+  });
+
+  // Integrating a solicitud links the partida (a key share lock) and only then
+  // locks its ledger to append the marker. Concluding in between must not deadlock.
+  it("does not deadlock with a writer that upgrades from a key share lock", async () => {
+    const p = await partida("Integrando");
+    as(admin());
+    const holding = gate(), release = gate();
+    const writing = prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "Partida" WHERE id = ${p.id} FOR KEY SHARE`;
+      holding.open();
+      await release.opened;
+      await lockPartidaLedger(tx, p.id);
+    });
+    await holding.opened;
+    const concluding = concludePartida(fd({ partidaId: p.id }));
+    await pause(200);
+    release.open();
+    await Promise.all([writing, concluding]);
+    expect((await prisma.partida.findUniqueOrThrow({ where: { id: p.id } })).completedAt).toBeInstanceOf(Date);
   });
 });
