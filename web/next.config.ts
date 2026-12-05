@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
   // is unaffected — allowedDevOrigins only applies to `next dev`). Enable with
   // DEV_TUNNEL=1 when running the dev server behind a tunnel.
   ...(process.env.DEV_TUNNEL ? { allowedDevOrigins: ["*.trycloudflare.com"] } : {}),
+  // The title and install tags are read per request (they follow the language).
+  // Next would stream them into <body> for ordinary browsers, where Chrome does
+  // not see the manifest link, so every user agent gets them in <head>.
+  htmlLimitedBots: /.*/,
   // Keep pdfkit out of the webpack bundle so its built-in AFM fonts load at
   // runtime from the node_modules filesystem (not inlined into the bundle).
   serverExternalPackages: ["pdfkit"],

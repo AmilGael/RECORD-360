@@ -88,6 +88,7 @@ export const dictionaries = {
       apply: "Filtrar",
       clear: "Limpiar filtros",
     },
+    appMeta: { title: "Raphel: la caja negra de tu obra", description: "Cada nota, foto y decisión de tu obra, registrada para siempre." },
     pdf: {
       site: "Obra", partida: "Partida", block: "Bloque", wholeSite: "Obra completa",
       informeSite: "Informe de obra", informeBlock: "Informe de bloque", informePartida: "Informe de partida",
@@ -910,6 +911,7 @@ export const dictionaries = {
       apply: "Filter",
       clear: "Clear filters",
     },
+    appMeta: { title: "Raphel: the black box for your site", description: "Every note, photo and decision on your site, recorded for good." },
     pdf: {
       site: "Site", partida: "Work item", block: "Block", wholeSite: "Entire site",
       informeSite: "Site report", informeBlock: "Block report", informePartida: "Work item report",
