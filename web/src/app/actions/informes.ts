@@ -53,13 +53,18 @@ function parseRequest(formData: FormData): Request {
   return { brief, archetype, scope: { type, id } as ReportScope, from: parseDate("from"), to: parseDate("to") };
 }
 
+const logMissingKey = () => console.error("[informes] ANTHROPIC_API_KEY is not set");
+
 const attemptSelect = { id: true, status: true } as const;
 type Attempt = { id: string; status: InformeStatus };
 
 async function generate(user: SessionUser, request: Request, previous?: Attempt & { projectId: string }): Promise<InformeResult> {
   // The report is written in the requester's current language, retries included.
   const { lang, t } = await getDict();
-  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: t.serverErrors.informeNotConfigured };
+  if (!process.env.ANTHROPIC_API_KEY) {
+    logMissingKey();
+    return { ok: false, error: t.serverErrors.informeNotConfigured };
+  }
 
   const requester = await prisma.user.findFirst({
     where: { id: user.id, companyId: user.companyId },
@@ -169,7 +174,10 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
     const contentMd = await generateInformeContent(buildInformeSystem(archetype, lang), buildInformeUserMessage(data, brief, lang));
     outcome = { contentMd };
   } catch (error) {
-    outcome = { error: generationErrorKey(error) };
+    const key = generationErrorKey(error);
+    // The screen says only that the generator is unavailable. The cause is here.
+    console.error(`[informes] generation failed: ${key}`, error);
+    outcome = { error: key };
   }
   if (Date.now() - startedAt.getTime() >= INFORME_JOB_TIMEOUT_MS) outcome = { error: "informeTimedOut" };
 
@@ -183,7 +191,10 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
 export async function createInforme(_prev: InformeResult | null, formData: FormData): Promise<InformeResult> {
   try {
     // Preserve the configuration-specific error before reading generation inputs.
-    if (!process.env.ANTHROPIC_API_KEY) throw new UserError("informeNotConfigured");
+    if (!process.env.ANTHROPIC_API_KEY) {
+      logMissingKey();
+      throw new UserError("informeNotConfigured");
+    }
     const user = await requireFreshSession();
     return await generate(user, parseRequest(formData));
   } catch (error) {

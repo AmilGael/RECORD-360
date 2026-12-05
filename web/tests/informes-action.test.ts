@@ -266,7 +266,8 @@ describe("createInforme", () => {
     expect(await prisma.notification.count({ where })).toBe(failuresBefore + 2);
   });
 
-  it("maps an exhausted credit balance to a saldo message, not the generic retry advice", async () => {
+  it("tells the user the generator is unavailable on exhausted credit, and logs the cause", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     // Shape observed live from the real API: 400 invalid_request_error, which
     // is neither a 401 nor a 429, so it used to fall through to "Intentalo de
     // nuevo" — advice that can never succeed until the account is topped up.
@@ -281,8 +282,10 @@ describe("createInforme", () => {
     );
     const res = await createInforme(null, fd({ projectId, scopeType: "project", scopeId: projectId, brief: "saldo", archetype: "OWNER" }));
     expect(res).toMatchObject({ ok: false });
-    expect((res as { error?: string }).error).toMatch(/saldo/i);
-    expect((res as { error?: string }).error).not.toMatch(/Intentalo de nuevo/i);
+    expect((res as { error?: string }).error).toBe("El generador de informes no está disponible por ahora. Contacta a soporte.");
+    // The billing detail stays on the server.
+    expect(log).toHaveBeenCalledWith("[informes] generation failed: informeNoCredit", expect.any(Anthropic.APIError));
+    log.mockRestore();
     // Background lifecycle: the attempt leaves a FAILED row carrying the real
     // reason — visible and retryable, never a downloadable/usable informe.
     const failed = await prisma.informe.findFirst({ where: { projectId, brief: "saldo" } });
@@ -297,7 +300,7 @@ describe("createInforme", () => {
       authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
       const res = await createInforme(null, fd({ projectId, scopeType: "project", scopeId: projectId, brief: "z", archetype: "OWNER" }));
       expect(res).toMatchObject({ ok: false });
-      expect((res as { error?: string }).error).toBe("El generador de informes no está configurado.");
+      expect((res as { error?: string }).error).toBe("El generador de informes no está disponible por ahora. Contacta a soporte.");
     } finally {
       process.env.ANTHROPIC_API_KEY = saved;
     }

@@ -43,3 +43,13 @@ describe("informeErrorText", () => {
     expect(informeErrorText("informeNoCredit", dictionaries.en)).toBe(dictionaries.en.serverErrors.informeNoCredit);
   });
 });
+
+describe("informe errors a user can see", () => {
+  it.each(["es", "en"] as const)("name no key, API or billing detail (%s)", (lang) => {
+    const errors = dictionaries[lang].serverErrors;
+    for (const key of ["informeNotConfigured", "informeBadKey", "informeNoCredit"] as const) {
+      expect(errors[key], key).not.toMatch(/API|clave|key|saldo|credit|configur/i);
+      expect(errors[key], key).toMatch(lang === "es" ? /soporte/ : /support/);
+    }
+  });
+});
