@@ -40,7 +40,8 @@ export async function deletePartida(formData: FormData) {
   });
   revalidatePath(`/app/projects/${p.projectId}`);
   revalidatePath(`/app/partidas/${p.id}`);
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
 }
 
 export async function restorePartida(formData: FormData) {
@@ -61,7 +62,8 @@ export async function restorePartida(formData: FormData) {
   });
   revalidatePath(`/app/projects/${p.projectId}`);
   revalidatePath(`/app/partidas/${p.id}`);
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
 }
 
 export async function purgePartida(formData: FormData) {

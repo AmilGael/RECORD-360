@@ -117,7 +117,8 @@ export async function createPartida(formData: FormData) {
     link: `/app/partidas/${partidaId}`,
   });
   revalidatePath(`/app/projects/${projectId}`);
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
 }
 
 export async function createSegment(formData: FormData) {
@@ -208,7 +209,8 @@ export async function archiveProject(formData: FormData) {
   const project = await prisma.project.findFirst({ where: { id, companyId } });
   if (!project) throw new Error("Forbidden");
   await prisma.project.update({ where: { id }, data: { archivedAt: new Date() } });
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
   revalidatePath(`/app/projects/${id}`);
 }
 
@@ -219,7 +221,8 @@ export async function restoreProject(formData: FormData) {
   const project = await prisma.project.findFirst({ where: { id, companyId } });
   if (!project) throw new Error("Forbidden");
   await prisma.project.update({ where: { id }, data: { archivedAt: null } });
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
   revalidatePath(`/app/projects/${id}`);
 }
 
