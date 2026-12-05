@@ -233,9 +233,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   }
 
   // ── Page numbers ─────────────────────────────────────────────────────────
+  // The number sits in the reserved bottom band. With the margin left in place,
+  // pdfkit's text() paginates and puts it on a new blank page (lib/report/pdf.ts).
   const pageCount = doc.bufferedPageRange().count;
   for (let i = 0; i < pageCount; i++) {
     doc.switchToPage(i);
+    const reserved = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
     doc
       .font(FONT_SMALL)
       .fontSize(8)
@@ -243,7 +247,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       .text(`${L.page} ${i + 1} / ${pageCount}`, 50, doc.page.height - 40, {
         align: "center",
         width: doc.page.width - 100,
+        lineBreak: false,
       });
+    doc.page.margins.bottom = reserved;
   }
 
     doc.end();

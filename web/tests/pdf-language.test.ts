@@ -9,7 +9,7 @@ import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { formatDate, formatRecordTime } from "@/lib/format/datetime";
 import { zonedDate } from "@/lib/time/zone";
 import { dictionaries, type Lang } from "@/i18n/dictionaries";
-import { pdfText } from "./helpers/pdf-text";
+import { pdfPages, pdfText } from "./helpers/pdf-text";
 
 // R-22 (owner decision 3B): every PDF speaks the requesting user's language and
 // shows Santo Domingo time. Text people wrote stays as written, and nothing
@@ -170,6 +170,16 @@ describe.each(["es", "en"] as Lang[])("PDFs in %s", (lang) => {
     expect(text).toContain("Avance constante.");
     const created = (await prisma.informe.findUniqueOrThrow({ where: { id: informeId } })).createdAt;
     expect(filename).toBe(`Torre-Bavaro-${lang === "es" ? "informe" : "report"}-${zonedDate(created)}.pdf`);
+  });
+});
+
+describe("partida report page numbers", () => {
+  it("numbers the page it is on instead of adding a blank one", async () => {
+    langMock.value = "es";
+    const res = await partidaReport(new Request("http://test/x"), { params: Promise.resolve({ id: partidaId }) });
+    const pages = await pdfPages(Buffer.from(await res.arrayBuffer()));
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toContain("Pagina 1 / 1");
   });
 });
 
