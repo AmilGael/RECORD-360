@@ -4,7 +4,7 @@
 
 **Answered 2026-12-05 and built.** Partidas have an optional due date, and an open one past it is listed. Every concluded partida with no signature made since its conclusion is listed until somebody signs it.
 
-**Open: which role must sign a concluded partida?** The answer to "should every concluded partida without a signature count as pending?" left the role blank. For now anyone who can open the obra sees the item, and anyone who could sign before can still sign; the first signature after the conclusion clears it for everybody. Should only one role (or several) be able to clear it, and should only those roles see it?
+**Answered 2026-12-05.** Anyone who could already sign may sign. No role is added or removed. The signature shows who did it: name, role in the viewer's language, and date. The first signature after the conclusion still clears the pending item for everybody.
 
 No per-item assignee exists either, so "assigned to me" means "on an obra I can open".
 

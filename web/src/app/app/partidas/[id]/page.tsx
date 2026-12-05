@@ -18,6 +18,7 @@ import { concludePartidaForm, reopenPartidaForm } from "@/app/actions/lifecycle"
 import { InlineActionForm } from "@/components/inline-action-form";
 import type { Role } from "@prisma/client";
 import { formatRecordTime } from "@/lib/format/datetime";
+import { signatureCaption } from "@/lib/format/role";
 import { dueDateIso, formatDueDate, isPastDue } from "@/lib/partida/due-date";
 import { BackButton } from "@/components/back-button";
 import { projectHrefWithParams } from "@/lib/project/space-links";
@@ -272,10 +273,7 @@ export default async function PartidaPage({
             {signatures.length === 0 && <p className="text-steel">{t.signatures.none}</p>}
             {signatures.map((s) => (
               <div key={s.id} style={{ marginBottom: 12, fontSize: "0.9rem" }}>
-                <div>
-                  <strong>{s.signerName}</strong> · {s.signerRole} ·{" "}
-                  {formatRecordTime(s.signedAt, lang)}
-                </div>
+                <div>{signatureCaption(s.signerName, s.signerRole, s.signedAt, lang)}</div>
                 {s.statement && <div className="text-steel" style={{ margin: "2px 0" }}>{s.statement}</div>}
                 <div className="kicker" style={{ color: "var(--steel)" }}>
                   {t.signatures.sealLabel} {s.seal.slice(0, 8)}…{s.seal.slice(-4)} · {t.signatures.boundTo}{" "}

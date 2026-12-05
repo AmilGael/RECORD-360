@@ -33,6 +33,8 @@ export type PartidaPreview = {
   canEdit: boolean;
   tags: string[];
   registros: PartidaPreviewRegistro[];
+  /** Newest first. The role is the stored enum; the view localizes it. */
+  signatures: { id: string; signerName: string; signerRole: string; signedAt: string }[];
 };
 
 /** Latest registro time per partida, one groupBy. Missing ids are absent from the map. */
@@ -83,7 +85,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
     ],
   };
 
-  const [registros, openRequestCount] = await Promise.all([
+  const [registros, openRequestCount, signatures] = await Promise.all([
     prisma.registro.findMany({
       where: { partidaId: partida.id },
       orderBy: [{ serverCreatedAt: "desc" }, { id: "desc" }],
@@ -100,6 +102,11 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       },
     }),
     prisma.changeRequest.count({ where: openWhere }),
+    prisma.signature.findMany({
+      where: { partidaId: partida.id },
+      orderBy: [{ signedAt: "desc" }, { id: "desc" }],
+      select: { id: true, signerName: true, signerRole: true, signedAt: true },
+    }),
   ]);
 
   const authorIds = [...new Set(registros.map((r) => r.authorId))];
@@ -139,6 +146,12 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       attachmentCount: r.attachments.length,
       firstImageUrl: r.attachments.find((a) => a.fileType === "IMAGE")?.url ?? null,
       hashPrefix: r.hash.slice(0, HASH_PREFIX_LEN),
+    })),
+    signatures: signatures.map((s) => ({
+      id: s.id,
+      signerName: s.signerName,
+      signerRole: s.signerRole,
+      signedAt: s.signedAt.toISOString(),
     })),
   };
 }

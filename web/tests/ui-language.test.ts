@@ -38,6 +38,7 @@ describe("R-22 category enums show as localized labels", () => {
         id: "p1", name: "N", projectId: "o1", segment: null, progressPct: 0, completedAt: null,
         registroCount: 1, openRequestCount: 0, canEdit: false, tags: [],
         registros: [{ id: "r1", category: "MATERIALES", text: "x", locationLabel: null, serverCreatedAt: "2026-10-01T12:00:00Z", authorName: null, firstImageUrl: null }],
+        signatures: [],
       } as never,
       canEdit: false, lang, t: { categories: t.composer.categories } as unknown as PanelCopy,
       formError: null, busy: false, offline: false, segments: [],

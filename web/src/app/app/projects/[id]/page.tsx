@@ -385,6 +385,7 @@ export default async function ProjectPage({
               rename: P.rename, move: P.move, moveTo: P.moveTo, ungrouped: P.ungrouped,
               tagsLabel: P.tagsLabel, categories: t.composer.categories,
               dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
+              signatures: t.signatures.title, noSignatures: t.signatures.none,
             }}
           />
         </div>

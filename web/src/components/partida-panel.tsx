@@ -6,6 +6,7 @@ import { Pin } from "@/components/icons";
 import { BloqueLabel } from "@/components/bloque-label";
 import { LocaleDateInput } from "@/components/locale-date-input";
 import { formatDueDate, isPastDue } from "@/lib/partida/due-date";
+import { signatureCaption } from "@/lib/format/role";
 
 export type PartidaPanelShell = {
   id: string;
@@ -40,6 +41,8 @@ export type PanelCopy = {
   dueDateLabel: string;
   dueLabel: string;
   overdue: string;
+  signatures: string;
+  noSignatures: string;
   /** Labels for the entry category enum, the same ones the composer offers. */
   categories: Record<string, string>;
 };
@@ -182,6 +185,17 @@ export function PartidaPanelView({
               </button>
             </form>
           </>
+        )}
+        {preview && (
+          <section className="panel-signatures" aria-label={t.signatures}>
+            <h3 className="kicker">{t.signatures}</h3>
+            {preview.signatures.length === 0 && <p className="text-steel">{t.noSignatures}</p>}
+            {preview.signatures.map((s) => (
+              <p key={s.id} className="panel-signature">
+                {signatureCaption(s.signerName, s.signerRole, new Date(s.signedAt), lang)}
+              </p>
+            ))}
+          </section>
         )}
         {showEdit && concluded && (
           <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 8 }}>
