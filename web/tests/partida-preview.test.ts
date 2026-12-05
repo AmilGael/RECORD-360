@@ -68,6 +68,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.signature.deleteMany({ where: { partidaId: { in: [partidaId, otherPartidaId, deletedId] } } });
   await prisma.attachment.deleteMany({ where: { registro: { partidaId: { in: [partidaId, otherPartidaId, deletedId] } } } });
   await prisma.registro.deleteMany({ where: { partidaId: { in: [partidaId, otherPartidaId, deletedId] } } });
   await prisma.changeRequestPartida.deleteMany({ where: { partidaId: { in: [partidaId, otherPartidaId] } } });
@@ -146,6 +147,12 @@ describe("getPartidaPreview", () => {
       data: {
         companyId, partidaId, signerId: managerId, signerName: "Gerente PV", signerRole: "MANAGER",
         chainHead: "", seal: "seal-new", signedAt: newer,
+      },
+    });
+    await prisma.signature.create({
+      data: {
+        companyId: otherCompanyId, partidaId, signerId: otherAdminId, signerName: "Otro Tenant", signerRole: "ADMIN",
+        chainHead: "", seal: "seal-other-tenant", signedAt: new Date("2026-07-01T00:00:00Z"),
       },
     });
     const preview = await getPartidaPreview(asUser(managerId, "MANAGER"), partidaId);

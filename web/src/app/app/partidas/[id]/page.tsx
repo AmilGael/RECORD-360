@@ -74,7 +74,7 @@ export default async function PartidaPage({
     ? await prisma.user.findMany({ where: { id: { in: authorIds }, companyId }, select: { id: true, name: true } })
     : [];
   const authorMap = new Map(authors.map((a) => [a.id, a.name]));
-  const signatures = await prisma.signature.findMany({ where: { partidaId: id }, orderBy: { signedAt: "desc" } });
+  const signatures = await prisma.signature.findMany({ where: { partidaId: id, companyId }, orderBy: { signedAt: "desc" } });
   const canEditStructure = isAdmin || partida.project.assignments.some((a) => a.userId === sessionUser.id);
   const locationLabels = partida.project.locations.map((l) => l.label);
   // Look up correction/reply targets via dedicated queries (page-independent).

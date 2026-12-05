@@ -310,7 +310,11 @@ export async function createUser(formData: FormData) {
       data: { email, name, role: submitted as Role, companyId },
     });
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new UserError("emailTaken");
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      // Only confirm an existing account if it belongs to the caller's company.
+      const existingInCompany = await prisma.user.findFirst({ where: { email, companyId }, select: { id: true } });
+      throw new UserError(existingInCompany ? "emailTaken" : "emailUnavailable");
+    }
     throw e;
   }
 

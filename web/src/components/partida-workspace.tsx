@@ -289,6 +289,7 @@ export function PartidaWorkspace({
             preview={optPreview}
             canEdit={canEdit}
             lang={lang}
+            nowMs={nowMs}
             t={panelT}
             formError={formError}
             busy={busy}

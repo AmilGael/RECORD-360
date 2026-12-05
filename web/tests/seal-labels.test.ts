@@ -25,7 +25,7 @@ describe("record card seal", () => {
     expect(html).not.toMatch(/ab13b429…|cd57ef01…/);
     expect(html).toContain(dictionaries[lang].record.sealImmutable);
     expect(html).toContain('aria-expanded="false"');
-    for (const value of [HASH, TARGET]) expect(html).toMatch(new RegExp(`hidden="">${value}<`));
+    for (const value of [HASH, TARGET]) expect(html).toMatch(new RegExp(`hidden=""><span class="seal-digest">${value}<`));
   });
 
   it("has the label in both languages", () => {

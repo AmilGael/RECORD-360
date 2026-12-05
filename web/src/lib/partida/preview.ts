@@ -103,7 +103,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
     }),
     prisma.changeRequest.count({ where: openWhere }),
     prisma.signature.findMany({
-      where: { partidaId: partida.id },
+      where: { partidaId: partida.id, companyId: user.companyId },
       orderBy: [{ signedAt: "desc" }, { id: "desc" }],
       select: { id: true, signerName: true, signerRole: true, signedAt: true },
     }),

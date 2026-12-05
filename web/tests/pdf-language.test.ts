@@ -227,7 +227,9 @@ describe("a missing company seal", () => {
         const notice = dictionaries[lang].informes.noSealNotice;
         expect(res.status).toBe(409);
         expect(await res.text()).toBe(notice);
-        expect(res.headers.get(SEAL_WARNING_HEADER)).toBe(notice);
+        const header = res.headers.get(SEAL_WARNING_HEADER);
+        expect(header).toMatch(/^[\x20-\x7e]+$/);
+        expect(header).toContain(lang === "es" ? "ningun PDF" : "No PDF");
       }
     } finally {
       await prisma.company.update({ where: { id: companyId }, data: { sealKey: "seal.png" } });

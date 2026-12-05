@@ -58,6 +58,7 @@ export function PartidaPanelView({
   preview,
   canEdit,
   lang,
+  nowMs,
   t,
   formError,
   busy,
@@ -75,6 +76,8 @@ export function PartidaPanelView({
   preview: PartidaPreview | null;
   canEdit: boolean;
   lang: Lang;
+  /** Server clock for overdue checks so SSR and client hydration agree across midnight. */
+  nowMs?: number;
   t: PanelCopy;
   formError: string | null;
   busy: boolean;
@@ -97,6 +100,7 @@ export function PartidaPanelView({
   const concluded = Boolean(completedAt);
   // A cleared date is null on the preview, so don't fall back to the row's.
   const dueDate = preview ? preview.dueDate : shell.dueDate;
+  const now = nowMs !== undefined ? new Date(nowMs) : undefined;
   const showEdit = canEdit;
 
   return (
@@ -110,7 +114,7 @@ export function PartidaPanelView({
         {dueDate && (
           <p className="partida-due mono">
             {t.dueLabel}: {formatDueDate(dueDate, lang)}
-            {!concluded && isPastDue(dueDate) && <span className="pending-status is-overdue">{t.overdue}</span>}
+            {!concluded && isPastDue(dueDate, now) && <span className="pending-status is-overdue">{t.overdue}</span>}
           </p>
         )}
         <div className="panel-progress-track" aria-hidden="true">

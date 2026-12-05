@@ -189,9 +189,10 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .seal-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .raphel-app .seal-hash {
   font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--ink-soft);
-  overflow-wrap: anywhere; user-select: all; max-width: 100%;
+  overflow-wrap: anywhere; max-width: 100%;
 }
 .raphel-app .seal-hash[hidden] { display: none; }
+.raphel-app .seal-digest { user-select: all; }
 .raphel-app .seal-extra { display: block; margin-top: 4px; }
 @media (pointer: coarse) { .raphel-app .seal-chip { min-width: 44px; min-height: 44px; } }
 .raphel-app .cr-link { display: block; color: inherit; text-decoration: none; }
@@ -330,6 +331,13 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .workspace-list { max-height: none; overflow: visible; border-right: 0; }
 .raphel-app .workspace-list .tree-filter { position: static; }
 .raphel-app .partida-preview-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.raphel-app .panel-signatures {
+  margin: 12px 0; padding-top: 10px; border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.raphel-app .panel-signatures .kicker { margin: 0 0 2px; }
+.raphel-app .panel-signatures .text-steel { margin: 0; font-size: 0.84rem; }
+.raphel-app .panel-signature { margin: 0; font-size: 0.84rem; color: var(--ink-soft); }
 
 /* ---------- cuaderno beside the grid (bloque view) ---------- */
 .raphel-app .block-main { min-width: 0; }

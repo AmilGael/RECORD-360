@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useActionState, useId, useRef, useState, type ReactNode } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import type { FormError } from "@/lib/errors/form-result";
 
@@ -7,6 +7,34 @@ type ConfirmAction = (
   prev: FormError | null,
   formData: FormData,
 ) => Promise<FormError | null | void> | FormError | null | void;
+
+export type ConfirmDialogState = { error: string; session: number } | null;
+
+/** Only show an error returned for the dialog's current open session. */
+export function visibleDialogError(state: ConfirmDialogState, session: number): string | null {
+  return state && state.session === session ? state.error : null;
+}
+
+/**
+ * Run a confirmation action bound to the current dialog open session.
+ * Closes directly on success (even for synchronous/fast local actions where
+ * `pending` never commits a render) and ignores completions from an older
+ * session if the user cancelled and reopened.
+ */
+export async function runConfirmAction(
+  action: ConfirmAction,
+  prev: ConfirmDialogState,
+  formData: FormData,
+  getSession: () => number,
+  onSuccessClose: () => void,
+): Promise<ConfirmDialogState> {
+  const activeSession = getSession();
+  const prevError = visibleDialogError(prev, activeSession);
+  const result = await action(prevError ? { error: prevError } : null, formData);
+  if (result?.error) return { error: result.error, session: activeSession };
+  if (getSession() === activeSession) onSuccessClose();
+  return null;
+}
 
 /**
  * A button that asks before it acts. The action runs only from the dialog's
@@ -29,32 +57,45 @@ export function ConfirmDialog({
   typedConfirmation?: { label: string; value: string };
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const submitted = useRef(false);
+  const sessionRef = useRef(0);
+  const [session, setSession] = useState(0);
   const [typed, setTyped] = useState("");
-  const [state, formAction, pending] = useActionState(async (prev: FormError | null, formData: FormData) => {
-    const result = await action(prev, formData);
-    return result ?? null;
-  }, null);
+  const [state, formAction] = useActionState(
+    (prev: ConfirmDialogState, formData: FormData) =>
+      runConfirmAction(action, prev, formData, () => sessionRef.current, () => dialog.current?.close()),
+    null,
+  );
   const canConfirm = !typedConfirmation || typed.trim().toLowerCase() === typedConfirmation.value.toLowerCase();
+  const error = visibleDialogError(state, session);
   const titleId = useId();
   const bodyId = useId();
 
-  useEffect(() => {
-    if (pending) submitted.current = true;
-  }, [pending]);
-  useEffect(() => {
-    if (!pending && submitted.current) {
-      submitted.current = false;
-      if (!state?.error) dialog.current?.close();
-    }
-  }, [pending, state]);
+  const advanceSession = () => {
+    sessionRef.current += 1;
+    setSession(sessionRef.current);
+    setTyped("");
+  };
 
   return (
     <>
-      <button type="button" className={triggerClassName} aria-haspopup="dialog" onClick={() => { setTyped(""); dialog.current?.showModal(); }}>
+      <button
+        type="button"
+        className={triggerClassName}
+        aria-haspopup="dialog"
+        onClick={() => {
+          advanceSession();
+          dialog.current?.showModal();
+        }}
+      >
         {trigger}
       </button>
-      <dialog ref={dialog} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={bodyId}>
+      <dialog
+        ref={dialog}
+        className="confirm-dialog"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        onClose={advanceSession}
+      >
         <h2 id={titleId}>{title}</h2>
         <p id={bodyId}>{body}</p>
         <form action={formAction} onSubmit={(event) => { if (!canConfirm) event.preventDefault(); }}>
@@ -65,7 +106,7 @@ export function ConfirmDialog({
               <input className="input" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" />
             </label>
           )}
-          {state?.error && <p role="alert" className="form-error">{state.error}</p>}
+          {error && <p role="alert" className="form-error">{error}</p>}
           <button type="button" className="btn btn-ghost" autoFocus onClick={() => dialog.current?.close()}>{cancelLabel}</button>
           <SubmitButton className="btn btn-accent" disabled={!canConfirm}>{confirmLabel}</SubmitButton>
         </form>

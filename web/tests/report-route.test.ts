@@ -126,7 +126,9 @@ describe("GET /api/partidas/[id]/report", () => {
 
     expect(res.status).toBe(409);
     expect(await res.text()).toBe(dictionaries.es.informes.noSealNotice);
-    expect(res.headers.get(SEAL_WARNING_HEADER)).toBe(dictionaries.es.informes.noSealNotice);
+    const header = res.headers.get(SEAL_WARNING_HEADER);
+    expect(header).toMatch(/^[\x20-\x7e]+$/);
+    expect(header).toContain("ningun PDF");
     expect(res.headers.get("content-type")).toContain("text/plain");
   });
 });

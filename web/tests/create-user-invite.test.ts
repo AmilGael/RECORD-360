@@ -47,6 +47,16 @@ describe("createUser (invite via activation link)", () => {
     expect(await rejectedText(createUser(fd({ name: "Again", email: `${tag}-dup@x.com`, role: "RESIDENT" })))).toMatch(/correo/i);
   });
 
+  it("does not confirm an account exists when the email belongs to another company", async () => {
+    const otherCo = await prisma.company.create({ data: { name: `${tag}-other-${Math.random()}` } });
+    const otherEmail = `${tag}-other-tenant@x.com`;
+    await prisma.user.create({
+      data: { email: otherEmail, name: "Other", role: Role.RESIDENT, companyId: otherCo.id, passwordHash: "x" },
+    });
+    const msg = await rejectedText(createUser(fd({ name: "Probe", email: otherEmail, role: "RESIDENT" })));
+    expect(msg).not.toMatch(/ya tiene una cuenta|already has an account/i);
+  });
+
   it("rejects an attempt to create a SUPERADMIN (privilege escalation)", async () => {
     await expect(createUser(fd({ name: "Esc", email: `${tag}-esc@x.com`, role: "SUPERADMIN" }))).rejects.toThrow();
     expect(await prisma.user.findUnique({ where: { email: `${tag}-esc@x.com` } })).toBeNull();

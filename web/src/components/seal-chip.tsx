@@ -33,7 +33,14 @@ export function SealChip({
         <Check size={14} />
         {label}
       </button>
-      <span id={hashId} className={names.value} hidden={!open}>{hash}{extra && <span className="seal-extra">{extra.label}: {extra.value}</span>}</span>
+      <span id={hashId} className={names.value} hidden={!open}>
+        <span className="seal-digest">{hash}</span>
+        {extra && (
+          <span className="seal-extra">
+            {extra.label}: <span className="seal-digest">{extra.value}</span>
+          </span>
+        )}
+      </span>
     </span>
   );
 }
