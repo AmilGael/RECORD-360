@@ -17,7 +17,7 @@ for (const lang of ["es", "en"] as const) {
       await follow(page, startsWith(BLOQUE));
       await selectPartida(page, PARTIDA);
       const panel = page.getByRole("dialog", { name: PARTIDA });
-      await expect(panel.getByRole("heading")).toHaveCSS("-webkit-line-clamp", "2");
+      await expect(panel.getByRole("heading", { level: 2 })).toHaveCSS("-webkit-line-clamp", "2");
       if (phone) {
         const edit = await panel.getByText(t.project.editPartida, { exact: true }).boundingBox();
         expect(edit?.height).toBeGreaterThanOrEqual(44);
