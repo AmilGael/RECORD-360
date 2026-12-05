@@ -79,24 +79,43 @@ export function overduePartidaWhere(user: SessionUser, now: Date = new Date()): 
 }
 
 /**
- * Concluded partidas with no signature made at or after their conclusion, so
- * reopening and concluding again asks for a new one. Anyone who can open the
- * obra sees them: the owner has not said which role must sign. Archived
- * partidas and archived obras are left out. Raw SQL because the comparison is
- * between columns of two tables.
+ * FROM and WHERE of the concluded partidas with no signature made at or after
+ * their conclusion, so reopening and concluding again asks for a new one.
+ * Anyone who can open the obra sees them: the owner has not said which role
+ * must sign. Archived partidas and archived obras are left out. Raw SQL because
+ * the comparison is between columns of two tables. Null when the user has no
+ * obra. The obra ids travel as one array, so they never reach the bind limit.
  */
-export async function unsignedConcludedPartidaIds(user: SessionUser, projectId?: string): Promise<string[]> {
+async function unsignedConcludedSql(user: SessionUser, projectId?: string): Promise<Prisma.Sql | null> {
   const projects = await prisma.project.findMany({
-    where: { AND: [projectAccessWhere(user), { archivedAt: null }, ...(projectId ? [{ id: projectId }] : [])] },
+    where: { AND: [projectAccessWhere(user), ...(projectId ? [{ id: projectId }] : [])] },
     select: { id: true },
   });
-  if (projects.length === 0) return [];
-  const rows = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT p."id" FROM "Partida" p
-    WHERE p."projectId" IN (${Prisma.join(projects.map((x) => x.id))})
+  if (projects.length === 0) return null;
+  return Prisma.sql`
+    FROM "Partida" p
+    JOIN "Project" pr ON pr."id" = p."projectId" AND pr."archivedAt" IS NULL
+    WHERE p."projectId" = ANY(${projects.map((x) => x.id)})
       AND p."deletedAt" IS NULL AND p."completedAt" IS NOT NULL
       AND NOT EXISTS (
         SELECT 1 FROM "Signature" s WHERE s."partidaId" = p."id" AND s."signedAt" >= p."completedAt"
       )`;
-  return rows.map((r) => r.id);
+}
+
+/** How many wait for a signature, counted by the database (every /app page asks). */
+export async function countUnsignedConcluded(user: SessionUser): Promise<number> {
+  const from = await unsignedConcludedSql(user);
+  if (!from) return 0;
+  const [{ count }] = await prisma.$queryRaw<{ count: number }[]>`SELECT COUNT(*)::int AS "count" ${from}`;
+  return count;
+}
+
+export type UnsignedConcluded = { id: string; name: string; completedAt: Date; projectId: string; projectName: string };
+
+/** The same partidas, read in one statement so completedAt is always the one that matched. */
+export async function listUnsignedConcluded(user: SessionUser, projectId?: string): Promise<UnsignedConcluded[]> {
+  const from = await unsignedConcludedSql(user, projectId);
+  if (!from) return [];
+  return prisma.$queryRaw<UnsignedConcluded[]>`
+    SELECT p."id", p."name", p."completedAt", p."projectId", pr."name" AS "projectName" ${from}`;
 }

@@ -137,6 +137,8 @@ model Partida {
   createdAt      DateTime               @default(now())
 
   @@index([segmentId])
+  @@index([projectId, completedAt])
+  @@index([projectId, dueDate])
 }
 
 model Segment {

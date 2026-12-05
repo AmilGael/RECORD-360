@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
@@ -174,5 +174,57 @@ describe("conclude, sign, reopen, conclude again", () => {
     await signPartida(fd({ partidaId: p.id, password: PASSWORD }));
     expect(await waiting()).toEqual([]);
     expect(await prisma.signature.count({ where: { partidaId: p.id } })).toBe(2);
+  });
+});
+
+describe("how the queue reads signatures", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Every raw query's rows, with an optional change made right after the first one. */
+  function watchRaw(afterFirst?: () => Promise<unknown>) {
+    const original = prisma.$queryRaw.bind(prisma) as (...args: unknown[]) => Promise<unknown[]>;
+    const results: unknown[][] = [];
+    vi.spyOn(prisma, "$queryRaw").mockImplementation((async (...args: unknown[]) => {
+      const rows = await original(...args);
+      if (results.push(rows) === 1) await afterFirst?.();
+      return rows;
+    }) as never);
+    return results;
+  }
+  const concluded = (names: string[]) =>
+    Promise.all(names.map((name, i) => partida(name, { completedAt: new Date(Date.now() - (i + 1) * 1000) })));
+
+  it("counts in the database without fetching a row per partida", async () => {
+    await concluded(["A", "B", "C"]);
+    const results = watchRaw();
+    const findMany = vi.spyOn(prisma.partida, "findMany");
+    expect(await countPendingItems(admin())).toBe(3);
+    expect(results.map((r) => r.length)).toEqual([1]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it("lists them with one query, so a partida reopened meanwhile cannot break the page", async () => {
+    await concluded(["Reabierta", "Quieta"]);
+    watchRaw(() => prisma.partida.updateMany({ where: { projectId, name: "Reabierta" }, data: { completedAt: null } }));
+    const items = await waiting();
+    expect(items.map((i) => i.title)).toEqual(["Reabierta", "Quieta"]);
+    for (const item of items) expect(item.concludedAt).toBeInstanceOf(Date);
+  });
+
+  it("does not read them when the filters would drop every one", async () => {
+    await concluded(["Filtrada"]);
+    const results = watchRaw();
+    expect(await loadPendingItems(admin(), { onlyOverdue: true })).toEqual([]);
+    expect(await loadPendingItems(admin(), { severity: "CRITICAL" })).toEqual([]);
+    expect(results).toEqual([]);
+    expect((await loadPendingItems(admin(), { severity: "IMPORTANT" })).map((i) => i.title)).toEqual(["Filtrada"]);
+  });
+
+  it("has an index for the open, concluded and due-date reads", async () => {
+    const rows = await prisma.$queryRaw<{ indexname: string }[]>`
+      SELECT indexname FROM pg_indexes WHERE tablename = 'Partida'`;
+    expect(rows.map((r) => r.indexname)).toEqual(
+      expect.arrayContaining(["Partida_projectId_completedAt_idx", "Partida_projectId_dueDate_idx"]),
+    );
   });
 });
