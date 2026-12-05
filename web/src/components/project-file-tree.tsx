@@ -16,6 +16,7 @@ export type PartidaTreeRow = {
   progressPct: number;
   segmentId?: string | null;
   completedAt?: string | null;
+  dueDate?: string | null;
   tags?: { tag: { name: string } }[];
   lastActivityAt?: string | null;
   recordCount?: number;
@@ -33,6 +34,7 @@ type TreeT = {
   concluded: string; aging7: string; aging14: string; noActivity: string;
   recordsOne: string; recordsMany: string; statusNotStarted: string; statusInProgress: string;
   newPartidaButton: string; close: string;
+  dueDateLabel: string; dueLabel: string; overdue: string;
 };
 
 type ActiveBlock = { id: string; name: string; closedAt: Date | string | null } | null;
@@ -115,7 +117,8 @@ export function ProjectFileTree({
     <NewPartidaSheet
       projectId={projectId}
       segmentName={activeBlock?.name ?? null}
-      t={{ newPartidaButton: t.newPartidaButton, newPartida: t.newPartida, add: t.add, close: t.close }}
+      lang={lang}
+      t={{ newPartidaButton: t.newPartidaButton, newPartida: t.newPartida, add: t.add, close: t.close, dueDateLabel: t.dueDateLabel }}
     />
   );
 
@@ -164,6 +167,7 @@ export function ProjectFileTree({
             recordsOne: t.recordsOne, recordsMany: t.recordsMany, noActivity: t.noActivity,
             statusNotStarted: t.statusNotStarted, statusInProgress: t.statusInProgress, statusConcluded: t.concluded,
             aging7: t.aging7, aging14: t.aging14,
+            dueLabel: t.dueLabel, overdue: t.overdue,
           }}
         />
       )}

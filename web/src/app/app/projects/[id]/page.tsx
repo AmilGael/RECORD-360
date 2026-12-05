@@ -5,6 +5,7 @@ import { getDict } from "@/i18n/server";
 import { PartidaWorkspace } from "@/components/partida-workspace";
 import { CambiosList } from "@/components/cambios-list";
 import { formatDate } from "@/lib/format/datetime";
+import { dueDateIso } from "@/lib/partida/due-date";
 import { projectProgress } from "@/lib/project/progress";
 import { filterPartidaGroups } from "@/lib/project/partida-filter";
 import { JumpLink } from "@/components/jump-link";
@@ -158,12 +159,13 @@ export default async function ProjectPage({
           .then((rows) => new Map(rows.map((r) => [r.partidaId, r._count._all]))),
       ])
     : [new Map<string, string>(), new Map<string, number>()];
-  const toTreeRow = (p: { id: string; name: string; progressPct: number; segmentId?: string | null; completedAt: Date | null; tags: { tag: { name: string } }[] }) => ({
+  const toTreeRow = (p: { id: string; name: string; progressPct: number; segmentId?: string | null; completedAt: Date | null; dueDate: Date | null; tags: { tag: { name: string } }[] }) => ({
     id: p.id,
     name: p.name,
     progressPct: p.progressPct,
     segmentId: p.segmentId,
     completedAt: p.completedAt ? p.completedAt.toISOString() : null,
+    dueDate: dueDateIso(p.dueDate),
     tags: p.tags,
     lastActivityAt: lastActivity.get(p.id) ?? null,
     recordCount: recordCounts.get(p.id) ?? 0,
@@ -371,6 +373,7 @@ export default async function ProjectPage({
               emptyBlockTitle: P.emptyBlockTitle, emptyBlockHint: P.emptyBlockHint,
               emptyBlockViewerHint: P.emptyBlockViewerHint, emptyBlockBack: P.emptyBlockBack,
               concluded: t.lifecycle.concluded, aging7: P.aging7, aging14: P.aging14, noActivity: P.noActivity,
+              dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
             }}
             panelT={{
               empty: P.summaryEmpty, noEntries: P.summaryNoEntries,
@@ -381,6 +384,7 @@ export default async function ProjectPage({
               concluded: t.lifecycle.concluded, concludedOn: t.lifecycle.concludedOn,
               rename: P.rename, move: P.move, moveTo: P.moveTo, ungrouped: P.ungrouped,
               tagsLabel: P.tagsLabel, categories: t.composer.categories,
+              dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
             }}
           />
         </div>

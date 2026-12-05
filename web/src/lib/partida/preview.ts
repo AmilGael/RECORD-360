@@ -1,6 +1,7 @@
 import type { SessionUser } from "@/lib/authz/projects";
 import { hasCompanyWideAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { prisma } from "@/lib/db";
+import { dueDateIso } from "@/lib/partida/due-date";
 
 const TEXT_LIMIT = 280;
 const HASH_PREFIX_LEN = 8;
@@ -25,6 +26,8 @@ export type PartidaPreview = {
   segment: { id: string; name: string; closedAt: string | null } | null;
   progressPct: number;
   completedAt: string | null;
+  /** "YYYY-MM-DD" or null. */
+  dueDate: string | null;
   registroCount: number;
   openRequestCount: number;
   canEdit: boolean;
@@ -57,6 +60,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       segmentId: true,
       progressPct: true,
       completedAt: true,
+      dueDate: true,
       segment: { select: { id: true, name: true, closedAt: true } },
       tags: { select: { tag: { select: { name: true } } } },
       _count: { select: { registros: true } },
@@ -120,6 +124,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       : null,
     progressPct: partida.progressPct,
     completedAt: partida.completedAt?.toISOString() ?? null,
+    dueDate: dueDateIso(partida.dueDate),
     registroCount: partida._count.registros,
     openRequestCount,
     canEdit,

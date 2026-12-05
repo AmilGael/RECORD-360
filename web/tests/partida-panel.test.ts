@@ -33,6 +33,9 @@ function panelT(): PanelCopy {
     moveTo: P.moveTo,
     ungrouped: P.ungrouped,
     tagsLabel: P.tagsLabel,
+    dueDateLabel: P.dueDateLabel,
+    dueLabel: dictionaries.es.pendingWork.dueLabel,
+    overdue: dictionaries.es.pendingWork.overdue,
     categories: dictionaries.es.composer.categories,
   };
 }
@@ -42,6 +45,7 @@ const shell = {
   name: "Losa N3",
   progressPct: 40,
   completedAt: null as string | null,
+  dueDate: null as string | null,
   tags: [] as string[],
   segmentName: "Cocina",
   segmentClosedAt: null as string | null,
@@ -54,6 +58,7 @@ const preview: PartidaPreview = {
   segment: { id: "s1", name: "Cocina", closedAt: null },
   progressPct: 40,
   completedAt: null,
+  dueDate: null,
   registroCount: 0,
   openRequestCount: 0,
   canEdit: false,
@@ -81,6 +86,7 @@ function render(canEdit: boolean, extra?: { completedAt?: string | null; segment
     onRename: noop,
     onMove: noop,
     onTags: noop,
+    onDueDate: noop,
   }) as ReactNode);
 }
 

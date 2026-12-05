@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/submit-button";
 export type PendingRow = {
   id: string;
   content: ReactNode;
-  action: { kind: "resolve"; registroId: string } | { kind: "link"; href: string };
+  action: { kind: "resolve"; registroId: string } | { kind: "link"; href: string; label: string };
 };
 
 const rowButtonStyle = { fontSize: "0.76rem", padding: "0.3rem 0.65rem", whiteSpace: "nowrap", flexShrink: 0 } as const;
@@ -26,7 +26,7 @@ export function PendingList({
   rows: PendingRow[];
   /** Shown when nothing is left, including after the last row is resolved. */
   empty: ReactNode;
-  labels: { resolve: string; viewRequest: string; resolveError: string };
+  labels: { resolve: string; resolveError: string };
 }) {
   const [visible, hideRow] = useOptimistic(rows, (current, id: string) => current.filter((r) => r.id !== id));
   const [failedId, setFailedId] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export function PendingList({
             </form>
           ) : (
             <Link href={row.action.href} className="btn btn-ghost" style={rowButtonStyle}>
-              {labels.viewRequest}
+              {row.action.label}
             </Link>
           )}
         </div>

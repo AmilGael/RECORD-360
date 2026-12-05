@@ -5,6 +5,7 @@ export type PartidaCardGridT = {
   recordsOne: string; recordsMany: string; noActivity: string;
   statusNotStarted: string; statusInProgress: string; statusConcluded: string;
   aging7: string; aging14: string;
+  dueLabel: string; overdue: string;
 };
 
 const STATUS_CLASS = { concluded: "is-concluded", inProgress: "is-active", notStarted: "" } as const;
@@ -61,6 +62,8 @@ export function PartidaCardGrid({
                       {c.aging === "aging14" ? t.aging14 : t.aging7}
                     </span>
                   )}
+                  {c.due && <span className="mono partida-card-due">{t.dueLabel}: {c.due.date}</span>}
+                  {c.due?.overdue && <span className="pending-status is-overdue">{t.overdue}</span>}
                   {c.tags.map((name) => <span key={name} className="chip">{name}</span>)}
                 </span>
               </span>

@@ -4,12 +4,15 @@ import type { PartidaPreview } from "@/lib/partida/preview";
 import { formatRecordTime } from "@/lib/format/datetime";
 import { Pin } from "@/components/icons";
 import { BloqueLabel } from "@/components/bloque-label";
+import { LocaleDateInput } from "@/components/locale-date-input";
+import { formatDueDate, isPastDue } from "@/lib/partida/due-date";
 
 export type PartidaPanelShell = {
   id: string;
   name: string;
   progressPct: number;
   completedAt: string | null;
+  dueDate: string | null;
   tags: string[];
   segmentName: string | null;
   segmentClosedAt: string | null;
@@ -34,6 +37,9 @@ export type PanelCopy = {
   moveTo: string;
   ungrouped: string;
   tagsLabel: string;
+  dueDateLabel: string;
+  dueLabel: string;
+  overdue: string;
   /** Labels for the entry category enum, the same ones the composer offers. */
   categories: Record<string, string>;
 };
@@ -60,6 +66,7 @@ export function PartidaPanelView({
   onRename,
   onMove,
   onTags,
+  onDueDate,
 }: {
   shell: PartidaPanelShell;
   preview: PartidaPreview | null;
@@ -76,6 +83,7 @@ export function PartidaPanelView({
   onRename: (partidaId: string, name: string) => void;
   onMove: (partidaId: string, segmentId: string) => void;
   onTags: (partidaId: string, tags: string) => void;
+  onDueDate: (partidaId: string, dueDate: string) => void;
 }) {
   const name = preview?.name ?? shell.name;
   const progressPct = preview?.progressPct ?? shell.progressPct;
@@ -84,6 +92,8 @@ export function PartidaPanelView({
   const segmentName = preview?.segment?.name ?? shell.segmentName;
   const segmentClosed = Boolean(preview?.segment?.closedAt ?? shell.segmentClosedAt);
   const concluded = Boolean(completedAt);
+  // A cleared date is null on the preview, so don't fall back to the row's.
+  const dueDate = preview ? preview.dueDate : shell.dueDate;
   const showEdit = canEdit;
 
   return (
@@ -94,6 +104,12 @@ export function PartidaPanelView({
             ? <span className="state-badge is-concluded">{t.concluded}</span>
             : <span className="state-badge is-active">{progressPct}%</span>}
         </div>
+        {dueDate && (
+          <p className="partida-due mono">
+            {t.dueLabel}: {formatDueDate(dueDate, lang)}
+            {!concluded && isPastDue(dueDate) && <span className="pending-status is-overdue">{t.overdue}</span>}
+          </p>
+        )}
         <div className="panel-progress-track" aria-hidden="true">
           <i className={`panel-progress-band${concluded ? " is-done" : ""}`} style={{ width: `${Math.min(Math.max(progressPct, 0), 100)}%` }} />
         </div>
@@ -202,6 +218,23 @@ export function PartidaPanelView({
             >
               <label className="form-label" htmlFor={`rename-${shell.id}`}>{t.rename}</label>
               <input id={`rename-${shell.id}`} name="name" defaultValue={name} required className="input" key={`name-${shell.id}-${name}`} />
+              <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
+            </form>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onDueDate(shell.id, String(new FormData(e.currentTarget).get("dueDate") ?? ""));
+              }}
+            >
+              <label className="form-label" htmlFor={`due-${shell.id}`}>{t.dueDateLabel}</label>
+              <LocaleDateInput
+                id={`due-${shell.id}`}
+                name="dueDate"
+                lang={lang}
+                defaultValue={dueDate ?? ""}
+                className="input"
+                key={`due-${shell.id}-${dueDate ?? ""}`}
+              />
               <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
             </form>
             <form

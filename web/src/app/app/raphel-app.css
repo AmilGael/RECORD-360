@@ -618,3 +618,8 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
   .raphel-app .app-sidebar { top: calc(76px + var(--offline-sync-bar-height, 0px)); }
   .raphel-app .offline-sync-inner { padding-inline: 28px; }
 }
+
+/* A partida's due date, on its card, panel and page. */
+.raphel-app .partida-due { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.75rem; margin: 0 0 8px; }
+.raphel-app dd.partida-due { font-size: inherit; margin: 2px 0 0; }
+.raphel-app .partida-card-due { font-size: 0.75rem; color: var(--steel); }

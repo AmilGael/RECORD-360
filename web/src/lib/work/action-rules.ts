@@ -2,6 +2,7 @@
 // Pendientes and the obras list all read it from here.
 import { Prisma, type NotificationSeverity } from "@prisma/client";
 import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
+import { todayAsStoredDate } from "@/lib/partida/due-date";
 import { LEGACY_TYPE_ALIASES, type EventKey } from "@/lib/notifications/events";
 
 export type Lane = "action" | "activity";
@@ -61,4 +62,17 @@ export function openRequestWhere(user: SessionUser): Prisma.ChangeRequestWhereIn
 /** Registro reminders nobody has resolved, on the obras this user can open. */
 export function openReminderWhere(user: SessionUser): Prisma.RegistroWhereInput {
   return { reminderDueAt: { not: null }, reminderResolvedAt: null, partida: { deletedAt: null, project: projectAccessWhere(user) } };
+}
+
+/**
+ * Open partidas whose due date is before today (app clock). Archived partidas
+ * (deletedAt) and partidas of archived obras are not waiting on anyone.
+ */
+export function overduePartidaWhere(user: SessionUser, now: Date = new Date()): Prisma.PartidaWhereInput {
+  return {
+    deletedAt: null,
+    completedAt: null,
+    dueDate: { lt: todayAsStoredDate(now) },
+    project: { AND: [projectAccessWhere(user), { archivedAt: null }] },
+  };
 }

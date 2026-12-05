@@ -5,6 +5,8 @@ import type { FormError } from "@/lib/errors/form-result";
 import { CreateSheet } from "@/components/create-sheet";
 import { SubmitButton } from "@/components/submit-button";
 import { Plus } from "@/components/icons";
+import { LocaleDateInput } from "@/components/locale-date-input";
+import type { Lang } from "@/i18n/dictionaries";
 
 type FormAction = (prev: FormError | null, formData: FormData) => Promise<FormError | null>;
 
@@ -59,12 +61,14 @@ export function NewBloqueSheet({ projectId, t, triggerClassName = "card new-bloq
 }
 
 /** "Nueva partida" in the bloque workspace; the partida goes into `segmentName` when given. */
-export function NewPartidaSheet({ projectId, segmentName, t }: {
+export function NewPartidaSheet({ projectId, segmentName, lang, t }: {
   projectId: string;
   segmentName: string | null;
-  t: { newPartidaButton: string; newPartida: string; add: string; close: string };
+  lang: Lang;
+  t: { newPartidaButton: string; newPartida: string; add: string; close: string; dueDateLabel: string };
 }) {
   const nameId = useId();
+  const dueId = useId();
   return (
     <CreateSheet label={t.newPartidaButton} closeLabel={t.close} triggerIcon={<Plus size={12} />}>
       {(close) => (
@@ -73,6 +77,8 @@ export function NewPartidaSheet({ projectId, segmentName, t }: {
           {segmentName && <input type="hidden" name="segment" value={segmentName} />}
           <label className="form-label" htmlFor={nameId}>{t.newPartida}</label>
           <input id={nameId} name="name" placeholder={t.newPartida} required className="input" />
+          <label className="form-label" htmlFor={dueId}>{t.dueDateLabel}</label>
+          <LocaleDateInput id={dueId} name="dueDate" lang={lang} className="input" />
           <SubmitButton className="btn btn-accent" style={{ justifySelf: "start" }}>{t.add}</SubmitButton>
         </SheetCreateForm>
       )}

@@ -33,7 +33,7 @@ describe("R-22 category enums show as localized labels", () => {
   it.each(["es", "en"] as Lang[])("in the work item panel (%s)", (lang) => {
     const t = dictionaries[lang];
     const html = renderToStaticMarkup(createElement(PartidaPanelView, {
-      shell: { id: "p1", name: "N", progressPct: 0, completedAt: null, tags: [], segmentName: null, segmentClosedAt: null },
+      shell: { id: "p1", name: "N", progressPct: 0, completedAt: null, tags: [], dueDate: null, segmentName: null, segmentClosedAt: null },
       preview: {
         id: "p1", name: "N", projectId: "o1", segment: null, progressPct: 0, completedAt: null,
         registroCount: 1, openRequestCount: 0, canEdit: false, tags: [],
@@ -41,7 +41,7 @@ describe("R-22 category enums show as localized labels", () => {
       } as never,
       canEdit: false, lang, t: { categories: t.composer.categories } as unknown as PanelCopy,
       formError: null, busy: false, offline: false, segments: [],
-      onProgress() {}, onConclude() {}, onReopen() {}, onRename() {}, onMove() {}, onTags() {},
+      onProgress() {}, onConclude() {}, onReopen() {}, onRename() {}, onMove() {}, onTags() {}, onDueDate() {},
     }));
     expect(html).toContain(t.composer.categories.MATERIALES);
     expect(html).not.toContain("MATERIALES");

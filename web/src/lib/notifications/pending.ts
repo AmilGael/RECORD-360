@@ -3,24 +3,26 @@
 // queue (see components/pending-entries.tsx / "Pendientes de sincronización",
 // Agent 4's per-partida local IndexedDB state) — never merge the two.
 //
-// Normalizes two independent sources into one sortable/filterable list:
+// Normalizes independent sources into one sortable/filterable list:
 //   (a) OPEN ChangeRequests (kind CHANGE -> "request", kind ALERT -> "alert")
 //   (b) unresolved registro reminders (reminderDueAt set, reminderResolvedAt null)
+//   (c) open partidas past their due date ("partida")
 //
-// Both sources are already operationally bounded (open requests / unresolved
-// reminders only) and scoped by projectAccessWhere, so loading the full
+// Every source is operationally bounded (open items only) and scoped by
+// projectAccessWhere, so loading the full
 // (filtered) set and sorting/paginating in memory is not the "fetch-all"
 // anti-pattern the notifications search guards against — there is no
 // unbounded historical table backing this projection.
 import { NotificationSeverity, RequestKind } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
-import { openReminderWhere, openRequestWhere } from "@/lib/work/action-rules";
+import { openReminderWhere, openRequestWhere, overduePartidaWhere } from "@/lib/work/action-rules";
+import { dueDateIso } from "@/lib/partida/due-date";
 
-export type PendingKind = "request" | "alert" | "reminder";
+export type PendingKind = "request" | "alert" | "reminder" | "partida";
 
 export type PendingItem = {
-  id: string; // "req:<changeRequestId>" | "rem:<registroId>"
+  id: string; // "req:<changeRequestId>" | "rem:<registroId>" | "due:<partidaId>"
   kind: PendingKind;
   projectId: string;
   projectName: string;
@@ -29,6 +31,8 @@ export type PendingItem = {
   severity: NotificationSeverity;
   createdAt: Date;
   dueAt: Date | null;
+  /** Calendar due date ("YYYY-MM-DD") of a partida; it has no time of day. */
+  dueDate?: string;
   overdue: boolean;
   authorName: string | null;
   deepLink: string;
@@ -60,9 +64,10 @@ function sortRank(item: PendingItem): number {
 export async function loadPendingItems(user: SessionUser, filters: PendingFilters = {}): Promise<PendingItem[]> {
   const now = new Date();
   const accessWhere = projectAccessWhere(user);
+  const wants = (...kinds: PendingKind[]) => !filters.kind || kinds.includes(filters.kind);
 
-  const [requests, reminders] = await Promise.all([
-    filters.kind === "reminder"
+  const [requests, reminders, latePartidas] = await Promise.all([
+    !wants("request", "alert")
       ? Promise.resolve([])
       : prisma.changeRequest.findMany({
           where: {
@@ -82,7 +87,7 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
           },
           orderBy: { createdAt: "desc" },
         }),
-    filters.kind === "request" || filters.kind === "alert"
+    !wants("reminder")
       ? Promise.resolve([])
       : prisma.registro.findMany({
           where: {
@@ -99,6 +104,13 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
             partida: { select: { id: true, name: true, projectId: true, project: { select: { name: true } } } },
           },
           orderBy: { reminderDueAt: "asc" },
+        }),
+    !wants("partida")
+      ? Promise.resolve([])
+      : prisma.partida.findMany({
+          where: { ...overduePartidaWhere(user, now), ...(filters.projectId ? { projectId: filters.projectId } : {}) },
+          select: { id: true, name: true, dueDate: true, createdAt: true, projectId: true, project: { select: { name: true } } },
+          orderBy: { dueDate: "asc" },
         }),
   ]);
 
@@ -145,6 +157,24 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
     });
   }
 
+  for (const p of latePartidas) {
+    items.push({
+      id: `due:${p.id}`,
+      kind: "partida",
+      projectId: p.projectId,
+      projectName: p.project.name,
+      partidaName: null,
+      title: p.name,
+      severity: NotificationSeverity.IMPORTANT,
+      createdAt: p.createdAt,
+      dueAt: null,
+      dueDate: dueDateIso(p.dueDate)!,
+      overdue: true,
+      authorName: null,
+      deepLink: `/app/partidas/${p.id}`,
+    });
+  }
+
   // Severity/overdue filters apply here (reminder severity is derived, not a
   // stored column, so it cannot be pushed into the reminder WHERE above).
   let filtered = items;
@@ -163,9 +193,10 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
 // Lightweight count for the sidebar badge (app/app/layout.tsx) — mirrors the
 // same scope/openness rules as loadPendingItems without the row/author fetch.
 export async function countPendingItems(user: SessionUser): Promise<number> {
-  const [openRequests, openReminders] = await Promise.all([
+  const counts = await Promise.all([
     prisma.changeRequest.count({ where: openRequestWhere(user) }),
     prisma.registro.count({ where: openReminderWhere(user) }),
+    prisma.partida.count({ where: overduePartidaWhere(user) }),
   ]);
-  return openRequests + openReminders;
+  return counts.reduce((sum, n) => sum + n, 0);
 }

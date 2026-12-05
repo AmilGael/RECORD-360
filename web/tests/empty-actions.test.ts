@@ -33,6 +33,7 @@ async function tree(isAdmin: boolean, closed = false) {
       ...P, noResults: P.noResults, blockClosedNoCreate: t.lifecycle.blockClosedNoCreate,
       concluded: t.lifecycle.concluded, close: P.panelClose, statusNotStarted: "", statusInProgress: "",
       facetCreatedFrom: "Desde", facetCreatedTo: "Hasta", optional: t.common.optional,
+      dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
     },
   }));
 }

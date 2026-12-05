@@ -4,7 +4,8 @@ import type { NotificationSeverity, Role } from "@prisma/client";
 import { getDict } from "@/i18n/server";
 import { projectAccessWhere } from "@/lib/authz/projects";
 import { pageWindow } from "@/lib/feed/paginate";
-import { loadPendingItems, type PendingKind } from "@/lib/notifications/pending";
+import { loadPendingItems, type PendingItem, type PendingKind } from "@/lib/notifications/pending";
+import { formatDueDate } from "@/lib/partida/due-date";
 import { SeverityMarker } from "@/components/severity-marker";
 import { PendingList } from "@/components/pending-list";
 import { FiltersSheet } from "@/components/filters-sheet";
@@ -15,6 +16,7 @@ import { prisma } from "@/lib/db";
 
 const SEVERITIES = ["IMPORTANT", "CRITICAL"] as const;
 const PAGE_SIZE = 25;
+const PENDING_KINDS: readonly PendingKind[] = ["request", "alert", "reminder", "partida"];
 
 type SearchParams = { kind?: string; projectId?: string; severity?: string; due?: string; page?: string };
 
@@ -28,7 +30,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
   const P = t.pendingWork;
 
   const sp = await searchParams;
-  const kind: PendingKind | undefined = sp.kind === "request" || sp.kind === "alert" || sp.kind === "reminder" ? sp.kind : undefined;
+  const kind: PendingKind | undefined = PENDING_KINDS.find((k) => k === sp.kind);
   const projectId = sp.projectId || undefined;
   const severity: NotificationSeverity | undefined =
     sp.severity && (SEVERITIES as readonly string[]).includes(sp.severity) ? (sp.severity as NotificationSeverity) : undefined;
@@ -45,7 +47,13 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
   const pagination = pageWindow(total, isNaN(rawPage) ? 1 : rawPage, PAGE_SIZE);
   const pageItems = items.slice(pagination.skip, pagination.skip + PAGE_SIZE);
 
-  const typeLabel = (k: PendingKind) => (k === "request" ? P.typeRequest : k === "alert" ? P.typeAlert : P.typeReminder);
+  const typeLabels: Record<PendingKind, string> = {
+    request: P.typeRequest, alert: P.typeAlert, reminder: P.typeReminder, partida: P.typePartida,
+  };
+  const dueText = (item: PendingItem) => {
+    if (item.dueDate) return `${P.dueLabel}: ${formatDueDate(item.dueDate, lang)}`;
+    return item.dueAt ? `${P.dueLabel}: ${formatRecordTime(item.dueAt, lang)}` : P.noDueDate;
+  };
 
   function pageHref(page: number) {
     const params = new URLSearchParams();
@@ -73,6 +81,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
               <option value="request">{P.typeRequest}</option>
               <option value="alert">{P.typeAlert}</option>
               <option value="reminder">{P.typeReminder}</option>
+              <option value="partida">{P.typePartida}</option>
             </select>
           </label>
           <label className="form-group" style={{ margin: 0 }}>
@@ -112,13 +121,13 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
             ? <EmptyState title={P.noResults} hint={P.noResultsHint} action={{ href: "/app/pending", label: P.clear }} />
             : <EmptyState title={P.empty} hint={P.emptyHint} action={{ href: "/app", label: P.emptyAction }} />
         }
-        labels={{ resolve: P.resolve, viewRequest: P.viewRequest, resolveError: P.resolveError }}
+        labels={{ resolve: P.resolve, resolveError: P.resolveError }}
         rows={pageItems.map((item) => ({
           id: item.id,
           action:
             item.kind === "reminder"
               ? { kind: "resolve" as const, registroId: item.id.slice("rem:".length) }
-              : { kind: "link" as const, href: item.deepLink },
+              : { kind: "link" as const, href: item.deepLink, label: item.kind === "partida" ? P.viewPartida : P.viewRequest },
           content: (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -129,9 +138,9 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
                 </span>
               </div>
               <p className="text-steel" style={{ margin: "3px 0 0", fontSize: "0.76rem" }}>
-                {typeLabel(item.kind)} · {item.projectName}
+                {typeLabels[item.kind]} · {item.projectName}
                 {item.partidaName ? ` · ${item.partidaName}` : ""}
-                {` · ${item.dueAt ? `${P.dueLabel}: ${formatRecordTime(item.dueAt, lang)}` : P.noDueDate}`}
+                {` · ${dueText(item)}`}
                 {item.authorName ? ` · ${P.authorLabel}: ${item.authorName}` : ""}
               </p>
             </>

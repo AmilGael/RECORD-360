@@ -19,6 +19,8 @@ import { notifyEvent } from "@/lib/notifications/events";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { storage } from "@/lib/storage";
 import { uploadBrandedImage } from "@/lib/storage/image-upload";
+import { dueDateIso, parseDueDate } from "@/lib/partida/due-date";
+import { writeDueDateAudit } from "@/lib/partida/due-date-audit";
 import { UserError } from "@/lib/errors/user-error";
 import { formResult, type FormError } from "@/lib/errors/form-result";
 
@@ -87,18 +89,24 @@ export async function createPartida(formData: FormData) {
     if (segment?.closedAt) throw new UserError("blockClosedCreate");
   }
   const name = String(formData.get("name"));
+  const dueDate = parseDueDate(formData.get("dueDate"));
   const partidaId = randomUUID();
-  if (segmentId) {
-    const inserted = await prisma.$executeRaw`
-      INSERT INTO "Partida" ("id", "projectId", "name", "segmentId")
-      SELECT ${partidaId}, ${projectId}, ${name}, ${segmentId}
-      WHERE NOT EXISTS (
-        SELECT 1 FROM "Segment" s WHERE s."id" = ${segmentId} AND s."closedAt" IS NOT NULL
-      )`;
-    if (inserted === 0) throw new UserError("blockClosedCreate");
-  } else {
-    await prisma.partida.create({ data: { id: partidaId, projectId, name, segmentId } });
-  }
+  await prisma.$transaction(async (tx) => {
+    if (segmentId) {
+      const inserted = await tx.$executeRaw`
+        INSERT INTO "Partida" ("id", "projectId", "name", "segmentId", "dueDate")
+        SELECT ${partidaId}, ${projectId}, ${name}, ${segmentId}, ${dueDateIso(dueDate)}::date
+        WHERE NOT EXISTS (
+          SELECT 1 FROM "Segment" s WHERE s."id" = ${segmentId} AND s."closedAt" IS NOT NULL
+        )`;
+      if (inserted === 0) throw new UserError("blockClosedCreate");
+    } else {
+      await tx.partida.create({ data: { id: partidaId, projectId, name, segmentId, dueDate } });
+    }
+    if (dueDate) {
+      await writeDueDateAudit(tx, { companyId: user.companyId, actorId: user.id, partida: { id: partidaId, name, projectId }, from: null, to: dueDate });
+    }
+  });
   await notifyEvent({
     key: "partida.created",
     companyId: user.companyId,

@@ -128,6 +128,8 @@ model Partida {
   completedAt     DateTime?
   completedById   String?
   priorProgressPct Int?
+  // Optional calendar date (no time, no zone). Past due is read in APP_TIME_ZONE.
+  dueDate        DateTime?              @db.Date
   registros      Registro[]
   changeRequests ChangeRequestPartida[]
   tags           PartidaTagOnPartida[]

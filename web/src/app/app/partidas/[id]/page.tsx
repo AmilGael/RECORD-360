@@ -18,6 +18,7 @@ import { concludePartidaForm, reopenPartidaForm } from "@/app/actions/lifecycle"
 import { InlineActionForm } from "@/components/inline-action-form";
 import type { Role } from "@prisma/client";
 import { formatRecordTime } from "@/lib/format/datetime";
+import { dueDateIso, formatDueDate, isPastDue } from "@/lib/partida/due-date";
 import { BackButton } from "@/components/back-button";
 import { projectHrefWithParams } from "@/lib/project/space-links";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
@@ -220,6 +221,17 @@ export default async function PartidaPage({
               <dt className="kicker">{t.partida.status}</dt>
               <dd>{partida.completedAt ? t.lifecycle.concluded : t.partida.inProgress}</dd>
             </div>
+            {partida.dueDate && (
+              <div>
+                <dt className="kicker">{t.pendingWork.dueLabel}</dt>
+                <dd className="partida-due">
+                  {formatDueDate(dueDateIso(partida.dueDate)!, lang)}
+                  {!partida.completedAt && isPastDue(dueDateIso(partida.dueDate)!) && (
+                    <span className="pending-status is-overdue">{t.pendingWork.overdue}</span>
+                  )}
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="kicker">{t.partida.responsible}</dt>
               <dd>{t.partida.unassigned}</dd>
