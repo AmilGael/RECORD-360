@@ -53,8 +53,8 @@ function parseRequest(formData: FormData): Request {
   return { brief, archetype, scope: { type, id } as ReportScope, from: parseDate("from"), to: parseDate("to") };
 }
 
-const attemptSelect = { id: true, status: true, idempotencyKey: true } as const;
-type Attempt = { id: string; status: InformeStatus; idempotencyKey: string | null };
+const attemptSelect = { id: true, status: true } as const;
+type Attempt = { id: string; status: InformeStatus };
 
 async function generate(user: SessionUser, request: Request, previous?: Attempt & { projectId: string }): Promise<InformeResult> {
   // The report is written in the requester's current language, retries included.
@@ -84,25 +84,27 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
     requesterId: user.id, projectId, scopeType: scope.type, scopeId: scope.id, archetype, brief, from, to, lang,
   });
 
-  let existing: Attempt | null = previous ?? await prisma.informe.findUnique({ where: { idempotencyKey: requestKey }, select: attemptSelect });
-  if (!previous && existing && (existing.status === "PENDING" || existing.status === "QUEUED")) {
-    await expireInformes(projectId, user.companyId, t, existing.id);
-    existing = await prisma.informe.findUnique({ where: { idempotencyKey: requestKey }, select: attemptSelect });
+  // The key names this request, language included. Whoever holds it answers,
+  // a retry of an attempt made in another language too.
+  const keyed = () => prisma.informe.findUnique({ where: { idempotencyKey: requestKey }, select: attemptSelect });
+  let holder = await keyed();
+  if (holder && (holder.status === "PENDING" || holder.status === "QUEUED")) {
+    await expireInformes(projectId, user.companyId, t, holder.id);
+    holder = await keyed();
   }
 
   const resultFor = (attempt: { id: string; status: InformeStatus }): InformeResult =>
     attempt.status === "FAILED"
       ? { ok: false, error: t.serverErrors.informeFailed }
       : { ok: true, informeId: attempt.id, status: attempt.status };
-  if (existing && existing.status !== "FAILED") return resultFor(existing);
-
-  const source = existing;
-  let idempotencyKey = source ? source.idempotencyKey : requestKey;
-  // A retry in another language answers a different request, so it moves to that
-  // request's key, or keeps none when that request already has its own report.
-  if (source?.idempotencyKey && source.idempotencyKey !== requestKey) {
-    idempotencyKey = (await prisma.informe.count({ where: { idempotencyKey: requestKey } })) ? null : requestKey;
+  // A report that is ready or on its way is never generated (and billed) again,
+  // and no key moves.
+  if (holder && holder.status !== "FAILED") {
+    if (previous) revalidatePath(historyPath);
+    return resultFor(holder);
   }
+
+  const source: Attempt | null = previous ?? holder;
   const dataToCreate = {
     projectId,
     segmentId: scope.type === "segment" ? scope.id : null,
@@ -114,7 +116,7 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
     periodTo: to,
     contentMd: "",
     model: INFORME_MODEL,
-    idempotencyKey,
+    idempotencyKey: requestKey,
     status: "QUEUED" as const,
   };
 
@@ -122,23 +124,25 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
   try {
     queued = source
       ? await prisma.$transaction(async (tx) => {
+          // The key moves to the new attempt: off the attempt being retried,
+          // and off a failed one that holds it in the requester's language.
           // The child uniqueness check also handles a repeat click on an old
           // failed row after its request key has moved to a later attempt.
-          if (source.idempotencyKey) {
-            await tx.informe.updateMany({
-              where: { id: source.id, idempotencyKey: source.idempotencyKey },
-              data: { idempotencyKey: null },
-            });
-          }
+          await tx.informe.updateMany({
+            where: { OR: [{ id: source.id }, { idempotencyKey: requestKey, status: "FAILED" }] },
+            data: { idempotencyKey: null },
+          });
           return tx.informe.create({ data: { ...dataToCreate, retryOfId: source.id } });
         })
       : await prisma.informe.create({ data: dataToCreate });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      const winner = await prisma.informe.findUnique({
-        where: source ? { retryOfId: source.id } : { idempotencyKey: requestKey },
-        select: attemptSelect,
-      });
+      // Either another retry of the same attempt won, or somebody else took
+      // this request's key in the meantime.
+      const child = source
+        ? await prisma.informe.findUnique({ where: { retryOfId: source.id }, select: attemptSelect })
+        : null;
+      const winner = child ?? await keyed();
       if (winner) return resultFor(winner);
     }
     throw e;

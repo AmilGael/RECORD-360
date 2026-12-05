@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { buildInformeSystem, buildInformeUserMessage } from "@/lib/informes/prompt";
+import { projectTabHref } from "@/lib/project/tabs";
 import type { ReportData } from "@/lib/report/data";
 
 // R-22 (owner decision 3B): new AI report text is written in the requester's
@@ -10,8 +11,9 @@ import type { ReportData } from "@/lib/report/data";
 const authMock = vi.hoisted(() => vi.fn());
 const generateMock = vi.hoisted(() => vi.fn());
 const langMock = vi.hoisted(() => ({ value: "es" }));
+const revalidatePathMock = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth: authMock }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "r360_lang" ? { value: langMock.value } : undefined) }),
 }));
@@ -147,12 +149,71 @@ describe("informe actions in the requester's language", () => {
     expect(generateMock).toHaveBeenCalledTimes(1);
   });
 
-  it("retrying in the other language still works when that language already has a report", async () => {
+  /** An English report and a failed Spanish one for the same request. */
+  async function englishAndFailedSpanish(brief: string) {
     generateMock.mockReset().mockResolvedValue("# Executive Summary\nOk.");
-    await ask("en", "both exist");
-    const failed = await failedInforme("es", "both exist");
-    generateMock.mockResolvedValue("# Executive Summary\nSecond.");
-    expect(await retry("en", failed.id)).toMatchObject({ ok: true });
-    expect(generateMock.mock.calls.at(-1)![0]).toContain("Write the whole report in English");
+    const en = (await ask("en", brief)) as { informeId: string };
+    const english = await prisma.informe.findUniqueOrThrow({ where: { id: en.informeId } });
+    const failed = await failedInforme("es", brief);
+    generateMock.mockClear();
+    return { english, failed };
+  }
+  const rows = (brief: string) => prisma.informe.count({ where: { projectId, brief } });
+  const row = (id: string) => prisma.informe.findUniqueOrThrow({ where: { id } });
+
+  it("hands back the report the other language already has instead of generating it again", async () => {
+    const { english, failed } = await englishAndFailedSpanish("both exist");
+    revalidatePathMock.mockClear();
+    expect(await retry("en", failed.id)).toEqual({ ok: true, informeId: english.id, status: "READY" });
+    expect(generateMock).not.toHaveBeenCalled();
+    expect(await rows("both exist")).toBe(2);
+    // The history is reloaded, so the report that answered is on screen.
+    expect(revalidatePathMock).toHaveBeenCalledWith(projectTabHref(projectId, "informes"));
+    // The Spanish attempt is left as it was, still the one its form finds.
+    expect((await row(failed.id)).idempotencyKey).toBe(failed.idempotencyKey);
+  });
+
+  it("hands back the other language's report while it is still being written", async () => {
+    const { english, failed } = await englishAndFailedSpanish("still writing");
+    await prisma.informe.update({ where: { id: english.id }, data: { status: "PENDING", startedAt: new Date() } });
+    expect(await retry("en", failed.id)).toEqual({ ok: true, informeId: english.id, status: "PENDING" });
+    expect(generateMock).not.toHaveBeenCalled();
+    expect((await row(failed.id)).idempotencyKey).toBe(failed.idempotencyKey);
+  });
+
+  it.each([
+    ["failed", { status: "FAILED" as const }],
+    ["was abandoned mid generation", { status: "PENDING" as const, startedAt: new Date("2026-01-01T00:00:00Z") }],
+  ])("generates once, under that key, when the other language's report %s", async (what, data) => {
+    const brief = `other ${what}`;
+    const { english, failed } = await englishAndFailedSpanish(brief);
+    await prisma.informe.update({ where: { id: english.id }, data });
+    generateMock.mockResolvedValue("# Executive Summary\nAgain.");
+    const res = (await retry("en", failed.id)) as { informeId: string };
+    expect(res).toMatchObject({ ok: true, status: "READY" });
+    expect(generateMock).toHaveBeenCalledTimes(1);
+    expect((await row(res.informeId)).idempotencyKey).toBe(english.idempotencyKey);
+    // Asking in English, or pressing retry on the old row again, reuses it.
+    expect(await ask("en", brief)).toMatchObject({ informeId: res.informeId });
+    expect(await retry("en", failed.id)).toMatchObject({ informeId: res.informeId });
+    expect(generateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns the winner when the other language's key is taken between the lookup and the create", async () => {
+    const { english, failed } = await englishAndFailedSpanish("lost race");
+    await prisma.informe.update({ where: { id: english.id }, data: { idempotencyKey: null } });
+    const transaction = prisma.$transaction.bind(prisma) as (...args: unknown[]) => Promise<unknown>;
+    const spy = vi.spyOn(prisma, "$transaction").mockImplementationOnce((async (...args: unknown[]) => {
+      await prisma.informe.update({ where: { id: english.id }, data: { idempotencyKey: english.idempotencyKey } });
+      return transaction(...args);
+    }) as never);
+    try {
+      expect(await retry("en", failed.id)).toEqual({ ok: true, informeId: english.id, status: "READY" });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(generateMock).not.toHaveBeenCalled();
+    // The rolled back attempt did not strip the Spanish key.
+    expect((await row(failed.id)).idempotencyKey).toBe(failed.idempotencyKey);
   });
 });
