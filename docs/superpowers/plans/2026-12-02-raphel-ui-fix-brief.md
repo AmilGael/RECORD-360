@@ -225,3 +225,34 @@ Do: visible labels above fields; mark optional fields; phone hint "809 000 0000"
 
 Seen: kickers, plate labels and the login footer around 10px; login footer runs two links together.
 Do: minimum 12px; split the login footer links onto separate lines.
+
+---
+
+# Owner decisions (answered 2026-12-05)
+
+Commit titles use R-06 for Tasks 31-32 and R-22 for Tasks 33-34. Global Constraints apply. The home page is left as it is (owner answer 5A).
+
+## Task 31: Optional due date on a partida (answer 1A)
+
+- Nullable calendar date on Partida, hand-written migration (`prisma migrate dev` is broken). No new table.
+- Set on create and edit by whoever can already create or edit a partida; can be cleared; each change is audit-logged like other partida edits. It is never part of a registro, hash or seal.
+- Shown on the partida (and card) with a day-first date in ES, "Vencido" / "Overdue" when past.
+- Pendientes lists a partida that is open, not archived, and whose due date is before today in America/Santo_Domingo, with status and due date, and counts it wherever Pendientes is counted.
+
+## Task 32: Concluded partidas need a signature (answer 2A)
+
+- Pendientes lists every concluded, not archived partida with no signature made at or after its conclusion, linking to the place to sign. Reopening removes the item; concluding again requires a new signature.
+- The owner chose "every completed partida" but left the signing role BLANK. Do not restrict who can sign or who sees the item. Record the open role question in FIX-QUESTIONS.md.
+- Existing concluded partidas will appear at once. That is expected; make sure the page handles a long list.
+
+## Task 33: PDFs follow the user's language (answer 3B)
+
+- Every PDF (partida report, informes, anything else generating PDF) uses the requesting user's UI language for all labels, headings, dates and default file name.
+- Text people wrote (registros, names) is never translated. Newly generated AI report text is written in the requester's language; keep the model unchanged. Existing stored reports are not regenerated.
+- Times in PDFs are America/Santo_Domingo, formatted as the app shows them, not UTC. Language and time formatting must not change any stored hash or seal, or break verification of existing ones.
+
+## Task 34: Tab title and install name follow the language (answer 4B)
+
+- Document title, meta description, apple web app title and PWA manifest name and description in ES and EN, following the app's language setting. No em or en dashes.
+- A manifest request may arrive without cookies and may be cached (browser or service worker). Verify what the browser really receives in each language.
+- Spanish is the default.
