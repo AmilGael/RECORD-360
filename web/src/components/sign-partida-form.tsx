@@ -18,6 +18,12 @@ export function SignPartidaForm({
   const [state, action, pending] = useActionState<SignResult | null, FormData>(signPartidaAction, null);
   const formRef = useRef<HTMLFormElement>(null);
 
+  // Pendientes links to #firma. The route's loading screen swallows the
+  // browser's own jump, so make it once the section exists (as #composer does).
+  useEffect(() => {
+    if (window.location.hash === "#firma") document.getElementById("firma")?.scrollIntoView({ block: "start" });
+  }, []);
+
   // Clear the password on success; keep input intact on error.
   useEffect(() => {
     if (state?.ok) formRef.current?.reset();

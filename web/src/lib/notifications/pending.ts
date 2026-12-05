@@ -7,6 +7,7 @@
 //   (a) OPEN ChangeRequests (kind CHANGE -> "request", kind ALERT -> "alert")
 //   (b) unresolved registro reminders (reminderDueAt set, reminderResolvedAt null)
 //   (c) open partidas past their due date ("partida")
+//   (d) concluded partidas nobody has signed since ("signature")
 //
 // Every source is operationally bounded (open items only) and scoped by
 // projectAccessWhere, so loading the full
@@ -16,13 +17,13 @@
 import { NotificationSeverity, RequestKind } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
-import { openReminderWhere, openRequestWhere, overduePartidaWhere } from "@/lib/work/action-rules";
+import { openReminderWhere, openRequestWhere, overduePartidaWhere, unsignedConcludedPartidaIds } from "@/lib/work/action-rules";
 import { dueDateIso } from "@/lib/partida/due-date";
 
-export type PendingKind = "request" | "alert" | "reminder" | "partida";
+export type PendingKind = "request" | "alert" | "reminder" | "partida" | "signature";
 
 export type PendingItem = {
-  id: string; // "req:<changeRequestId>" | "rem:<registroId>" | "due:<partidaId>"
+  id: string; // "req:<changeRequestId>" | "rem:<registroId>" | "due:<partidaId>" | "sig:<partidaId>"
   kind: PendingKind;
   projectId: string;
   projectName: string;
@@ -33,6 +34,8 @@ export type PendingItem = {
   dueAt: Date | null;
   /** Calendar due date ("YYYY-MM-DD") of a partida; it has no time of day. */
   dueDate?: string;
+  /** When the partida waiting for a signature was concluded. */
+  concludedAt?: Date;
   overdue: boolean;
   authorName: string | null;
   deepLink: string;
@@ -54,7 +57,10 @@ function reminderSeverity(dueAt: Date, now: Date): NotificationSeverity {
 
 // Sort contract (brief): CRITICAL first, then overdue (of the remaining),
 // then IMPORTANT, then newest as the final tiebreak within each tier.
+// Signatures come last: there can be one per concluded partida, and they must
+// not push open requests off the first page.
 function sortRank(item: PendingItem): number {
+  if (item.kind === "signature") return 4;
   if (item.severity === NotificationSeverity.CRITICAL) return 0;
   if (item.overdue) return 1;
   if (item.severity === NotificationSeverity.IMPORTANT) return 2;
@@ -66,7 +72,7 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
   const accessWhere = projectAccessWhere(user);
   const wants = (...kinds: PendingKind[]) => !filters.kind || kinds.includes(filters.kind);
 
-  const [requests, reminders, latePartidas] = await Promise.all([
+  const [requests, reminders, latePartidas, unsigned] = await Promise.all([
     !wants("request", "alert")
       ? Promise.resolve([])
       : prisma.changeRequest.findMany({
@@ -112,6 +118,13 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
           select: { id: true, name: true, dueDate: true, createdAt: true, projectId: true, project: { select: { name: true } } },
           orderBy: { dueDate: "asc" },
         }),
+    !wants("signature")
+      ? Promise.resolve([])
+      : unsignedConcludedPartidaIds(user, filters.projectId).then((ids) =>
+          prisma.partida.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, name: true, completedAt: true, projectId: true, project: { select: { name: true } } },
+          })),
   ]);
 
   const authorIds = [...new Set([...requests.map((r) => r.authorId), ...reminders.map((r) => r.authorId)])];
@@ -175,6 +188,24 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
     });
   }
 
+  for (const p of unsigned) {
+    items.push({
+      id: `sig:${p.id}`,
+      kind: "signature",
+      projectId: p.projectId,
+      projectName: p.project.name,
+      partidaName: null,
+      title: p.name,
+      severity: NotificationSeverity.IMPORTANT,
+      createdAt: p.completedAt!,
+      dueAt: null,
+      concludedAt: p.completedAt!,
+      overdue: false,
+      authorName: null,
+      deepLink: `/app/partidas/${p.id}#firma`,
+    });
+  }
+
   // Severity/overdue filters apply here (reminder severity is derived, not a
   // stored column, so it cannot be pushed into the reminder WHERE above).
   let filtered = items;
@@ -197,6 +228,7 @@ export async function countPendingItems(user: SessionUser): Promise<number> {
     prisma.changeRequest.count({ where: openRequestWhere(user) }),
     prisma.registro.count({ where: openReminderWhere(user) }),
     prisma.partida.count({ where: overduePartidaWhere(user) }),
+    unsignedConcludedPartidaIds(user).then((ids) => ids.length),
   ]);
   return counts.reduce((sum, n) => sum + n, 0);
 }

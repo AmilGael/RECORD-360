@@ -267,7 +267,7 @@ export default async function PartidaPage({
               )}
             </>
           )}
-          <section style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
+          <section id="firma" style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
             <h2 className="kicker" style={{ marginBottom: 10 }}>{t.signatures.title}</h2>
             {signatures.length === 0 && <p className="text-steel">{t.signatures.none}</p>}
             {signatures.map((s) => (

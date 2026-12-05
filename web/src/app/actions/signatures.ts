@@ -72,6 +72,9 @@ export async function signPartida(formData: FormData): Promise<void> {
   });
 
   revalidatePath(`/app/partidas/${partidaId}`);
+  // A signature clears the Pendientes item and its count in the shared layout.
+  revalidatePath("/app/pending");
+  revalidatePath("/app", "layout");
 }
 
 export type SignResult = { ok: true } | { ok: false; error: string };

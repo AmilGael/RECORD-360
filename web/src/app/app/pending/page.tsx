@@ -16,7 +16,7 @@ import { prisma } from "@/lib/db";
 
 const SEVERITIES = ["IMPORTANT", "CRITICAL"] as const;
 const PAGE_SIZE = 25;
-const PENDING_KINDS: readonly PendingKind[] = ["request", "alert", "reminder", "partida"];
+const PENDING_KINDS: readonly PendingKind[] = ["request", "alert", "reminder", "partida", "signature"];
 
 type SearchParams = { kind?: string; projectId?: string; severity?: string; due?: string; page?: string };
 
@@ -48,9 +48,13 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
   const pageItems = items.slice(pagination.skip, pagination.skip + PAGE_SIZE);
 
   const typeLabels: Record<PendingKind, string> = {
-    request: P.typeRequest, alert: P.typeAlert, reminder: P.typeReminder, partida: P.typePartida,
+    request: P.typeRequest, alert: P.typeAlert, reminder: P.typeReminder, partida: P.typePartida, signature: P.typeSignature,
+  };
+  const linkLabels: Record<PendingKind, string> = {
+    request: P.viewRequest, alert: P.viewRequest, reminder: P.resolve, partida: P.viewPartida, signature: t.signatures.sign,
   };
   const dueText = (item: PendingItem) => {
+    if (item.concludedAt) return `${t.lifecycle.concludedOn}: ${formatRecordTime(item.concludedAt, lang)}`;
     if (item.dueDate) return `${P.dueLabel}: ${formatDueDate(item.dueDate, lang)}`;
     return item.dueAt ? `${P.dueLabel}: ${formatRecordTime(item.dueAt, lang)}` : P.noDueDate;
   };
@@ -82,6 +86,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
               <option value="alert">{P.typeAlert}</option>
               <option value="reminder">{P.typeReminder}</option>
               <option value="partida">{P.typePartida}</option>
+              <option value="signature">{P.typeSignature}</option>
             </select>
           </label>
           <label className="form-group" style={{ margin: 0 }}>
@@ -127,7 +132,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
           action:
             item.kind === "reminder"
               ? { kind: "resolve" as const, registroId: item.id.slice("rem:".length) }
-              : { kind: "link" as const, href: item.deepLink, label: item.kind === "partida" ? P.viewPartida : P.viewRequest },
+              : { kind: "link" as const, href: item.deepLink, label: linkLabels[item.kind] },
           content: (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

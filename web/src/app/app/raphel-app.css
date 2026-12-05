@@ -623,3 +623,5 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .partida-due { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.75rem; margin: 0 0 8px; }
 .raphel-app dd.partida-due { font-size: inherit; margin: 2px 0 0; }
 .raphel-app .partida-card-due { font-size: 0.75rem; color: var(--steel); }
+/* Pendientes links straight to the signature section. */
+.raphel-app #firma { scroll-margin-top: 72px; }

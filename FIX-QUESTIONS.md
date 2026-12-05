@@ -1,11 +1,10 @@
 # Fix brief questions
 
-## R-06 Pendientes: two item kinds need a rule the app does not have
+## R-06 Pendientes
 
-Not built. Pendientes lists open solicitudes, alerts and registro reminders, each with its status and due date.
+**Answered 2026-12-05 and built.** Partidas have an optional due date, and an open one past it is listed. Every concluded partida with no signature made since its conclusion is listed until somebody signs it.
 
-1. **Partidas past due.** A partida has no due date. Today the only dated items are reminders on registros and on solicitudes, and those are listed and marked "Vencido" once past. Should partidas get a due date field, or should Pendientes treat "open and more than 14 days without a registro" as past due?
-2. **Signatures needed.** Nothing says which partidas must be signed, or by whom. Should every concluded partida without a signature count as pending? If so, for which roles? Note that on a site with many concluded partidas this would add one pending item each.
+**Open: which role must sign a concluded partida?** The answer to "should every concluded partida without a signature count as pending?" left the role blank. For now anyone who can open the obra sees the item, and anyone who could sign before can still sign; the first signature after the conclusion clears it for everybody. Should only one role (or several) be able to clear it, and should only those roles see it?
 
 No per-item assignee exists either, so "assigned to me" means "on an obra I can open".
 

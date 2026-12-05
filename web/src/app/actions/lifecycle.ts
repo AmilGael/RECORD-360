@@ -73,11 +73,15 @@ export async function concludePartida(formData: FormData) {
   // notification entirely — idempotency does not depend on the pre-tx read.
   // Raw SQL because priorProgressPct must copy the pre-update progressPct in
   // the same statement (updateMany cannot reference the current column value).
+  // completedAt comes from the app clock, like Signature.signedAt, which
+  // Pendientes compares it with. SQL NOW() would write this zone-less column in
+  // the database session's time zone.
   const didChange = await prisma.$transaction(async (tx) => {
     const count = await tx.$executeRaw`
       UPDATE "Partida"
       SET "priorProgressPct" = "progressPct", "progressPct" = 100,
-          "completedAt" = NOW(), "completedById" = ${user.id}
+          "completedAt" = (${new Date().toISOString()}::timestamptz AT TIME ZONE 'UTC'),
+          "completedById" = ${user.id}
       WHERE "id" = ${partida.id} AND "completedAt" IS NULL AND "deletedAt" IS NULL`;
     if (count === 0) return false;
     const after = await tx.partida.findUniqueOrThrow({ where: { id: partida.id }, select: { priorProgressPct: true } });

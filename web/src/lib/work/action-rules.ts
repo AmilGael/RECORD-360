@@ -3,6 +3,7 @@
 import { Prisma, type NotificationSeverity } from "@prisma/client";
 import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
 import { todayAsStoredDate } from "@/lib/partida/due-date";
+import { prisma } from "@/lib/db";
 import { LEGACY_TYPE_ALIASES, type EventKey } from "@/lib/notifications/events";
 
 export type Lane = "action" | "activity";
@@ -75,4 +76,27 @@ export function overduePartidaWhere(user: SessionUser, now: Date = new Date()): 
     dueDate: { lt: todayAsStoredDate(now) },
     project: { AND: [projectAccessWhere(user), { archivedAt: null }] },
   };
+}
+
+/**
+ * Concluded partidas with no signature made at or after their conclusion, so
+ * reopening and concluding again asks for a new one. Anyone who can open the
+ * obra sees them: the owner has not said which role must sign. Archived
+ * partidas and archived obras are left out. Raw SQL because the comparison is
+ * between columns of two tables.
+ */
+export async function unsignedConcludedPartidaIds(user: SessionUser, projectId?: string): Promise<string[]> {
+  const projects = await prisma.project.findMany({
+    where: { AND: [projectAccessWhere(user), { archivedAt: null }, ...(projectId ? [{ id: projectId }] : [])] },
+    select: { id: true },
+  });
+  if (projects.length === 0) return [];
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT p."id" FROM "Partida" p
+    WHERE p."projectId" IN (${Prisma.join(projects.map((x) => x.id))})
+      AND p."deletedAt" IS NULL AND p."completedAt" IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM "Signature" s WHERE s."partidaId" = p."id" AND s."signedAt" >= p."completedAt"
+      )`;
+  return rows.map((r) => r.id);
 }
