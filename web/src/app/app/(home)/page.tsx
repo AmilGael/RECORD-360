@@ -17,7 +17,7 @@ import { BackButton } from "@/components/back-button";
 import { ProjectCover } from "@/components/project-cover";
 import { AlertCircle, Folder, Plus } from "@/components/icons";
 import { hasCompanyWideAccess, projectAccessWhere } from "@/lib/authz/projects";
-import { openReminderWhere, openRequestWhere } from "@/lib/work/action-rules";
+import { openReminderWhere, openRequestWhere, overduePartidaWhere } from "@/lib/work/action-rules";
 import { obraRisk, stalePartidaCount, type ObraRisk } from "@/lib/work/obra-risk";
 import type { Role } from "@prisma/client";
 
@@ -116,7 +116,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   // What is waiting on each obra, by the same rules Pendientes uses.
   const now = new Date();
-  const [openRequests, overdueReminders] = await Promise.all([
+  const [openRequests, overdueReminders, overduePartidas] = await Promise.all([
     prisma.changeRequest.findMany({
       where: openRequestWhere(u),
       select: { projectId: true, severity: true, reminderDueAt: true },
@@ -125,12 +125,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       where: { ...openReminderWhere(u), reminderDueAt: { lt: now } },
       select: { partida: { select: { projectId: true } } },
     }),
+    prisma.partida.findMany({ where: overduePartidaWhere(u, now), select: { projectId: true } }),
   ]);
   const tally = (ids: string[]) => ids.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>());
   const critical = tally(openRequests.filter((r) => r.severity === "CRITICAL").map((r) => r.projectId));
   const overdue = tally([
     ...openRequests.filter((r) => r.severity !== "CRITICAL" && r.reminderDueAt && r.reminderDueAt < now).map((r) => r.projectId),
     ...overdueReminders.map((r) => r.partida.projectId),
+    ...overduePartidas.map((p) => p.projectId),
   ]);
   const riskText = (r: ObraRisk) => {
     const [one, many] = {

@@ -35,7 +35,8 @@ for (const lang of ["es", "en"] as const) {
       const urgent = await obra("Obra crítica");
       const stalled = await obra("Obra detenida");
       const calm = await obra("Obra tranquila");
-      const ids = [urgent.id, stalled.id, calm.id];
+      const late = await obra("Obra atrasada");
+      const ids = [urgent.id, stalled.id, calm.id, late.id];
       const old = new Date(Date.now() - 20 * 86_400_000);
       const hash = "abcdef0123456789";
       try {
@@ -46,6 +47,12 @@ for (const lang of ["es", "en"] as const) {
           await prisma.registro.create({ data: { partidaId: partida.id, authorId: user.id, text: "viejo", serverCreatedAt: old, prevHash: `${stamp}-${i}`, hash } });
         }
 
+        // One open partida past its date counts as Pendientes counts it; a
+        // concluded one with the same date does not.
+        const dueDate = new Date("2026-01-15T00:00:00.000Z");
+        await prisma.partida.create({ data: { projectId: late.id, name: "Atrasada", dueDate } });
+        await prisma.partida.create({ data: { projectId: late.id, name: "Lista", dueDate, completedAt: old } });
+
         await page.goto("/login");
         await page.getByPlaceholder(t.login.email).fill(user.email);
         await page.getByPlaceholder(t.login.password).fill(password);
@@ -55,7 +62,7 @@ for (const lang of ["es", "en"] as const) {
         await page.waitForLoadState("networkidle");
 
         const main = page.locator(".dash-header .counter");
-        await expect(main).toHaveText(new RegExp(`^03\\s*${D.tabActive.toLowerCase()} · 0 ${D.tabArchived.toLowerCase()}$`));
+        await expect(main).toHaveText(new RegExp(`^04\\s*${D.tabActive.toLowerCase()} · 0 ${D.tabArchived.toLowerCase()}$`));
         await expect(page.locator(".dash-metric-card")).toHaveCount(0);
         await expect(page.locator(".sidebar-stat")).toHaveCount(0);
 
@@ -63,6 +70,7 @@ for (const lang of ["es", "en"] as const) {
         await expect(card("Obra crítica").locator(".project-risk")).toHaveText(D.riskCriticalOne);
         await expect(card("Obra detenida").locator(".project-risk")).toHaveText(D.riskStaleMany.replace("{count}", "3"));
         await expect(card("Obra tranquila").locator(".project-risk")).toHaveCount(0);
+        await expect(card("Obra atrasada").locator(".project-risk")).toHaveText(D.riskOverdueOne);
         await expect(card("Obra detenida")).not.toContainText(hash.slice(0, 7));
         await assertNoHorizontalOverflow(page, "home");
         await page.screenshot({ animations: "disabled", fullPage: true, path: `e2e/artifacts/r-07/home-${lang}-${theme}-${width}.png` });
