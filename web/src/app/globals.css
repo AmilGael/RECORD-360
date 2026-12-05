@@ -163,7 +163,9 @@ body {
   outline-offset: 2px;
 }
 .btn-ink { background: var(--ink); color: var(--paper); }
-.btn-ink:hover { background: var(--accent); transform: translateY(-1px); }
+/* The accent fill leaves this label at 3.3:1 at night and 3.9:1 by day, so hover
+   takes a deeper orange under chalk in both (5.5:1). */
+.btn-ink:hover { background: #a83d20; color: #f2f1ec; transform: translateY(-1px); }
 .btn-accent { background: var(--accent); color: #fff; }
 .btn-accent:hover { background: var(--accent-deep); transform: translateY(-1px); }
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }

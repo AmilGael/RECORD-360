@@ -139,7 +139,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 }
 .raphel-app .btn-accent { color: var(--on-accent); }
 .raphel-app .btn-accent:hover { color: var(--on-accent-deep); }
-.raphel-app .btn-ink:hover { color: var(--on-accent); }
+.raphel-app .btn-ink:hover { background: var(--accent); color: var(--on-accent); }
 /* Hover keeps the resting tint (a deeper tint drops the text under 4.5:1);
    the border carries the hover. */
 .raphel-app .btn-danger-soft,
