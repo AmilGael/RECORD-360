@@ -157,7 +157,7 @@ export async function buildReportPdf(opts: {
         doc.moveDown(0.3); doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text(line.slice(3));
       } else if (line.startsWith("# ")) {
         doc.moveDown(0.4); doc.font(FONT_BOLD).fontSize(14).fillColor(PRIMARY).text(line.slice(2));
-      } else if (line.startsWith("- ")) {
+      } else if (/^[-–—•] /.test(line)) {
         doc.font(FONT_NORMAL).fontSize(10).fillColor(PRIMARY).text(`  •  ${line.slice(2)}`, { lineGap: 1 });
       } else {
         doc.font(FONT_NORMAL).fontSize(10).fillColor(PRIMARY).text(line, { lineGap: 1 });

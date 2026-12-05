@@ -11,7 +11,8 @@ import { setLang } from "./helpers/prefs";
 import { assertLocalDatabase } from "./setup/carga-load";
 
 // R-22 (owner decision 3B): the PDF a signed-in person downloads is in the
-// language their browser is set to, with Santo Domingo time.
+// language their browser is set to, with Santo Domingo time and the accents of
+// what people wrote.
 
 const prisma = new PrismaClient();
 test.afterAll(() => prisma.$disconnect());
@@ -33,11 +34,14 @@ for (const lang of ["es", "en"] as const) {
     await writeFile(seal, PNG_1PX);
     try {
       await prisma.company.update({ where: { id: own.company.id }, data: { sealKey: `${stamp}.png` } });
-      const partida = await prisma.partida.create({ data: { projectId: own.project.id, name: "Muros" } });
+      const segment = await prisma.segment.create({ data: { projectId: own.project.id, name: "Salón" } });
+      const partida = await prisma.partida.create({
+        data: { projectId: own.project.id, segmentId: segment.id, name: "Muros del baño" },
+      });
       const informe = await prisma.informe.create({
         data: {
           projectId: own.project.id, requestedById: own.user.id, brief: "x", archetype: "OWNER", model: "e2e",
-          contentMd: "# Resumen Ejecutivo\nAvance constante.",
+          contentMd: "# Resumen Ejecutivo\nSeñalización del año: sin novedad.",
         },
       });
       await setLang(page, lang);
@@ -45,9 +49,10 @@ for (const lang of ["es", "en"] as const) {
 
       const today = zonedDate(new Date());
       const cases = [
-        { url: `/api/partidas/${partida.id}/report`, file: `-Muros-${today}.pdf`, says: `${t.pdf.partida}: Muros` },
+        { url: `/api/partidas/${partida.id}/report`, file: `-Muros-del-bano-${today}.pdf`, says: `${t.pdf.partida}: Muros del baño` },
         { url: `/api/projects/${own.project.id}/report`, file: `-${t.pdf.fileReport}-${today}.pdf`, says: t.pdf.wholeSite },
-        { url: `/api/informes/${informe.id}/pdf`, file: `-${t.pdf.fileInforme}-${today}.pdf`, says: t.pdf.informeSite },
+        { url: `/api/segments/${segment.id}/report`, file: `-${t.pdf.fileReport}-${today}.pdf`, says: `${t.pdf.block}: Salón` },
+        { url: `/api/informes/${informe.id}/pdf`, file: `-${t.pdf.fileInforme}-${today}.pdf`, says: "Señalización del año: sin novedad." },
       ];
       for (const c of cases) {
         // page.request carries the browser's session and language cookies.
@@ -55,8 +60,8 @@ for (const lang of ["es", "en"] as const) {
         expect(res.status(), c.url).toBe(200);
         expect(res.headers()["content-disposition"]).toContain(c.file);
         const text = await pdfText(await res.body());
-        expect(text).toContain(c.says.normalize("NFKD").replace(/[^\x00-\x7F]/g, ""));
-        expect(text).toContain(`${t.pdf.page} 1 / 1`.normalize("NFKD").replace(/[^\x00-\x7F]/g, ""));
+        expect(text).toContain(c.says);
+        expect(text).toContain(`${t.pdf.page} 1 / 1`);
         expect(text).not.toContain("UTC");
         const dir = path.join("e2e", "artifacts", "r-22");
         mkdirSync(dir, { recursive: true });
