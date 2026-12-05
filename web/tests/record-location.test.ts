@@ -48,7 +48,7 @@ describe("saved entry location chip", () => {
     expect(html).toContain("Sellado sin ubicación");
     expect(html).toContain("location-chip is-missing");
     expect(html).not.toContain("sin GPS");
-    expect(html).toContain("HASH ab13b429");
+    expect(html).toContain(">ab13b429aaaaaaaaaaaaaaaa1234<");
   });
   it("shows the coordinates when it has them", () => {
     const html = render("en", { lat: 18.4801, lng: -69.9312 });

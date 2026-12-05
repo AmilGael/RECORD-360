@@ -3,7 +3,7 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme, type Theme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
-import { escapeRe, fillAndSubmit, openTestPartida, resolvePendingRow } from "./helpers/partida";
+import { escapeRe, fillAndSubmit, openTestPartida, resolvePendingRow, sealedCard, sealedCards } from "./helpers/partida";
 
 // Q2: typed reminder times and displayed times follow America/Santo_Domingo
 // whatever zone the browser is in. Every registro written here goes to ONE
@@ -93,7 +93,7 @@ test.describe("browser in Santo Domingo", () => {
       const typed = wall(new Date(Date.now() + 2 * 3_600_000), SD);
       const text = `TZ e2e online ${lang} ${info.project.name} ${Date.now()}`;
       await submitRegistro(page, t, text, `${typed.date}T${typed.time}`);
-      const card = page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" });
+      const card = sealedCard(page, text);
       await expect(card).toContainText(dayPeriod(lang));
       await expect(card).not.toContainText("GMT-4");
       await checkAndResolvePending(page, t, text, sdText(wallInstant(typed.date, typed.time, SD), lang), `sd-online-${lang}`, info);
@@ -109,7 +109,7 @@ test.describe("browser in Santo Domingo", () => {
       await submitRegistro(page, t, text, `${typed.date}T${typed.time}`);
       await expect(page.getByText(t.offlineCapture.pendingOne).first()).toBeVisible();
       await context.setOffline(false);
-      await expect(page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" })).toContainText(dayPeriod(lang), { timeout: 30_000 });
+      await expect(sealedCard(page, text)).toContainText(dayPeriod(lang), { timeout: 30_000 });
       await checkAndResolvePending(page, t, text, sdText(wallInstant(typed.date, typed.time, SD), lang), `sd-offline-${lang}`, info);
     });
   }
@@ -133,7 +133,7 @@ test.describe("browser in Madrid", () => {
       await submitRegistro(page, t, text, `${tomorrow}T15:00`);
       // "Saved" means queued on the device; leaving before the upload lands
       // would only defer it to the next page load.
-      await expect(page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" })).toContainText(dayPeriod(lang));
+      await expect(sealedCard(page, text)).toContainText(dayPeriod(lang));
       await checkAndResolvePending(page, t, text, sdText(instant, lang), `madrid-${lang}`, info);
     });
   }
@@ -159,7 +159,7 @@ test.describe("record cards and notifications", () => {
         await page.screenshot({ path: shot(`notifications-${lang}-${theme}`, info), fullPage: true });
 
         await openTestPartida(page, t);
-        const firstCard = page.locator(".card").filter({ hasText: "HASH" }).first();
+        const firstCard = sealedCards(page).first();
         await expect(firstCard).toContainText(dayPeriod(lang));
         await expect(firstCard).not.toContainText("GMT-4");
         const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

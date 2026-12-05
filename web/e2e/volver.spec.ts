@@ -188,7 +188,7 @@ for (const lang of langs) {
     const text = `Volver tras corregir ${lang} ${Date.now()}`;
     await fillAndSubmit(page, t, text);
     await expect(page).not.toHaveURL(/correctionOf=/);
-    await expect(page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" })).toBeVisible({ timeout: 30_000 });
+    await expect(sealedCard(page, text)).toBeVisible({ timeout: 30_000 });
 
     await volver(page, t);
     const back = new URL(page.url());

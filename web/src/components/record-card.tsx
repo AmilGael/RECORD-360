@@ -3,9 +3,10 @@ import { formatRecordTime, formatTimestamp } from "@/lib/format/datetime";
 import type { Lang } from "@/i18n/dictionaries";
 import Link from "next/link";
 import { Pin, Check, AlertCircle } from "@/components/icons";
+import { SealChip } from "@/components/seal-chip";
 import { formatCoords } from "@/lib/format/coords";
 
-type RecordT = { synced: string; sealed: string; sealedNoLocation: string; immutable: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string; categoryFallback: string; replyFallback: string; categories: Record<string, string> };
+type RecordT = { synced: string; sealed: string; sealedNoLocation: string; sealImmutable: string; sealWord: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string; categoryFallback: string; replyFallback: string; categories: Record<string, string> };
 type RegistroWithRelations = Registro & {
   attachments: Attachment[];
   location: Location | null;
@@ -79,8 +80,8 @@ export function RecordCard({
         )}
         {r.replyTo && (
           <div className="reply-quote">
-            <span className="mono">HASH {r.replyTo.hash.slice(0, 8)}…</span>
             <span>{r.replyTo.text ?? t.replyFallback}</span>
+            <SealChip app label={t.sealWord} hash={r.replyTo.hash} />
           </div>
         )}
         {r.text && <p style={{ marginBottom: 8 }}>{r.text}</p>}
@@ -96,9 +97,7 @@ export function RecordCard({
             {coords ? `${t.sealed} · ${coords}` : t.sealedNoLocation}
           </div>
         </div>
-        <div className="mono text-steel" style={{ fontSize: 12, marginTop: 8 }}>
-          HASH {r.hash.slice(0, 8)}…{r.hash.slice(-4)} · <Check size={11} style={{ display: "inline", verticalAlign: -1, marginRight: 2 }} />{t.immutable}
-        </div>
+        <SealChip app className="record-seal" label={t.sealImmutable} hash={r.hash} />
         {correctionHref && (
           <Link href={correctionHref} className="mono" style={{ display: "inline-flex", marginTop: 8, fontSize: 12, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
             {t.correct ?? "Correct"}

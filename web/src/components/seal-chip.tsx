@@ -3,15 +3,29 @@
 import { useId, useState } from "react";
 import { Check } from "@/components/icons";
 
-/** Sample seal. The hash stays closed until a tap or the keyboard opens it. */
-export function SealChip({ label, hash }: { label: string; hash: string }) {
+const LANDING = { root: "lp-seal", chip: "lp-seal-chip", value: "lp-hash" };
+const APP = { root: "seal-line", chip: "seal-chip", value: "seal-hash" };
+
+/** A plain seal label. The hash stays closed until a tap or the keyboard opens it. */
+export function SealChip({
+  label, hash, app = false, extra, className,
+}: {
+  label: string;
+  hash: string;
+  /** Signed-in screens. The default is the landing page's sample. */
+  app?: boolean;
+  /** A second value the seal covers, shown with the hash. */
+  extra?: { label: string; value: string };
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const hashId = useId();
+  const names = app ? APP : LANDING;
   return (
-    <span className="lp-seal">
+    <span className={className ? `${names.root} ${className}` : names.root}>
       <button
         type="button"
-        className="lp-seal-chip"
+        className={names.chip}
         aria-expanded={open}
         aria-controls={hashId}
         onClick={() => setOpen((value) => !value)}
@@ -19,7 +33,7 @@ export function SealChip({ label, hash }: { label: string; hash: string }) {
         <Check size={14} />
         {label}
       </button>
-      <span id={hashId} className="lp-hash" hidden={!open}>{hash}</span>
+      <span id={hashId} className={names.value} hidden={!open}>{hash}{extra && <span className="seal-extra">{extra.label}: {extra.value}</span>}</span>
     </span>
   );
 }

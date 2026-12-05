@@ -11,6 +11,7 @@ import { changeRequesterLine } from "@/lib/cambios/requester";
 import { SubmitButton } from "@/components/submit-button";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { Pin } from "@/components/icons";
+import { SealChip } from "@/components/seal-chip";
 import type { Lang } from "@/i18n/dictionaries";
 import { projectAccessWhere } from "@/lib/authz/projects";
 import type { Role } from "@prisma/client";
@@ -125,7 +126,7 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
           <Field label={C.resolutionNote}>{cr.resolutionNote}</Field>
         )}
         {cr.status === "INTEGRATED" && cr.seal && (
-          <Field label={C.seal}><span className="mono">{cr.seal.slice(0, 8)}…{cr.seal.slice(-4)}</span> · {cr.resolvedAt ? formatRecordTime(cr.resolvedAt, lang as Lang) : ""}</Field>
+          <Field label={C.seal}>{cr.resolvedAt ? formatRecordTime(cr.resolvedAt, lang as Lang) : ""}<SealChip app label={t.record.sealImmutable} hash={cr.seal} /></Field>
         )}
         {canResolve && (
           <div className="cr-actions">

@@ -13,6 +13,7 @@ import type { Lang } from "@/i18n/dictionaries";
 import { classifyDictationError, mergeTranscript } from "@/lib/dictation";
 import { LocaleDateTimeInput } from "@/components/locale-date-input";
 import { datetimeLocalToIso, useDatetimeLocalMin } from "@/lib/time/local-input";
+import { SealChip } from "@/components/seal-chip";
 import { GpsStatus, type GpsCopy } from "@/components/gps-status";
 import { useGpsFix } from "@/components/use-gps-fix";
 
@@ -114,8 +115,8 @@ export function LogComposer({
   gpsCopy: GpsCopy;
   syncErrors: SyncErrorLabels;
   locations: string[];
-  correction?: { id: string; label: string; cancelLabel: string; notice: string } | null;
-  reply?: { id: string; label: string; cancelLabel: string; notice: string } | null;
+  correction?: TargetEntry | null;
+  reply?: TargetEntry | null;
   lang?: Lang;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -344,18 +345,8 @@ export function LogComposer({
       </div>
       {listening && <p role="status" className="text-steel">{t.listening}</p>}
       {!speechSupported && <p className="mono text-steel capture-dictation-hint">{t.dictateUnsupported}</p>}
-      {correction && (
-        <div className="mono" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--paper-2)", border: "1px solid var(--line)", borderRadius: "var(--radius-sm)", padding: "8px 10px", fontSize: "0.75rem", marginBottom: 10 }}>
-          <span>{correction.notice} {correction.label}</span>
-          <Link href={`/app/partidas/${partidaId}`} style={{ color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>{correction.cancelLabel}</Link>
-        </div>
-      )}
-      {reply && (
-        <div className="mono" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--paper-2)", border: "1px solid var(--line)", borderRadius: "var(--radius-sm)", padding: "8px 10px", fontSize: "0.75rem", marginBottom: 10 }}>
-          <span>{reply.notice} {reply.label}</span>
-          <Link href={`/app/partidas/${partidaId}`} style={{ color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>{reply.cancelLabel}</Link>
-        </div>
-      )}
+      {correction && <TargetBanner target={correction} href={`/app/partidas/${partidaId}`} />}
+      {reply && <TargetBanner target={reply} href={`/app/partidas/${partidaId}`} />}
       <div className="form-group" style={{ marginBottom: 10 }}>
         <label className="form-label" htmlFor={`note-${partidaId}`}>{t.noteLabel}</label>
         <textarea ref={textRef} id={`note-${partidaId}`} name="text" placeholder={t.placeholder} rows={3} className="input" style={{ resize: "vertical" }} />
@@ -447,5 +438,26 @@ export function LogComposer({
         </button>
       </div>
     </form>
+  );
+}
+
+type TargetEntry = {
+  id: string; notice: string; cancelLabel: string;
+  /** When the entry was sealed, then the start of its text. */
+  label: string; snippet: string;
+  hash: string; sealWord: string;
+};
+
+/** Which entry this note corrects or answers, with its seal. */
+function TargetBanner({ target, href }: { target: TargetEntry; href: string }) {
+  return (
+    <div className="mono composer-target">
+      <span className="composer-target-body">
+        {target.notice} {target.label}
+        <span className="composer-target-text">{target.snippet}</span>
+        <SealChip app label={target.sealWord} hash={target.hash} />
+      </span>
+      <Link href={href}>{target.cancelLabel}</Link>
+    </div>
   );
 }

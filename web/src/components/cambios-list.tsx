@@ -5,6 +5,7 @@ import { dictionaries, type Lang } from "@/i18n/dictionaries";
 import type { CambiosCreate } from "@/components/cambios-create";
 import { CambiosCreateSheet } from "@/components/cambios-create-sheet";
 import { EmptyState } from "@/components/empty-state";
+import { SealChip } from "@/components/seal-chip";
 import { requestHoldLine } from "@/lib/project/request-hold";
 import { projectTabHref } from "@/lib/project/tabs";
 import type { RequestLink } from "@/lib/project/request-rows";
@@ -22,7 +23,7 @@ type Row = {
 type ListT = {
   empty: string; emptyHint: string; states: Record<ChangeStatus, string>; close: string;
   holdOpen: string; holdResolved: string; holdResolvedUnknown: string;
-  holdDeadline: string; holdNoDeadline: string;
+  holdDeadline: string; holdNoDeadline: string; seal: string;
 } & React.ComponentProps<typeof CambiosCreate>["t"];
 
 const dotClass: Record<ChangeStatus, string> = { OPEN: "open", INTEGRATED: "merged", REJECTED: "rej" };
@@ -79,7 +80,8 @@ export function CambiosList({
                 <Link href={`/app/projects/${projectId}/cambios/${r.id}`} className="cr-title">
                   {r.code} · {r.title} <span className={`severity-chip ${severityClass[r.severity]}`}>{severityLabel(r.severity)}</span>
                 </Link>
-                <span className="cr-meta">{kindLabel(r.kind)} · {r.segmentCount} · {t.states[r.status]} · {formatTimestamp(r.createdAt, lang)}{r.seal ? ` · ${r.seal.slice(0, 7)}` : ""}</span>
+                <span className="cr-meta">{kindLabel(r.kind)} · {r.segmentCount} · {t.states[r.status]} · {formatTimestamp(r.createdAt, lang)}</span>
+                {r.seal && <SealChip app label={t.seal} hash={r.seal} />}
                 <span className="cr-hold">{hold}</span>
                 {(r.segments.length > 0 || r.partidas.length > 0) && (
                   <span className="cr-links">

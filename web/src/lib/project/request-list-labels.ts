@@ -19,6 +19,6 @@ export function requestListLabels(t: Dict) {
     kindLabel: t.requests.kindLabel, kindChange: t.requests.kindChange, kindAlert: t.requests.kindAlert,
     severityLabel: t.requests.severityLabel, severityImportant: t.requests.severityImportant, severityCritical: t.requests.severityCritical,
     gps: t.gps, gpsRequired: t.requests.gpsRequired,
-    close: t.project.panelClose,
+    close: t.project.panelClose, seal: t.changes.seal,
   };
 }

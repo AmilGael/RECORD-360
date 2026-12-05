@@ -19,6 +19,7 @@ import { InlineActionForm } from "@/components/inline-action-form";
 import type { Role } from "@prisma/client";
 import { formatRecordTime } from "@/lib/format/datetime";
 import { signatureCaption } from "@/lib/format/role";
+import { SealChip } from "@/components/seal-chip";
 import { dueDateIso, formatDueDate, isPastDue } from "@/lib/partida/due-date";
 import { BackButton } from "@/components/back-button";
 import { projectHrefWithParams } from "@/lib/project/space-links";
@@ -87,22 +88,18 @@ export default async function PartidaPage({
     lang === "es"
       ? { notice: "Corrigiendo", cancelLabel: "Cancelar", correct: "Corregir", replyNotice: "Respondiendo a", reply: "Responder" }
       : { notice: "Correcting", cancelLabel: "Cancel", correct: "Correct", replyNotice: "Replying to", reply: "Reply" };
-  const correction = correctionTarget
-    ? {
-        id: correctionTarget.id,
-        label: `${correctionTarget.hash.slice(0, 8)}…${correctionTarget.hash.slice(-4)}`,
-        notice: correctionCopy.notice,
-        cancelLabel: correctionCopy.cancelLabel,
-      }
-    : null;
-  const reply = replyTarget
-    ? {
-        id: replyTarget.id,
-        label: `${replyTarget.hash.slice(0, 8)}…${replyTarget.hash.slice(-4)}`,
-        notice: correctionCopy.replyNotice,
-        cancelLabel: correctionCopy.cancelLabel,
-      }
-    : null;
+  // The banner names the entry by its time and text; its hash opens from the seal.
+  const target = (r: NonNullable<typeof correctionTarget>, notice: string) => ({
+    id: r.id,
+    label: formatRecordTime(r.serverCreatedAt, lang),
+    snippet: r.text ? (r.text.length > 80 ? `${r.text.slice(0, 80)}…` : r.text) : t.record.replyFallback,
+    hash: r.hash,
+    sealWord: t.record.sealWord,
+    notice,
+    cancelLabel: correctionCopy.cancelLabel,
+  });
+  const correction = correctionTarget ? target(correctionTarget, correctionCopy.notice) : null;
+  const reply = replyTarget ? target(replyTarget, correctionCopy.replyNotice) : null;
   // The partida's place in its bloque workspace: the Volver fallback and the
   // bloque crumb both land there with this partida selected.
   const bloqueHref = projectHrefWithParams(partida.projectId, {
@@ -275,10 +272,12 @@ export default async function PartidaPage({
               <div key={s.id} style={{ marginBottom: 12, fontSize: "0.9rem" }}>
                 <div>{signatureCaption(s.signerName, s.signerRole, s.signedAt, lang)}</div>
                 {s.statement && <div className="text-steel" style={{ margin: "2px 0" }}>{s.statement}</div>}
-                <div className="kicker" style={{ color: "var(--steel)" }}>
-                  {t.signatures.sealLabel} {s.seal.slice(0, 8)}…{s.seal.slice(-4)} · {t.signatures.boundTo}{" "}
-                  {s.chainHead ? `${s.chainHead.slice(0, 8)}…` : t.signatures.emptyLedger}
-                </div>
+                <SealChip
+                  app
+                  label={t.signatures.sealLabel}
+                  hash={s.seal}
+                  extra={{ label: t.signatures.boundTo, value: s.chainHead || t.signatures.emptyLedger }}
+                />
               </div>
             ))}
             <SignPartidaForm

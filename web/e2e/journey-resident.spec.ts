@@ -17,6 +17,7 @@ import {
   selectPartida,
   startsWith,
   submitComposerWithoutLocation,
+  sealedCard,
 } from "./helpers/partida";
 import { assertNoHorizontalOverflow, assertServerClean, collectServerErrors } from "./helpers/watch";
 
@@ -133,7 +134,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   await page.locator('input[name="photos"]').setInputFiles(pngPath);
   await fillReminder(page, typed);
   await submitComposerWithoutLocation(page, t);
-  const onlineCard = page.locator(".card").filter({ hasText: onlineText }).filter({ hasText: "HASH" });
+  const onlineCard = sealedCard(page, onlineText);
   await expect(onlineCard).toBeVisible({ timeout: 45_000 });
   const photo = onlineCard.locator("img");
   await expect(photo).toBeVisible();
@@ -148,7 +149,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   await shot(page, "on-device");
 
   await page.context().setOffline(false);
-  const offlineCard = page.locator(".card").filter({ hasText: offlineText }).filter({ hasText: "HASH" });
+  const offlineCard = sealedCard(page, offlineText);
   await expect(offlineCard).toBeVisible({ timeout: 45_000 });
   await expect(page.getByRole("status").filter({ hasText: t.composer.savedOnDevice })).toHaveCount(0);
   await expect(page.getByText(t.offlineCapture.pendingOne)).toHaveCount(0);

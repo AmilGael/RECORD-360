@@ -9,6 +9,7 @@ import { resolveReminderForm } from "@/app/actions/reminders";
 import { closeSegmentForm, reopenSegmentForm } from "@/app/actions/lifecycle";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { spaceHref, type PreservedParams } from "@/lib/project/space-links";
+import { SealChip } from "@/components/seal-chip";
 
 type SegmentSummary = { id: string; name: string; progress: number; count: number; closedAt: Date | string | null };
 // "Indicadores" was removed in WS4F: its core numbers (progress %, partida
@@ -76,7 +77,7 @@ export function BloqueSpacesPanel({
     spacesNav: string; blocksNav: string;
     spaceLog: string; spaceRequests: string; spaceIdeas: string; spaceMedia: string; spaceReminders: string;
     notesEmptyBlock: string; entryNoText: string; remindersNoneDue: string; mediaNone: string;
-    spaceTrail: string; partidasWord: string; mediaKinds: Record<AttachmentType, string>;
+    spaceTrail: string; partidasWord: string; mediaKinds: Record<AttachmentType, string>; sealWord: string;
   };
 }) {
   if (segments.length === 0 || !selectedSegmentId) return null;
@@ -127,7 +128,7 @@ export function BloqueSpacesPanel({
             <DocList docs={docs} lang={lang} t={t} />
           </>
         )}
-        {space.key === "cuaderno" && <NotesList notes={notes} lang={lang} empty={t.notesEmptyBlock} entryNoText={t.entryNoText} />}
+        {space.key === "cuaderno" && <NotesList notes={notes} lang={lang} empty={t.notesEmptyBlock} entryNoText={t.entryNoText} sealWord={t.sealWord} />}
         {space.key === "solicitudes" && requestsContent}
         {space.key === "media" && <MediaGroups grouped={grouped} empty={t.mediaNone} kinds={t.mediaKinds} />}
         {space.key === "recordatorios" && (
@@ -146,6 +147,7 @@ export function BloqueSpacesPanel({
               resolvedAt: t.reminderResolvedAt,
               noneDue: t.remindersNoneDue,
               entryNoText: t.entryNoText,
+              sealWord: t.sealWord,
             }}
           />
         )}
@@ -182,18 +184,21 @@ function DocList({ docs, lang, t }: { docs: Document[]; lang: Lang; t: { emptyDo
   );
 }
 
-function NotesList({ notes, lang, empty, entryNoText }: { notes: NoteItem[]; lang: Lang; empty: string; entryNoText: string }) {
+function NotesList({ notes, lang, empty, entryNoText, sealWord }: { notes: NoteItem[]; lang: Lang; empty: string; entryNoText: string; sealWord: string }) {
   return (
     <div className="repo-list">
       {notes.length === 0 && <div className="repo-list-empty">{empty}</div>}
       {notes.map((n) => (
-        <Link key={n.id} href={`/app/partidas/${n.partidaId}`} className="cr-row">
-          <span className="cr-main">
-            <span className="cr-title">{n.partidaName}</span>
-            <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)} · HASH {n.hash.slice(0, 8)}…</span>
-            <span style={{ display: "block", marginTop: 5 }}>{n.text ?? entryNoText}</span>
-          </span>
-        </Link>
+        <div key={n.id} className="cr-row">
+          <div className="cr-main">
+            <Link href={`/app/partidas/${n.partidaId}`} className="cr-link">
+              <span className="cr-title">{n.partidaName}</span>
+              <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)}</span>
+              <span style={{ display: "block", marginTop: 5 }}>{n.text ?? entryNoText}</span>
+            </Link>
+            <SealChip app label={sealWord} hash={n.hash} />
+          </div>
+        </div>
       ))}
     </div>
   );
@@ -208,7 +213,7 @@ function RemindersList({
   showingResolved: boolean;
   openHref: string;
   resolvedHref: string;
-  t: { resolve: string; open: string; resolved: string; resolvedEmpty: string; resolvedAt: string; noneDue: string; entryNoText: string };
+  t: { resolve: string; open: string; resolved: string; resolvedEmpty: string; resolvedAt: string; noneDue: string; entryNoText: string; sealWord: string };
 }) {
   return (
     <>
@@ -227,11 +232,14 @@ function RemindersList({
         )}
         {reminders.map((n) => (
           <div key={n.id} className="cr-row" style={{ justifyContent: "space-between" }}>
-            <Link href={`/app/partidas/${n.partidaId}`} className="cr-main">
-              <span className="cr-title">{n.partidaName}</span>
-              <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)} · HASH {n.hash.slice(0, 8)}…</span>
-              <span style={{ display: "block", marginTop: 5 }}>{n.text ?? t.entryNoText}</span>
-            </Link>
+            <div className="cr-main">
+              <Link href={`/app/partidas/${n.partidaId}`} className="cr-link">
+                <span className="cr-title">{n.partidaName}</span>
+                <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)}</span>
+                <span style={{ display: "block", marginTop: 5 }}>{n.text ?? t.entryNoText}</span>
+              </Link>
+              <SealChip app label={t.sealWord} hash={n.hash} />
+            </div>
             {/* Resolved rows show WHEN they were resolved instead of an action:
                 the state is terminal, so offering the button would be a no-op. */}
             {n.resolvedAt ? (

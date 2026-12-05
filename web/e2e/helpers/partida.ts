@@ -111,9 +111,14 @@ export async function submitComposerWithoutLocation(page: Page, t: T): Promise<v
   await composer.getByRole("button", { name: t.gps.saveWithout, exact: true }).click();
 }
 
-/** The sealed record card for `text` (only server-accepted registros show a HASH). */
+/** Record cards the server has sealed (only server-accepted registros carry a seal). */
+export function sealedCards(page: Page) {
+  return page.locator(".card").filter({ has: page.locator(".record-seal") });
+}
+
+/** The sealed record card for `text`. */
 export function sealedCard(page: Page, text: string) {
-  return page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" });
+  return sealedCards(page).filter({ hasText: text });
 }
 
 /**

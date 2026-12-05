@@ -432,7 +432,7 @@ export default async function ProjectPage({
             spacesNav: P.spacesNav, blocksNav: P.bloquesTitle,
             spaceLog: P.spaceLog, spaceRequests: P.spaceRequests, spaceIdeas: P.spaceIdeas, spaceMedia: P.spaceMedia, spaceReminders: P.spaceReminders,
             notesEmptyBlock: P.notesEmptyBlock, entryNoText: P.entryNoText, remindersNoneDue: P.remindersNoneDue, mediaNone: P.mediaNone,
-            spaceTrail: P.spaceTrail, partidasWord: P.partidasWord, mediaKinds: P.mediaKinds,
+            spaceTrail: P.spaceTrail, partidasWord: P.partidasWord, mediaKinds: P.mediaKinds, sealWord: t.signatures.sealLabel,
           }}
         />
       </div>

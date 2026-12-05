@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
-import { BLOQUE, OBRA, fillAndSubmit, follow, openTestPartida, sealedCard, startsWith } from "./helpers/partida";
+import { BLOQUE, OBRA, fillAndSubmit, follow, openTestPartida, sealedCard, startsWith, sealedCards } from "./helpers/partida";
 import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 
@@ -52,7 +52,7 @@ for (const lang of langs) {
       if (phone) expect(await overflow(page), "block").toBeLessThanOrEqual(1);
 
       await openTestPartida(page, t);
-      const cards = page.locator(".card").filter({ hasText: "HASH" });
+      const cards = sealedCards(page);
       if ((await cards.count()) === 0) {
         const text = `R-30 type floor ${Date.now()}`;
         await fillAndSubmit(page, t, text);
