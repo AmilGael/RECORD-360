@@ -136,7 +136,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
           content: (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <Link href={item.deepLink} className="row-link">{item.title}</Link>
+                <Link href={item.deepLink} className="row-link">{item.title || P.noText}</Link>
                 <SeverityMarker severity={item.severity} t={t.severity} />
                 <span className={`pending-status${item.overdue ? " is-overdue" : ""}`}>
                   {item.overdue ? P.overdue : P.open}

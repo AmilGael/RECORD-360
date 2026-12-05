@@ -46,7 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     tableRows = rows.map((p) => ({
       id: p.id, name: p.name, code: p.registrationCode,
       progress: projectProgress(p.partidas),
-      resident: p.assignments[0]?.user.name ?? "—",
+      resident: p.assignments[0]?.user.name ?? D.noResident,
       createdAt: p.createdAt,
     }));
     const key = (["name", "code", "progress", "resident", "date"].includes(String(sort)) ? String(sort) : "name") as "name" | "code" | "progress" | "resident" | "date";
@@ -170,7 +170,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       name: p.name,
       progress: pct,
       partidas: p.partidas.length,
-      latestAuthor: latest ? authorMap.get(latest.authorId) ?? "—" : null,
+      latestAuthor: latest ? authorMap.get(latest.authorId) ?? t.common.unknownName : null,
       latestTime: latest ? formatTimestamp(latest.serverCreatedAt, lang as Lang) : null,
       risk: obraRisk({
         critical: critical.get(p.id) ?? 0,

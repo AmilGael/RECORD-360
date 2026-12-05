@@ -160,7 +160,8 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
       projectId: reg.partida.projectId,
       projectName: reg.partida.project.name,
       partidaName: reg.partida.name,
-      title: reg.text?.trim() ? reg.text : "—",
+      // Empty when the entry has no text; the screen says so in its language.
+      title: reg.text?.trim() ? reg.text : "",
       severity: reminderSeverity(due, now),
       createdAt: reg.serverCreatedAt,
       dueAt: due,

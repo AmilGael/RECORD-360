@@ -1,6 +1,6 @@
 import type { Document } from "@prisma/client";
 import { formatDate, formatRecordTime } from "@/lib/format/datetime";
-import type { Lang } from "@/i18n/dictionaries";
+import { dictionaries, type Lang } from "@/i18n/dictionaries";
 import { PlanosUpload } from "@/components/planos-upload";
 import type { PlanoCard } from "@/components/planos-grid";
 import { PlanosBackfill } from "@/components/planos-backfill";
@@ -38,7 +38,7 @@ export function PlanosTab({
       fileName,
       fileType: d.fileType,
       kind: d.kind,
-      uploader: authorMap.get(d.uploadedById) ?? "—",
+      uploader: authorMap.get(d.uploadedById) ?? dictionaries[lang].common.unknownName,
       dateText: formatRecordTime(d.createdAt, lang),
     };
   });

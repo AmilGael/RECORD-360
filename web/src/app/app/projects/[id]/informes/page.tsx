@@ -92,7 +92,7 @@ async function InformesHistorySection({
           id: i.id,
           brief: i.brief,
           createdAt: formatTimestamp(i.createdAt, lang),
-          requesterName: informeRequesterMap.get(i.requestedById) ?? "—",
+          requesterName: informeRequesterMap.get(i.requestedById) ?? t.common.unknownName,
           scopeLabel: i.partidaId ? t.informes.scopePartida : i.segmentId ? t.informes.scopeSegment : t.informes.scopeProject,
           archetypeLabel: i.archetype === "OWNER" ? t.archetypes.owner
             : i.archetype === "SENIOR_MANAGEMENT" ? t.archetypes.senior
