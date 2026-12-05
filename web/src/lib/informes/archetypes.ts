@@ -1,9 +1,8 @@
-// Single shared source for informe archetype values + their Spanish labels
-// (R3 WS7). The PDF header ("Audiencia: …") and the AI prompt both use the
-// Spanish label — Spanish is the informe/PDF content language regardless of
-// the viewer's UI locale. UI-facing labels stay in i18n/dictionaries.ts
-// (archetypes.*) because those DO localize with the viewer.
+// Single shared source for informe archetype values and their names (R3 WS7).
+// The names are the UI ones (i18n/dictionaries.ts archetypes.*), so the picker,
+// the PDF header and the AI prompt agree in each language.
 import { InformeArchetype } from "@prisma/client";
+import { dictionaries, type Lang } from "@/i18n/dictionaries";
 
 export const ARCHETYPE_VALUES: InformeArchetype[] = [
   InformeArchetype.OWNER,
@@ -11,8 +10,12 @@ export const ARCHETYPE_VALUES: InformeArchetype[] = [
   InformeArchetype.PERSONAL_FEEDBACK,
 ];
 
-export const ARCHETYPE_LABEL_ES: Record<InformeArchetype, string> = {
-  OWNER: "Propietario",
-  SENIOR_MANAGEMENT: "Alta gerencia",
-  PERSONAL_FEEDBACK: "Retroalimentacion personal",
-};
+const NAME_KEY = {
+  OWNER: "owner",
+  SENIOR_MANAGEMENT: "senior",
+  PERSONAL_FEEDBACK: "personal",
+} as const satisfies Record<InformeArchetype, string>;
+
+export function archetypeName(archetype: InformeArchetype, lang: Lang): string {
+  return dictionaries[lang].archetypes[NAME_KEY[archetype]];
+}

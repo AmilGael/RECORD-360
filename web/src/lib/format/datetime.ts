@@ -67,3 +67,10 @@ export function formatRecordTime(date: Date, lang: Lang): string {
     timeZone: APP_TIME_ZONE,
   }).format(date);
 }
+
+/** A calendar day already resolved to "YYYY-MM-DD": no zone may shift it. */
+export function formatCalendarDay(day: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(intlLocale(lang), { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+}

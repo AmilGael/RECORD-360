@@ -10,21 +10,12 @@ import { getDict } from "@/i18n/server";
 import { missingSealResponse, parseRangeParam, sanitizeFilename } from "@/lib/report/params";
 import { loadCompanySealPng } from "@/lib/report/seal";
 import { stampSealOnEveryPage, PAGE_BOTTOM_RESERVED } from "@/lib/report/pdf";
+import { pdfAttachmentCount, pdfCategory, pdfLabels, pdfRole, pdfTime, sanitizePdfText } from "@/lib/report/text";
+import { zonedDate } from "@/lib/time/zone";
 import QRCode from "qrcode";
 // pdfkit is listed in serverExternalPackages and must be required at runtime.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PDFDocument = require("pdfkit") as typeof import("pdfkit");
-
-function sanitizePdfText(s: string): string {
-  return s
-    .normalize("NFKD")
-    .replace(/[\u201c\u201d]/g, '"')
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/\u2014/g, "-")
-    .replace(/\u2013/g, "-")
-    .replace(/\u2026/g, "...")
-    .replace(/[^\x00-\x7F]/g, "");
-}
 
 /** Collect pdfkit's output stream into a single Buffer. */
 function collectPdfBuffer(doc: InstanceType<typeof PDFDocument>): Promise<Buffer> {
@@ -104,14 +95,18 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     });
     const requesterName = requesterRecord?.name ?? user.id;
 
+    // Every label and date follows the requester's language.
+    const { lang } = await getDict();
+    const L = pdfLabels(lang);
+
     // Chain integrity check — skip on partial range (would give false negatives)
     const chainStatus = hasRange
-      ? "rango parcial (ver reporte completo)"
-      : verifyChain(partida.registros.map(toStored)).ok ? "Cadena integra" : "ALTERADA";
+      ? L.chainPartial
+      : verifyChain(partida.registros.map(toStored)).ok ? L.chainOk : L.chainAltered;
 
     // Progress is stored on the partida itself
     const progressPct = partida.progressPct ?? 0;
-    const generatedAt = new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC";
+    const generatedAt = pdfTime(new Date(), lang);
 
     // R3 WS11: company seal on every page, scoped to the caller's own tenant.
     const sealPng = await loadCompanySealPng(user.companyId);
@@ -150,16 +145,17 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
   doc.font(FONT_BOLD).fontSize(18).fillColor(PRIMARY).text(sanitizePdfText(partida.project.company.name), 50, 50, { width: doc.page.width - 200 });
   doc.font(FONT_NORMAL).fontSize(11).fillColor(MUTED);
-  doc.text(`Obra: ${sanitizePdfText(partida.project.name)}`);
-  doc.text(`Partida: ${sanitizePdfText(partida.name)}`);
+  doc.text(`${L.site}: ${sanitizePdfText(partida.project.name)}`);
+  doc.text(`${L.partida}: ${sanitizePdfText(partida.name)}`);
   doc.font(FONT_NORMAL).fontSize(10);
-  doc.text(`Codigo de Registro: ${partida.project.registrationCode}`);
+  doc.text(`${L.registrationCode}: ${partida.project.registrationCode}`);
   doc.moveDown(0.3);
   doc.font(FONT_NORMAL).fontSize(10).fillColor(MUTED);
-  doc.text(`Avance: ${progressPct}%`);
-  doc.text(`Generado: ${generatedAt}  ·  por ${sanitizePdfText(requesterName)}`);
-  doc.text(`Integridad: ${chainStatus}`);
-  doc.text(`Registros: ${partida.registros.length}`);
+  doc.text(`${L.progress}: ${progressPct}%`);
+  doc.text(`${L.generated}: ${generatedAt}  ·  ${L.by} ${sanitizePdfText(requesterName)}`);
+  doc.text(L.timeZone);
+  doc.text(`${L.integrity}: ${chainStatus}`);
+  doc.text(`${L.entries}: ${partida.registros.length}`);
   doc.moveDown(0.5);
 
   // Thick separator under header
@@ -173,7 +169,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
   // ── Per-registro blocks ───────────────────────────────────────────────────
   for (const r of partida.registros) {
-    const date = r.serverCreatedAt.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+    const date = pdfTime(r.serverCreatedAt, lang);
     const authorName = sanitizePdfText(authorMap.get(r.authorId) ?? r.authorId);
 
     // fecha · autor
@@ -182,8 +178,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
     // category / location / GPS line (omit empties)
     const metaParts: string[] = [];
-    if (r.category) metaParts.push(sanitizePdfText(r.category));
-    if (r.location?.label) metaParts.push(`Ubic: ${sanitizePdfText(r.location.label)}`);
+    if (r.category) metaParts.push(pdfCategory(r.category, lang));
+    if (r.location?.label) metaParts.push(`${L.location}: ${sanitizePdfText(r.location.label)}`);
     if (r.gpsLat !== null && r.gpsLng !== null) {
       metaParts.push(`GPS: ${Number(r.gpsLat).toFixed(6)}, ${Number(r.gpsLng).toFixed(6)}`);
     }
@@ -200,7 +196,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
     // hash + attachment count
     doc.font(FONT_SMALL).fontSize(8).fillColor(MUTED);
-    const attLine = r.attachments.length > 0 ? `  ·  ${r.attachments.length} adjunto(s)` : "";
+    const attLine = r.attachments.length > 0 ? `  ·  ${pdfAttachmentCount(r.attachments.length, lang)}` : "";
     doc.text(`HASH ${r.hash}${attLine}`);
 
     // thin rule separator
@@ -216,22 +212,22 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
   // ── Firmas (sign-offs) ─────────────────────────────────────────────────────
   doc.moveDown(0.4);
-  doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text("Firmas");
+  doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text(L.signatures);
   doc.moveDown(0.3);
   if (partida.signatures.length === 0) {
-    doc.font(FONT_SMALL).fontSize(9).fillColor(MUTED).text("Sin firmas.");
+    doc.font(FONT_SMALL).fontSize(9).fillColor(MUTED).text(L.noSignatures);
   } else {
     for (const s of partida.signatures) {
-      const signedAt = s.signedAt.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+      const signedAt = pdfTime(s.signedAt, lang);
       doc.font(FONT_BOLD).fontSize(10).fillColor(PRIMARY);
-      doc.text(`${signedAt}  ·  ${sanitizePdfText(s.signerName)} (${s.signerRole})`);
+      doc.text(`${signedAt}  ·  ${sanitizePdfText(s.signerName)} (${pdfRole(s.signerRole, lang)})`);
       if (s.statement) {
         doc.font(FONT_NORMAL).fontSize(10).fillColor(PRIMARY);
         doc.text(sanitizePdfText(s.statement), { lineGap: 1 });
       }
       doc.font(FONT_SMALL).fontSize(8).fillColor(MUTED);
-      doc.text(`SELLO ${s.seal}`);
-      doc.text(`Estado del Cuaderno: ${s.chainHead || "(vacio)"}`);
+      doc.text(`${L.seal} ${s.seal}`);
+      doc.text(`${L.logState}: ${s.chainHead || L.emptyLog}`);
       doc.moveDown(0.5);
     }
   }
@@ -244,7 +240,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       .font(FONT_SMALL)
       .fontSize(8)
       .fillColor(MUTED)
-      .text(`Pagina ${i + 1} / ${pageCount}`, 50, doc.page.height - 40, {
+      .text(`${L.page} ${i + 1} / ${pageCount}`, 50, doc.page.height - 40, {
         align: "center",
         width: doc.page.width - 100,
       });
@@ -254,7 +250,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const pdfBuffer = await bufferPromise;
 
     // Filename: <obra>-<partida>-<YYYY-MM-DD>.pdf
-    const today = new Date().toISOString().slice(0, 10);
+    const today = zonedDate(new Date());
     const filename = `${sanitizeFilename(partida.project.name)}-${sanitizeFilename(partida.name)}-${today}.pdf`;
 
     return new Response(new Uint8Array(pdfBuffer), {

@@ -57,7 +57,8 @@ const attemptSelect = { id: true, status: true, idempotencyKey: true } as const;
 type Attempt = { id: string; status: InformeStatus; idempotencyKey: string | null };
 
 async function generate(user: SessionUser, request: Request, previous?: Attempt & { projectId: string }): Promise<InformeResult> {
-  const { t } = await getDict();
+  // The report is written in the requester's current language, retries included.
+  const { lang, t } = await getDict();
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: t.serverErrors.informeNotConfigured };
 
   const requester = await prisma.user.findFirst({
@@ -80,7 +81,7 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
   const projectId = data.project.id;
   const historyPath = projectTabHref(projectId, "informes");
   const requestKey = buildInformeIdempotencyKey({
-    requesterId: user.id, projectId, scopeType: scope.type, scopeId: scope.id, archetype, brief, from, to,
+    requesterId: user.id, projectId, scopeType: scope.type, scopeId: scope.id, archetype, brief, from, to, lang,
   });
 
   let existing: Attempt | null = previous ?? await prisma.informe.findUnique({ where: { idempotencyKey: requestKey }, select: attemptSelect });
@@ -96,7 +97,12 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
   if (existing && existing.status !== "FAILED") return resultFor(existing);
 
   const source = existing;
-  const idempotencyKey = source ? source.idempotencyKey : requestKey;
+  let idempotencyKey = source ? source.idempotencyKey : requestKey;
+  // A retry in another language answers a different request, so it moves to that
+  // request's key, or keeps none when that request already has its own report.
+  if (source?.idempotencyKey && source.idempotencyKey !== requestKey) {
+    idempotencyKey = (await prisma.informe.count({ where: { idempotencyKey: requestKey } })) ? null : requestKey;
+  }
   const dataToCreate = {
     projectId,
     segmentId: scope.type === "segment" ? scope.id : null,
@@ -149,7 +155,7 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
   // interrupts it, the history read clears the orphan after the deadline.
   let outcome: InformeOutcome;
   try {
-    const contentMd = await generateInformeContent(buildInformeSystem(archetype), buildInformeUserMessage(data, brief));
+    const contentMd = await generateInformeContent(buildInformeSystem(archetype, lang), buildInformeUserMessage(data, brief, lang));
     outcome = { contentMd };
   } catch (error) {
     outcome = { error: generationErrorKey(error) };

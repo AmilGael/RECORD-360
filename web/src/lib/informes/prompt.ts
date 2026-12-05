@@ -1,12 +1,13 @@
 import type { ReportData } from "@/lib/report/data";
 import type { InformeArchetype } from "@prisma/client";
-import { ARCHETYPE_LABEL_ES } from "./archetypes";
+import { archetypeName } from "./archetypes";
+import { dictionaries, type Dict, type Lang } from "@/i18n/dictionaries";
 import { formatPeriodDate } from "@/lib/format/period";
 import { APP_TIME_ZONE, DEFAULT_APP_TIME_ZONE, zonedTimestamp } from "@/lib/time/zone";
 
 /**
  * Fixed report format (spec R2.2, extended R3 WS7): every informe shares the
- * same non-negotiable ground rules — Spanish, markdown only, no invention,
+ * same non-negotiable ground rules — the requester's language, markdown only, no invention,
  * length cap, no header/firma (the PDF adds those). What varies BY AUDIENCE
  * ARCHETYPE is the section structure and what to emphasize (buildInformeSystem
  * below); this base is common to all three.
@@ -47,44 +48,112 @@ const ARCHETYPE_SPEC: Record<InformeArchetype, { sections: string; emphasis: str
   },
 };
 
-export function buildInformeSystem(archetype: InformeArchetype): string {
-  const spec = ARCHETYPE_SPEC[archetype];
-  return `${BASE_RULES}
-AUDIENCIA DEL INFORME: ${ARCHETYPE_LABEL_ES[archetype]}
-Formato OBLIGATORIO (usa exactamente estos encabezados, en este orden):
+const BASE_RULES_EN = `You are the technical writer of Raphel, the tamper-proof logbook for construction sites in the Dominican Republic.
+Write the whole report in English, sober and precise, ONLY from the data provided: never invent facts, figures or dates.
+Keep names of people, sites, blocks and work items exactly as written. Quotes taken word for word stay in their original language.
+Plain Markdown, no tables, links or emojis. If a section has no data, write "No activity to report for the period."
+NEVER refuse to write for lack of data, and never ask for more information: ALWAYS deliver the full report with every section of the format, even when the site has no entry at all in the requested scope or period. In that case state clearly that no activity was recorded and point out that absence as a finding. A partial report built only from what exists is always better than none.
+900 words at most. Do not include a site header or signatures: the PDF adds them.`;
+
+const ARCHETYPE_SPEC_EN: Record<InformeArchetype, { sections: string; emphasis: string }> = {
+  OWNER: {
+    sections: `# Executive Summary
+# Milestones and Progress
+# Material Risks
+# Decisions Required
+# Schedule and Costs`,
+    emphasis: `OWNER focus: write for the owner or client. Put first the overall state of the site, milestones reached and coming, material risks that could affect schedule or cost, and the concrete decisions the owner has to take. Leave out internal operating detail (staff assignments, minute day-to-day entries) unless it is needed to justify a decision or a risk.`,
+  },
+  SENIOR_MANAGEMENT: {
+    sections: `# Executive Summary
+# Delivery Risk
+# Performance Trends
+# Owners and Escalation
+# Dependencies Between Blocks
+# Recommended Interventions`,
+    emphasis: `SENIOR_MANAGEMENT focus: write for internal senior management. Put first the delivery risk (schedule, quality, safety), the performance trends of the site in the period, who is responsible for each front and what needs escalating, dependencies between blocks and work items, and the recommended management interventions.`,
+  },
+  PERSONAL_FEEDBACK: {
+    sections: `# Executive Summary
+# Individual Contributions
+# Quality and Consistency of Entries
+# Follow-up Completion
+# Strengths
+# Areas to Improve`,
+    emphasis: `PERSONAL_FEEDBACK focus: write feedback about the people who recorded entries on the site, grouped by author from the entries provided. Assess ONLY the quality, consistency and timeliness of their entries (detail, frequency, completion of reminders): documented evidence, never opinion. Be constructive. It is FORBIDDEN to make personnel judgements the data does not support (attitude, character, general performance, punctuality beyond what is documented here and the like are out of scope).`,
+  },
+};
+
+export function buildInformeSystem(archetype: InformeArchetype, lang: Lang = "es"): string {
+  const en = lang === "en";
+  const spec = (en ? ARCHETYPE_SPEC_EN : ARCHETYPE_SPEC)[archetype];
+  return `${en ? BASE_RULES_EN : BASE_RULES}
+${en ? "REPORT AUDIENCE" : "AUDIENCIA DEL INFORME"}: ${archetypeName(archetype, lang)}
+${en ? "REQUIRED format (use exactly these headings, in this order):" : "Formato OBLIGATORIO (usa exactamente estos encabezados, en este orden):"}
 ${spec.sections}
 ${spec.emphasis}`;
 }
 
 const MAX_PROMPT_REGISTROS = 400;
 
+const COPY = {
+  es: {
+    site: "OBRA", scope: "ALCANCE", wholeSite: "Obra completa", block: "Bloque", partida: "Partida",
+    period: "PERIODO", start: "inicio", to: "a", today: "hoy",
+    progress: "PARTIDAS Y AVANCE:", entries: "REGISTROS DEL PERIODO",
+    onlyAttachments: "(solo adjuntos)", attachments: "adjuntos",
+    omitted: (n: number) => `- (...y ${n} registros anteriores omitidos por espacio)`,
+    changes: "SOLICITUDES DE CAMBIO", request: "SOLICITUD DEL USUARIO (enfoque del informe):",
+  },
+  en: {
+    site: "SITE", scope: "SCOPE", wholeSite: "Entire site", block: "Block", partida: "Work item",
+    period: "PERIOD", start: "start", to: "to", today: "today",
+    progress: "WORK ITEMS AND PROGRESS:", entries: "ENTRIES IN THE PERIOD",
+    onlyAttachments: "(attachments only)", attachments: "attachments",
+    omitted: (n: number) => `- (...and ${n} earlier entries left out for space)`,
+    changes: "CHANGE REQUESTS", request: "USER REQUEST (focus of the report):",
+  },
+} as const;
+
 /** States once which clock the registro times below are on. */
-function zoneHeader(tz: string): string {
-  if (tz === DEFAULT_APP_TIME_ZONE) return "Horas en hora de República Dominicana (UTC-4)";
+function zoneHeader(tz: string, lang: Lang): string {
+  if (tz === DEFAULT_APP_TIME_ZONE) {
+    return lang === "en"
+      ? "Times are Dominican Republic time (UTC-4)"
+      : "Horas en hora de República Dominicana (UTC-4)";
+  }
   const offset = new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "shortOffset" })
     .formatToParts(new Date())
     .find((p) => p.type === "timeZoneName")?.value;
-  return `Horas en zona ${tz}${offset ? ` (${offset})` : ""}`;
+  return `${lang === "en" ? "Times are in zone" : "Horas en zona"} ${tz}${offset ? ` (${offset})` : ""}`;
 }
 
-export function buildInformeUserMessage(data: ReportData, brief: string): string {
+export function buildInformeUserMessage(data: ReportData, brief: string, lang: Lang = "es"): string {
+  const C = COPY[lang];
+  const { type, name } = data.scope;
+  const coverage = type === "project" ? C.wholeSite : `${type === "segment" ? C.block : C.partida}: ${name}`;
+  // Spanish keeps the stored codes it always sent; English gets the app's words,
+  // so the model is not nudged back into Spanish.
+  const category = (v: string) => lang === "en" ? dictionaries.en.composer.categories[v as keyof Dict["composer"]["categories"]] ?? v : v;
+  const state = (v: string) => lang === "en" ? dictionaries.en.changes.states[v as keyof Dict["changes"]["states"]] ?? v : v;
+
   const lines: string[] = [];
-  lines.push(`OBRA: ${data.project.name} (${data.project.registrationCode}) — ${data.project.companyName}`);
-  lines.push(`ALCANCE: ${data.scopeLabel}`);
-  if (data.from || data.to) lines.push(`PERIODO: ${data.from ? formatPeriodDate(data.from) : "inicio"} a ${data.to ? formatPeriodDate(data.to) : "hoy"}`);
-  lines.push(zoneHeader(APP_TIME_ZONE));
-  lines.push("", "PARTIDAS Y AVANCE:");
+  lines.push(`${C.site}: ${data.project.name} (${data.project.registrationCode}) — ${data.project.companyName}`);
+  lines.push(`${C.scope}: ${coverage}`);
+  if (data.from || data.to) lines.push(`${C.period}: ${data.from ? formatPeriodDate(data.from) : C.start} ${C.to} ${data.to ? formatPeriodDate(data.to) : C.today}`);
+  lines.push(zoneHeader(APP_TIME_ZONE, lang));
+  lines.push("", C.progress);
   for (const p of data.partidas) lines.push(`- ${p.name}${p.segmentName ? ` (${p.segmentName})` : ""}: ${p.progressPct}%`);
-  lines.push("", `REGISTROS DEL PERIODO (${data.registros.length}):`);
+  lines.push("", `${C.entries} (${data.registros.length}):`);
   const shown = data.registros.slice(-MAX_PROMPT_REGISTROS);
   for (const r of shown) {
-    lines.push(`- [${zonedTimestamp(r.serverCreatedAt)}] ${r.authorName} @ ${r.partidaName}${r.category ? ` [${r.category}]` : ""}: ${r.text ?? "(solo adjuntos)"}${r.attachmentCount ? ` (${r.attachmentCount} adjuntos)` : ""}`);
+    lines.push(`- [${zonedTimestamp(r.serverCreatedAt)}] ${r.authorName} @ ${r.partidaName}${r.category ? ` [${category(r.category)}]` : ""}: ${r.text ?? C.onlyAttachments}${r.attachmentCount ? ` (${r.attachmentCount} ${C.attachments})` : ""}`);
   }
   if (data.registros.length > MAX_PROMPT_REGISTROS) {
-    lines.push(`- (...y ${data.registros.length - MAX_PROMPT_REGISTROS} registros anteriores omitidos por espacio)`);
+    lines.push(C.omitted(data.registros.length - MAX_PROMPT_REGISTROS));
   }
-  lines.push("", `SOLICITUDES DE CAMBIO (${data.cambios.length}):`);
-  for (const c of data.cambios) lines.push(`- ${c.code} ${c.title} [${c.status}]${c.resolutionNote ? ` — ${c.resolutionNote}` : ""}`);
-  lines.push("", "SOLICITUD DEL USUARIO (enfoque del informe):", brief);
+  lines.push("", `${C.changes} (${data.cambios.length}):`);
+  for (const c of data.cambios) lines.push(`- ${c.code} ${c.title} [${state(c.status)}]${c.resolutionNote ? ` — ${c.resolutionNote}` : ""}`);
+  lines.push("", C.request, brief);
   return lines.join("\n");
 }

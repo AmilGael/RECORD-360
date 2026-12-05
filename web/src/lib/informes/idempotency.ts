@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { InformeArchetype } from "@prisma/client";
+import type { Lang } from "@/i18n/dictionaries";
 
 /**
  * Deterministic fingerprint of an informe request (M2).
@@ -14,7 +15,8 @@ import type { InformeArchetype } from "@prisma/client";
  * requester and firma in the PDF.
  *
  * An identical request keeps its key over time. Changing the brief, scope,
- * archetype or period produces a different key.
+ * archetype, period or report language produces a different key. Spanish keys
+ * are as they were before reports had a language.
  */
 const SEP = "\u0000";
 
@@ -27,6 +29,7 @@ export function buildInformeIdempotencyKey(input: {
   brief: string;
   from: Date | null;
   to: Date | null;
+  lang?: Lang;
 }): string {
   // NUL separator: it cannot occur in a cuid, an enum value, an ISO date or a
   // Postgres text field, so no two distinct inputs can join to the same string.
@@ -42,5 +45,8 @@ export function buildInformeIdempotencyKey(input: {
     input.to ? input.to.toISOString() : "",
     input.brief,
   ];
+  // Appended only for English: the brief cannot contain NUL, so no Spanish
+  // request can join to the same string.
+  if (input.lang === "en") parts.push("en");
   return createHash("sha256").update(parts.join(SEP)).digest("hex");
 }

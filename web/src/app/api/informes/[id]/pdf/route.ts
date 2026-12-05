@@ -7,7 +7,8 @@ import { missingSealResponse, sanitizeFilename } from "@/lib/report/params";
 import { storage } from "@/lib/storage";
 import { requireFreshSession } from "@/lib/auth/session";
 import { getDict } from "@/i18n/server";
-import { ARCHETYPE_LABEL_ES } from "@/lib/informes/archetypes";
+import { archetypeName } from "@/lib/informes/archetypes";
+import { zonedDate } from "@/lib/time/zone";
 
 async function keyToBuffer(key: string | null): Promise<Buffer | null> {
   if (!key) return null;
@@ -40,7 +41,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       select: { name: true, signatureKey: true },
     });
 
-    const scopeLabel = informe.partidaId ? "Informe de partida" : informe.segmentId ? "Informe de bloque" : "Informe de obra";
+    // Labels follow the reader; the stored text prints as it was written.
+    const { lang, t } = await getDict();
+    const scope = informe.partidaId ? "partida" as const : informe.segmentId ? "segment" as const : "project" as const;
     const [firmaPng, sealPng] = await Promise.all([
       keyToBuffer(requester?.signatureKey ?? null),
       keyToBuffer(informe.project.company.sealKey),
@@ -48,6 +51,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     if (!sealPng) return missingSealResponse();
 
     const pdf = await buildReportPdf({
+      lang,
       data: {
         project: {
           id: informe.project.id,
@@ -55,7 +59,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
           registrationCode: informe.project.registrationCode,
           companyName: informe.project.company.name,
         },
-        scopeLabel,
+        scope: { type: scope, name: null },
         from: informe.periodFrom,
         to: informe.periodTo,
         partidas: [],
@@ -68,11 +72,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         contentMd: informe.contentMd,
         requesterName: requester?.name ?? "—",
         firmaPng,
-        archetypeLabel: informe.archetype ? ARCHETYPE_LABEL_ES[informe.archetype] : null,
+        archetypeLabel: informe.archetype ? archetypeName(informe.archetype, lang) : null,
       },
     });
 
-    const filename = `${sanitizeFilename(informe.project.name)}-informe-${informe.createdAt.toISOString().slice(0, 10)}.pdf`;
+    const filename = `${sanitizeFilename(informe.project.name)}-${t.pdf.fileInforme}-${zonedDate(informe.createdAt)}.pdf`;
     // `inline` so the browser renders the informe in a tab instead of forcing a
     // download; the filename still names the file when the user saves from the
     // viewer. Safe to serve inline: the PDF is generated server-side by pdfkit
