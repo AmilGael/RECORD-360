@@ -1,5 +1,6 @@
 "use server";
 import { prisma } from "@/lib/db";
+import { roleLabel } from "@/lib/format/role";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
@@ -434,7 +435,7 @@ export async function archiveUser(formData: FormData) {
       actorId: actor.id,
       projectId: a.projectId,
       title: `Usuario archivado: ${target.name}`,
-      body: `${target.name} (${a.role}) fue removido de ${a.project.name} por ${actor.name}.`,
+      body: `${target.name} (${roleLabel(a.role, "es")}) fue removido de ${a.project.name} por ${actor.name}.`,
       link: `/app/projects/${a.projectId}`,
     });
   }

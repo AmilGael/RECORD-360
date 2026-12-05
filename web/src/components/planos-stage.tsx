@@ -16,6 +16,7 @@ type GridT = {
   viewerLoading: string;
   viewerError: string;
   viewerTruncated: string;
+  fileTypes: Record<string, string>;
 };
 
 /** Hides the upload form while a plan is open so the page is the viewer. */

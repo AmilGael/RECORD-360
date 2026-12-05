@@ -53,6 +53,7 @@ export default async function PlanosPage({
           back: t.planos.back, zoomIn: t.planos.zoomIn, zoomOut: t.planos.zoomOut,
           viewerLoading: t.planos.viewerLoading, viewerError: t.planos.viewerError, viewerTruncated: t.planos.viewerTruncated,
           backfill: t.planos.backfill, backfillProgress: t.planos.backfillProgress, backfillDone: t.planos.backfillDone,
+          fileTypes: t.planos.fileTypes,
         }}
       />
     </div>

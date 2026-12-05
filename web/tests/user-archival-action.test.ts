@@ -66,6 +66,11 @@ describe("archiveUser", () => {
     const notifs = await prisma.notification.findMany({ where: { companyId, eventKey: "user.archived", userId: secondAdminId, title: `Usuario archivado: ${target.name}` } });
     expect(notifs.length).toBe(2);
     expect(new Set(notifs.map((n) => n.projectId))).toEqual(new Set([projectAId, projectBId]));
+    // The role is written as a word, never as the stored enum.
+    for (const n of notifs) {
+      expect(n.body).toContain("(Residente)");
+      expect(n.body).not.toContain("RESIDENT");
+    }
   });
 
   it("is idempotent: archiving an already-archived user is a stable no-op (no duplicate audit/notification)", async () => {

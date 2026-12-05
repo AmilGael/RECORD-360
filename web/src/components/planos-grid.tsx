@@ -30,6 +30,7 @@ type T = {
   viewerLoading: string;
   viewerError: string;
   viewerTruncated: string;
+  fileTypes: Record<string, string>;
 };
 
 function fill(template: string, vars: Record<string, string | number>): string {
@@ -110,7 +111,7 @@ export function PlanosGrid({
                 ) : (
                   <div className="planos-thumb-fallback">
                     <FileText size={22} />
-                    <span className="mono">{d.fileType}</span>
+                    <span className="mono">{t.fileTypes[d.fileType] ?? d.fileType}</span>
                   </div>
                 )}
               </div>

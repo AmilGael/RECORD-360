@@ -12,6 +12,7 @@ type PlanosT = {
   updated: string; defaultName: string;
   backfill: string; backfillProgress: string; backfillDone: string;
   back: string; zoomIn: string; zoomOut: string; viewerLoading: string; viewerError: string; viewerTruncated: string;
+  fileTypes: Record<string, string>;
 };
 
 export function PlanosTab({
@@ -57,6 +58,7 @@ export function PlanosTab({
         updated: t.updated,
         back: t.back, zoomIn: t.zoomIn, zoomOut: t.zoomOut,
         viewerLoading: t.viewerLoading, viewerError: t.viewerError, viewerTruncated: t.viewerTruncated,
+        fileTypes: t.fileTypes,
       }}
     />
   );
