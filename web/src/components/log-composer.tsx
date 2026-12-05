@@ -414,9 +414,9 @@ export function LogComposer({
             ))}
           </select>
         </label>
-        <label className="form-group" style={{ margin: 0 }}>
+        <label className="form-group composer-location" style={{ margin: 0 }}>
           <span className="form-label">{t.locationLabel}</span>
-          <input name="location" list={listId} placeholder={t.location} className="input" style={{ maxWidth: 240 }} />
+          <input name="location" list={listId} placeholder={t.location} className="input" />
         </label>
         <datalist id={listId}>
           {locations.map((l) => <option key={l} value={l} />)}

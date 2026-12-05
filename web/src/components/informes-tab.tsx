@@ -97,7 +97,7 @@ export function InformesTab({ projectId, segments, partidas, informes, t, archet
             the AI prompt's structure/emphasis (see lib/informes/prompt.ts). */}
         <div className="form-group" style={{ marginBottom: 12 }}>
           <label className="form-label">{archetypes.label}</label>
-          <div className="invite-grid" style={{ marginTop: 6 }}>
+          <div className="invite-grid audience-grid" style={{ marginTop: 6 }}>
             {ARCHETYPE_OPTIONS.map((a) => (
               <label key={a} className="role-option">
                 <input type="radio" name="archetype" value={a} required />

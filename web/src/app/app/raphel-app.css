@@ -155,6 +155,29 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .progress-edit .btn { font-size: 0.75rem; }
 .raphel-app .tag-edit .btn { font-size: 0.75rem; }
 
+/* The ink header follows the card's corners instead of poking past them. */
+.raphel-app .record-head { border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+
+/* Not started: a badge like the others, dashed so it does not read as concluded. */
+.raphel-app .state-badge.is-pending { background: var(--paper-3); border: 1px dashed var(--line-strong); }
+
+/* The location example needs the width; a fixed cap cut it mid-word. */
+.raphel-app .composer-location { flex: 1 1 20rem; min-width: 0; }
+
+/* Verify, export and more are one height. */
+.raphel-app .partida-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.raphel-app .partida-detail-actions > form > .btn,
+.raphel-app .partida-detail-actions > a.btn,
+.raphel-app .partida-detail-actions .overflow-trigger { min-height: 44px; font-size: 0.85rem; }
+
+.raphel-app .bloque-card-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-top: 10px; }
+.raphel-app .bloque-card-actions > div { display: flex; align-items: center; gap: 12px; }
+.raphel-app .bloque-open { padding: 0.25rem 0.7rem; font-size: 0.75rem; text-decoration: none; }
+@media (pointer: coarse) { .raphel-app .bloque-card-actions .icon-action { min-height: 44px; min-width: 44px; } }
+
+/* Three audiences sit in one row or one column, never two and a leftover. */
+@media (min-width: 601px) { .raphel-app .audience-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
 /* The seal label on signed-in screens. The full hash opens under it. */
 .raphel-app .seal-line { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; max-width: 100%; }
 .raphel-app .seal-chip {

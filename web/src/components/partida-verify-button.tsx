@@ -19,7 +19,6 @@ export function PartidaVerifyButton({ partidaId, t }: { partidaId: string; t: T 
       <input type="hidden" name="partidaId" value={partidaId} />
       <SubmitButton
         className="btn btn-ghost"
-        style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem", letterSpacing: "0.04em" }}
         pendingLabel={t.verify}
       >
         {t.verify}

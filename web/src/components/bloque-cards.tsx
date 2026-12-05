@@ -59,15 +59,16 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
                 <div className={`progress-fill${b.progress >= 100 ? " is-done" : ""}`} style={{ width: `${b.progress}%` }} />
               </div>
             </Link>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, flexWrap: "wrap", gap: 6 }}>
-              <Link href={`/app/projects/${projectId}?block=${b.id}`} className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
+            {/* Opening is the card's action; closing is admin upkeep and stays quiet. */}
+            <div className="bloque-card-actions">
+              <Link href={`/app/projects/${projectId}?block=${b.id}`} className="btn btn-ghost bloque-open">
                 {t.openBloque}
               </Link>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div>
                 {canEdit && (
                   <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
                     <input type="hidden" name="segmentId" value={b.id} />
-                    <SubmitButton className="btn btn-ghost" style={{ padding: "0.25rem 0.6rem", fontSize: "0.75rem" }}>
+                    <SubmitButton className="icon-action">
                       {isClosed ? t.reopenBlock : t.closeBlock}
                     </SubmitButton>
                   </InlineActionForm>

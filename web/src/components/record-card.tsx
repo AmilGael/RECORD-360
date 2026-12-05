@@ -57,7 +57,7 @@ export function RecordCard({
       : null;
   return (
     <div className="card" style={{ marginBottom: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--ink)", color: "var(--paper)" }}>
+      <div className="record-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--ink)", color: "var(--paper)" }}>
         <span className="mono" style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase" }}>{r.category ? t.categories[r.category] ?? r.category : t.categoryFallback}</span>
         {showDual && capturedRaw ? (
           <span className="mono" style={{ fontSize: 12, opacity: 0.7, textAlign: "right" }}>

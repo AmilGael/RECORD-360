@@ -8,7 +8,7 @@ export type PartidaCardGridT = {
   dueLabel: string; overdue: string;
 };
 
-const STATUS_CLASS = { concluded: "is-concluded", inProgress: "is-active", notStarted: "" } as const;
+const STATUS_CLASS = { concluded: "is-concluded", inProgress: "is-active", notStarted: "is-pending" } as const;
 
 /**
  * The bloque workspace's partidas as a grid of wide cards. Each card is one

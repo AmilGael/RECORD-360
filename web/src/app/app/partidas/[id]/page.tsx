@@ -136,7 +136,7 @@ export default async function PartidaPage({
         ]}
       />
       <h1 className="h-lg partida-detail-title" style={{ fontSize: "clamp(1.9rem, 4vw, 2.7rem)", margin: "10px 0 4px" }}>{partida.name}</h1>
-      <div style={{ marginBottom: 8, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+      <div className="partida-detail-actions">
         <PartidaVerifyButton
           partidaId={partida.id}
           t={{ verify: t.partida.verify, verifyOk: t.partida.verifyOk, verifyBroken: t.partida.verifyBroken, verifyError: t.partida.verifyError }}
