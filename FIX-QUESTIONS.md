@@ -15,3 +15,12 @@ Answered 2026-12-05.
 1. PDFs follow the user's language, and so does newly written AI report text. Built; stored reports are not regenerated.
 2. The tab title, meta description and install name follow the language. Built. An app already installed keeps its name until the phone or browser refreshes it.
 3. The public landing page copy is left as it is.
+
+## Language of notifications
+
+Open.
+
+Notification titles and bodies are saved in Spanish when they are created. Somebody who uses Raphel in English still reads them in Spanish. Should notifications follow the user's language?
+
+- If yes: new notifications could be shown in whichever language the reader has chosen. Notifications that were already saved would stay in Spanish unless you ask us to rewrite them too.
+- If no: nothing changes.
