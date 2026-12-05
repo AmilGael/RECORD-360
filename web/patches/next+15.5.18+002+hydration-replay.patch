@@ -1,0 +1,320 @@
+diff --git a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js
+index cec47c8..18a3ad4 100644
+--- a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js
++++ b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js
+@@ -5505,6 +5505,19 @@
+       nextHydratableInstance = hydrationParentFiber = null;
+       didSuspendOrErrorDEV = isHydrating = !1;
+     }
++    function popHydrationStateOnInterruptedWork(fiber) {
++      if (fiber === hydrationParentFiber) {
++        if (!isHydrating) {
++          popToNextHostParent(fiber);
++          isHydrating = !0;
++          return;
++        }
++        popToNextHostParent(fiber);
++        5 === fiber.tag &&
++          null != fiber.stateNode &&
++          (nextHydratableInstance = fiber.stateNode);
++      }
++    }
+     function upgradeHydrationErrorsToRecoverable() {
+       var queuedErrors = hydrationErrors;
+       null !== queuedErrors &&
+@@ -19477,6 +19490,7 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          popHydrationStateOnInterruptedWork(unitOfWork);
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js
+index 6948379..e93c6b0 100644
+--- a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js
++++ b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js
+@@ -2973,6 +2973,19 @@ function resetHydrationState() {
+   nextHydratableInstance = hydrationParentFiber = null;
+   isHydrating = !1;
+ }
++function popHydrationStateOnInterruptedWork(fiber) {
++  if (fiber === hydrationParentFiber) {
++    if (!isHydrating) {
++      popToNextHostParent(fiber);
++      isHydrating = !0;
++      return;
++    }
++    popToNextHostParent(fiber);
++    5 === fiber.tag &&
++      null != fiber.stateNode &&
++      (nextHydratableInstance = fiber.stateNode);
++  }
++}
+ function upgradeHydrationErrorsToRecoverable() {
+   var queuedErrors = hydrationErrors;
+   null !== queuedErrors &&
+@@ -13180,6 +13193,7 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      popHydrationStateOnInterruptedWork(next);
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
+diff --git a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js
+index 4c2f0d6..cf58fc7 100644
+--- a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js
++++ b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js
+@@ -5513,6 +5513,19 @@
+       nextHydratableInstance = hydrationParentFiber = null;
+       didSuspendOrErrorDEV = isHydrating = !1;
+     }
++    function popHydrationStateOnInterruptedWork(fiber) {
++      if (fiber === hydrationParentFiber) {
++        if (!isHydrating) {
++          popToNextHostParent(fiber);
++          isHydrating = !0;
++          return;
++        }
++        popToNextHostParent(fiber);
++        5 === fiber.tag &&
++          null != fiber.stateNode &&
++          (nextHydratableInstance = fiber.stateNode);
++      }
++    }
+     function upgradeHydrationErrorsToRecoverable() {
+       var queuedErrors = hydrationErrors;
+       null !== queuedErrors &&
+@@ -19485,6 +19498,7 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          popHydrationStateOnInterruptedWork(unitOfWork);
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js
+index 0539e85..127ecd8 100644
+--- a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js
++++ b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js
+@@ -3242,6 +3242,19 @@ function resetHydrationState() {
+   nextHydratableInstance = hydrationParentFiber = null;
+   isHydrating = !1;
+ }
++function popHydrationStateOnInterruptedWork(fiber) {
++  if (fiber === hydrationParentFiber) {
++    if (!isHydrating) {
++      popToNextHostParent(fiber);
++      isHydrating = !0;
++      return;
++    }
++    popToNextHostParent(fiber);
++    5 === fiber.tag &&
++      null != fiber.stateNode &&
++      (nextHydratableInstance = fiber.stateNode);
++  }
++}
+ function upgradeHydrationErrorsToRecoverable() {
+   var queuedErrors = hydrationErrors;
+   null !== queuedErrors &&
+@@ -14705,6 +14718,7 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      popHydrationStateOnInterruptedWork(next);
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
+diff --git a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.development.js b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.development.js
+index 6b51890..2ade09b 100644
+--- a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.development.js
++++ b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.development.js
+@@ -5546,6 +5546,19 @@
+       nextHydratableInstance = hydrationParentFiber = null;
+       didSuspendOrErrorDEV = isHydrating = !1;
+     }
++    function popHydrationStateOnInterruptedWork(fiber) {
++      if (fiber === hydrationParentFiber) {
++        if (!isHydrating) {
++          popToNextHostParent(fiber);
++          isHydrating = !0;
++          return;
++        }
++        popToNextHostParent(fiber);
++        5 === fiber.tag &&
++          null != fiber.stateNode &&
++          (nextHydratableInstance = fiber.stateNode);
++      }
++    }
+     function upgradeHydrationErrorsToRecoverable() {
+       var queuedErrors = hydrationErrors;
+       null !== queuedErrors &&
+@@ -19700,6 +19713,7 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          popHydrationStateOnInterruptedWork(unitOfWork);
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.production.js b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.production.js
+index 4669630..534931f 100644
+--- a/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.production.js
++++ b/node_modules/next/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.production.js
+@@ -3059,6 +3059,19 @@ function resetHydrationState() {
+   nextHydratableInstance = hydrationParentFiber = null;
+   isHydrating = !1;
+ }
++function popHydrationStateOnInterruptedWork(fiber) {
++  if (fiber === hydrationParentFiber) {
++    if (!isHydrating) {
++      popToNextHostParent(fiber);
++      isHydrating = !0;
++      return;
++    }
++    popToNextHostParent(fiber);
++    5 === fiber.tag &&
++      null != fiber.stateNode &&
++      (nextHydratableInstance = fiber.stateNode);
++  }
++}
+ function upgradeHydrationErrorsToRecoverable() {
+   var queuedErrors = hydrationErrors;
+   null !== queuedErrors &&
+@@ -13452,6 +13465,7 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      popHydrationStateOnInterruptedWork(next);
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
+diff --git a/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js b/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js
+index cdb791b..71a191c 100644
+--- a/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js
++++ b/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js
+@@ -4679,6 +4679,19 @@
+       nextHydratableInstance = hydrationParentFiber = null;
+       didSuspendOrErrorDEV = isHydrating = !1;
+     }
++    function popHydrationStateOnInterruptedWork(fiber) {
++      if (fiber === hydrationParentFiber) {
++        if (!isHydrating) {
++          popToNextHostParent(fiber);
++          isHydrating = !0;
++          return;
++        }
++        popToNextHostParent(fiber);
++        5 === fiber.tag &&
++          null != fiber.stateNode &&
++          (nextHydratableInstance = fiber.stateNode);
++      }
++    }
+     function upgradeHydrationErrorsToRecoverable() {
+       var queuedErrors = hydrationErrors;
+       null !== queuedErrors &&
+@@ -15776,6 +15789,7 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          popHydrationStateOnInterruptedWork(unitOfWork);
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.production.js b/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.production.js
+index 8c02f5f..1793b01 100644
+--- a/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.production.js
++++ b/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.production.js
+@@ -2880,6 +2880,19 @@ function resetHydrationState() {
+   nextHydratableInstance = hydrationParentFiber = null;
+   isHydrating = !1;
+ }
++function popHydrationStateOnInterruptedWork(fiber) {
++  if (fiber === hydrationParentFiber) {
++    if (!isHydrating) {
++      popToNextHostParent(fiber);
++      isHydrating = !0;
++      return;
++    }
++    popToNextHostParent(fiber);
++    5 === fiber.tag &&
++      null != fiber.stateNode &&
++      (nextHydratableInstance = fiber.stateNode);
++  }
++}
+ function upgradeHydrationErrorsToRecoverable() {
+   var queuedErrors = hydrationErrors;
+   null !== queuedErrors &&
+@@ -11210,6 +11223,7 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      popHydrationStateOnInterruptedWork(next);
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
+diff --git a/node_modules/next/dist/compiled/react-dom/cjs/react-dom-profiling.development.js b/node_modules/next/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
+index 13a17ca..656f435 100644
+--- a/node_modules/next/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
++++ b/node_modules/next/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
+@@ -4687,6 +4687,19 @@
+       nextHydratableInstance = hydrationParentFiber = null;
+       didSuspendOrErrorDEV = isHydrating = !1;
+     }
++    function popHydrationStateOnInterruptedWork(fiber) {
++      if (fiber === hydrationParentFiber) {
++        if (!isHydrating) {
++          popToNextHostParent(fiber);
++          isHydrating = !0;
++          return;
++        }
++        popToNextHostParent(fiber);
++        5 === fiber.tag &&
++          null != fiber.stateNode &&
++          (nextHydratableInstance = fiber.stateNode);
++      }
++    }
+     function upgradeHydrationErrorsToRecoverable() {
+       var queuedErrors = hydrationErrors;
+       null !== queuedErrors &&
+@@ -15784,6 +15797,7 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          popHydrationStateOnInterruptedWork(unitOfWork);
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/node_modules/next/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js b/node_modules/next/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
+index 00e78f8..c46b6f8 100644
+--- a/node_modules/next/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
++++ b/node_modules/next/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
+@@ -2974,6 +2974,19 @@ function resetHydrationState() {
+   nextHydratableInstance = hydrationParentFiber = null;
+   isHydrating = !1;
+ }
++function popHydrationStateOnInterruptedWork(fiber) {
++  if (fiber === hydrationParentFiber) {
++    if (!isHydrating) {
++      popToNextHostParent(fiber);
++      isHydrating = !0;
++      return;
++    }
++    popToNextHostParent(fiber);
++    5 === fiber.tag &&
++      null != fiber.stateNode &&
++      (nextHydratableInstance = fiber.stateNode);
++  }
++}
+ function upgradeHydrationErrorsToRecoverable() {
+   var queuedErrors = hydrationErrors;
+   null !== queuedErrors &&
+@@ -11814,6 +11827,7 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      popHydrationStateOnInterruptedWork(next);
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
