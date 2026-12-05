@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
 import { SlideRow } from "@/components/slide-row";
-import { BarChart, Branch, FileText, Folder, Layers, Users } from "@/components/icons";
+import { BarChart, ClipboardPlus, FileText, Folder, Layers, Users } from "@/components/icons";
 import {
   PROJECT_TABS,
   activeProjectTab,
@@ -14,7 +14,7 @@ import {
 const ICONS: Record<ProjectTabId, ComponentType<{ size?: number }>> = {
   partidas: Layers,
   planos: Folder,
-  solicitudes: Branch,
+  solicitudes: ClipboardPlus,
   analitica: BarChart,
   informes: FileText,
   equipo: Users,

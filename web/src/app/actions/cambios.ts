@@ -158,7 +158,7 @@ export async function resolveChangeRequest(formData: FormData) {
   // default stakeholder policy — so they're unioned in explicitly rather
   // than relying solely on resolveRecipients' project-assignment branch.
   const eventKey = action === "INTEGRATE" ? "request.resolved" : "request.rejected";
-  const title = `${KIND_LABEL[cr.kind]} ${cr.code} ${action === "INTEGRATE" ? "integrada" : "rechazada"}`;
+  const title = `${KIND_LABEL[cr.kind]} ${cr.code} ${action === "INTEGRATE" ? "aprobada" : "rechazada"}`;
   const stakeholders = await resolveRecipients({
     key: eventKey, companyId: user.companyId, actorId: user.id, projectId: cr.projectId, title,
   });

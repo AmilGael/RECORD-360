@@ -130,7 +130,7 @@ describe("resolveChangeRequest notifications", () => {
     expect(n.type).toBe("request.resolved");
     expect(n.eventKey).toBe("request.resolved");
     expect(n.title).toContain(cr.code);
-    expect(n.title).toContain("integrada");
+    expect(n.title).toContain("aprobada");
     expect(n.body).toContain("Aprobado");
     expect(n.link).toBe(`/app/projects/${cr.projectId}/cambios/${cr.id}`);
 

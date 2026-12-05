@@ -37,18 +37,6 @@ export function Layers({ size = 14, className, style }: IconProps) {
   );
 }
 
-export function Branch({ size = 14, className, style }: IconProps) {
-  return (
-    <svg {...base(size)} className={className} style={style}>
-      <circle cx="6" cy="6" r="2.3" />
-      <circle cx="6" cy="18" r="2.3" />
-      <circle cx="18" cy="9" r="2.3" />
-      <path d="M6 8.3v7.4" />
-      <path d="M18 11.2c0 4.2-4 4-6 5.6" />
-    </svg>
-  );
-}
-
 export function BarChart({ size = 14, className, style }: IconProps) {
   return (
     <svg {...base(size)} className={className} style={style}>

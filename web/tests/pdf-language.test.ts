@@ -113,14 +113,14 @@ const EXPECTED = {
   es: {
     partida: ["Obra: Torre Bávaro", "Partida: Muros del baño", "Código de Registro:", "Avance: 40%", "Generado:", "por Ana Pérez Núñez",
       "Integridad: Cadena íntegra", "Registros: 1", "Procesos", "Ubicación: Piso 3, ala añeja", "1 adjunto", "Firmas", "Gerente", "SELLO", "Estado del Cuaderno:", "Página 1 / 1"],
-    project: ["Obra: Torre Bávaro", "Obra completa", "Partidas", "Registros (1)", "Procesos", "1 adjunto", "Solicitudes de cambio", "Integrada", "Página 1 / 1"],
+    project: ["Obra: Torre Bávaro", "Obra completa", "Partidas", "Registros (1)", "Procesos", "1 adjunto", "Solicitudes de cambio", "Aprobada", "Página 1 / 1"],
     informe: ["Informe de obra", "Período:", "hoy", "Audiencia: Propietario", "Solicitado por: Ana Pérez Núñez", "Página 1 / 1"],
     never: ["Generated", "Page 1", "Log state", "Requested by", "UTC", "PROCESOS", "INTEGRATED", "MANAGER"],
   },
   en: {
     partida: ["Site: Torre Bávaro", "Work item: Muros del baño", "Registration code:", "Progress: 40%", "Generated:", "by Ana Pérez Núñez",
       "Integrity: Chain intact", "Entries: 1", "Processes", "Location: Piso 3, ala añeja", "1 attachment", "Signatures", "Manager", "SEAL", "Log state:", "Page 1 / 1"],
-    project: ["Site: Torre Bávaro", "Entire site", "Work items", "Entries (1)", "Processes", "1 attachment", "Change requests", "Integrated", "Page 1 / 1"],
+    project: ["Site: Torre Bávaro", "Entire site", "Work items", "Entries (1)", "Processes", "1 attachment", "Change requests", "Approved", "Page 1 / 1"],
     informe: ["Site report", "Period:", "today", "Audience: Owner", "Requested by: Ana Pérez Núñez", "Page 1 / 1"],
     never: ["Generado", "Página", "Cuaderno", "Solicitado por", "Código", "Firmas", "UTC", "PROCESOS", "INTEGRATED", "MANAGER"],
   },
