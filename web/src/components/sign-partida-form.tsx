@@ -38,9 +38,9 @@ export function SignPartidaForm({
       <input id="sign-password" name="password" type="password" className="input" required autoComplete="current-password" />
       <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-ghost">{t.sign}</button>
       {state && !state.ok && (
-        <p role="alert" style={{ color: "var(--danger, #c0392b)", margin: 0 }}>{state.error}</p>
+        <p role="alert" className="form-error">{state.error}</p>
       )}
-      {state?.ok && <p style={{ color: "var(--ok, #2e7d32)", margin: 0 }}>{t.signed}</p>}
+      {state?.ok && <p role="status" className="form-ok">{t.signed}</p>}
     </form>
   );
 }

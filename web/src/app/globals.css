@@ -668,13 +668,16 @@ body {
 .assignment-group { margin-top: 8px; }
 .assignment-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center; padding: 5px 0; font-size: 0.84rem; border-top: 1px solid var(--line); }
 .assignment-row .btn, .assignment-form .btn { padding: 0.35rem 0.65rem; font-size: 0.75rem; }
-.assignment-form { margin-top: 10px; display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.assignment-form { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .assignment-form > .form-error { grid-column: 1 / -1; }
 @media (max-width: 680px) { .assignment-row, .assignment-form { grid-template-columns: 1fr; } }
 .assignment-form .form-group { min-width: 0; }
 .progress-edit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; }
 .progress-edit .input { width: 92px; min-height: 34px; padding: 0.4rem 0.55rem; }
 .progress-edit .btn { padding: 0.38rem 0.7rem; font-size: 0.75rem; }
+.progress-edit > .form-error { flex-basis: 100%; }
+.inline-confirm { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inline-confirm > .form-error { flex-basis: 100%; margin: 0; }
 
 .viewport { padding: 18px 20px; }
 .viewport .telemetry { font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel); letter-spacing: 0.02em; }
@@ -924,6 +927,15 @@ body {
   border-radius: var(--radius-sm);
   font-size: 0.84rem;
   margin: 0 0 10px;
+}
+.form-ok {
+  background: var(--state-active-bg);
+  border: 1px solid var(--state-active);
+  color: var(--state-active);
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  margin: 0;
 }
 @media (max-width: 480px) {
   .panel-create-summary { grid-template-columns: auto minmax(0, 1fr); }

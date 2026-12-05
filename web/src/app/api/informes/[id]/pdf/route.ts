@@ -48,7 +48,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       keyToBuffer(requester?.signatureKey ?? null),
       keyToBuffer(informe.project.company.sealKey),
     ]);
-    if (!sealPng) return missingSealResponse();
+    if (!sealPng) return missingSealResponse(t.informes.noSealNotice);
 
     const pdf = await buildReportPdf({
       lang,
@@ -66,11 +66,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         registros: [],
         cambios: [],
       },
-      generatedBy: requester?.name ?? "—",
+      generatedBy: requester?.name ?? t.common.unknownName,
       sealPng,
       informe: {
         contentMd: informe.contentMd,
-        requesterName: requester?.name ?? "—",
+        requesterName: requester?.name ?? t.common.unknownName,
         firmaPng,
         archetypeLabel: informe.archetype ? archetypeName(informe.archetype, lang) : null,
       },

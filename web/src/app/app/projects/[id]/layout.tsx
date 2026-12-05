@@ -7,7 +7,8 @@ import { hasCompanyWideAccess } from "@/lib/authz/projects";
 import { loadProject } from "@/lib/project/load";
 import { projectProgress } from "@/lib/project/progress";
 import { projectTabHref } from "@/lib/project/tabs";
-import { restoreProject } from "@/app/actions/admin";
+import { restoreProjectForm } from "@/app/actions/admin";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ProjectBackButton } from "@/components/project-back-button";
 import { ProjectTabs } from "@/components/project-tabs";
@@ -90,10 +91,10 @@ export default async function ProjectLayout({
             <Link href={`${teamHref}#codigo`} className="icon-action"><QrCode size={11} />{P.qrMenu}</Link>
             {isOwner && (project.archivedAt ? (
               <>
-                <form action={restoreProject}>
+                <InlineActionForm action={restoreProjectForm} className="inline-confirm">
                   <input type="hidden" name="projectId" value={project.id} />
                   <button type="submit" className="icon-action"><Archive size={11} />{P.restoreProject}</button>
-                </form>
+                </InlineActionForm>
                 <PurgeProjectButton projectId={project.id} t={{ purge: t.dash.purge, purgeConfirm: t.dash.purgeConfirm, yes: t.dash.yes, no: t.dash.no }} />
               </>
             ) : (

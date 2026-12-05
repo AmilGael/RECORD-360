@@ -96,7 +96,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const requesterName = requesterRecord?.name ?? user.id;
 
     // Every label and date follows the requester's language.
-    const { lang } = await getDict();
+    const { lang, t } = await getDict();
     const L = pdfLabels(lang);
 
     // Chain integrity check — skip on partial range (would give false negatives)
@@ -110,7 +110,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
     // R3 WS11: company seal on every page, scoped to the caller's own tenant.
     const sealPng = await loadCompanySealPng(user.companyId);
-    if (!sealPng) return missingSealResponse();
+    if (!sealPng) return missingSealResponse(t.informes.noSealNotice);
 
     // Build PDF. bufferPages: true — without it, pdfkit flushes each page as
     // soon as the next starts and the page-number loop below (which

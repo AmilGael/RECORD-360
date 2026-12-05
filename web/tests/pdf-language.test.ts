@@ -9,6 +9,7 @@ import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { formatDate, formatRecordTime } from "@/lib/format/datetime";
 import { zonedDate } from "@/lib/time/zone";
 import { dictionaries, type Lang } from "@/i18n/dictionaries";
+import { SEAL_WARNING_HEADER } from "@/lib/report/params";
 import { pdfPages, pdfText } from "./helpers/pdf-text";
 
 // R-22 (owner decision 3B): every PDF speaks the requesting user's language and
@@ -213,5 +214,23 @@ describe("generating PDFs changes nothing stored", () => {
     const s = await prisma.signature.findFirstOrThrow({ where: { partidaId } });
     expect(s.seal).toBe(seal);
     expect(computeSignatureSeal(s)).toBe(seal);
+  });
+});
+
+describe("a missing company seal", () => {
+  it("answers in the viewer's language", async () => {
+    await prisma.company.update({ where: { id: companyId }, data: { sealKey: null } });
+    try {
+      for (const lang of ["es", "en"] as const) {
+        langMock.value = lang;
+        const res = await projectReport(new Request("http://test/x"), { params: Promise.resolve({ id: projectId }) });
+        const notice = dictionaries[lang].informes.noSealNotice;
+        expect(res.status).toBe(409);
+        expect(await res.text()).toBe(notice);
+        expect(res.headers.get(SEAL_WARNING_HEADER)).toBe(notice);
+      }
+    } finally {
+      await prisma.company.update({ where: { id: companyId }, data: { sealKey: "seal.png" } });
+    }
   });
 });

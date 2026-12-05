@@ -4,7 +4,8 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getDict } from "@/i18n/server";
-import { createUser, resendInvite } from "@/app/actions/admin";
+import { createUser, resendInviteForm } from "@/app/actions/admin";
+import { formResult, type FormError } from "@/lib/errors/form-result";
 import { updateCompanySealForm } from "@/app/actions/profile";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -85,9 +86,10 @@ export default async function AdminPage() {
   const resetSent = (await cookies()).get(RESET_SENT_COOKIE)?.value === "1";
   const inviteSent = (await cookies()).get(INVITE_SENT_COOKIE)?.value === "1";
 
-  async function addUser(formData: FormData) {
+  async function addUser(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
     "use server";
-    await createUser(formData);
+    const result = await formResult("createUser", () => createUser(formData));
+    if (result) return result;
     (await cookies()).set(INVITE_SENT_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/app/admin", maxAge: 30 });
     redirect("/app/admin");
   }
@@ -131,7 +133,7 @@ export default async function AdminPage() {
       {[...grouped.entries()].map(([role, members]) => (
         <div key={role} className="team-section">
           <div className="team-section-head">
-            {A.roles[role as RoleKey]} — {members.length}
+            {A.roles[role as RoleKey]} · {members.length}
           </div>
           {members.map((u) => (
             <div key={u.id} className="member-card">
@@ -188,10 +190,10 @@ export default async function AdminPage() {
                   />
                 )}
                 {user.role === "ADMIN" && !u.emailVerifiedAt && (
-                  <form action={resendInvite}>
+                  <InlineActionForm action={resendInviteForm} className="inline-confirm">
                     <input type="hidden" name="userId" value={u.id} />
                     <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.75rem" }}>{A.resendInvite}</SubmitButton>
-                  </form>
+                  </InlineActionForm>
                 )}
                 {user.role === "ADMIN" && u.id !== user.id && (
                   <ArchiveRestoreButton
@@ -212,7 +214,7 @@ export default async function AdminPage() {
       {archivedUsers.length > 0 && (
         <details className="team-section">
           <summary className="team-section-head" style={{ cursor: "pointer" }}>
-            {A.archivedTitle} — {archivedUsers.length}
+            {A.archivedTitle} · {archivedUsers.length}
           </summary>
           {archivedUsers.map((u) => (
             <div key={u.id} className="member-card">
@@ -274,7 +276,7 @@ export default async function AdminPage() {
           <div className="invite-panel-head">
             <Plus size={14} /> {A.inviteTitle}
           </div>
-          <form action={addUser} className="invite-panel-body">
+          <InlineActionForm action={addUser} className="invite-panel-body">
             <div className="invite-grid" style={{ marginBottom: 14 }}>
               <div className="form-group">
                 <label className="form-label" htmlFor="team-name">{A.name}</label>
@@ -304,7 +306,7 @@ export default async function AdminPage() {
             <SubmitButton className="btn btn-accent" style={{ width: "100%" }}>
               {A.create} <span className="arrow">→</span>
             </SubmitButton>
-          </form>
+          </InlineActionForm>
         </div>
       )}
     </div>

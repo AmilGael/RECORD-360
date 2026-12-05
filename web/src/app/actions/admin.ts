@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Role, TokenPurpose } from "@prisma/client";
+import { Prisma, Role, TokenPurpose } from "@prisma/client";
 import { parseSegment } from "@/lib/registro/validate";
 import { resolveSegment } from "@/lib/project/segments";
 import { requireProjectStructureAccess } from "@/lib/authz/projects";
@@ -193,7 +193,7 @@ export async function deleteSegment(formData: FormData) {
     userId,
     type: "delete.permanent",
     title: `Bloque borrado definitivamente: ${segment.name}`,
-    body: `Borrado por ${actor?.name ?? "—"}.`,
+    body: `Borrado por ${actor?.name ?? "Desconocido"}.`,
   })));
   revalidatePath(`/app/projects/${segment.projectId}`);
 }
@@ -283,7 +283,7 @@ export async function purgeProject(formData: FormData) {
     userId,
     type: "delete.permanent",
     title: `Obra borrada definitivamente: ${project.name}`,
-    body: `Borrada por ${actor?.name ?? "—"}.`,
+    body: `Borrada por ${actor?.name ?? "Desconocido"}.`,
   })));
   redirect("/app");
 }
@@ -297,15 +297,21 @@ export async function createUser(formData: FormData) {
   // (which is created out-of-band via scripts/create-admin.ts).
   const ASSIGNABLE_ROLES: Role[] = [Role.ADMIN, Role.MANAGER, Role.SUPERVISOR, Role.RESIDENT];
   const submitted = String(formData.get("role"));
-  if (!ASSIGNABLE_ROLES.includes(submitted as Role)) throw new Error("Invalid role");
+  if (!ASSIGNABLE_ROLES.includes(submitted as Role)) throw new UserError("roleInvalid");
 
   const email = normalizeEmail(String(formData.get("email")));
   const name = String(formData.get("name")).trim();
 
   // Inactive user: no password, not verified. They activate via the emailed link.
-  const user = await prisma.user.create({
-    data: { email, name, role: submitted as Role, companyId },
-  });
+  let user;
+  try {
+    user = await prisma.user.create({
+      data: { email, name, role: submitted as Role, companyId },
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new UserError("emailTaken");
+    throw e;
+  }
 
   const raw = await createActivationToken(user.id);
   await mailer.send(accountActivationEmail(email, name, activationUrl(raw)));
@@ -319,7 +325,7 @@ export async function resendInvite(formData: FormData) {
   const userId = String(formData.get("userId"));
   const target = await prisma.user.findFirst({ where: { id: userId, companyId } });
   if (!target) throw new Error("Forbidden");
-  if (target.emailVerifiedAt) throw new Error("Already activated"); // only pending users
+  if (target.emailVerifiedAt) throw new UserError("alreadyActivated"); // only pending users
 
   const raw = await createActivationToken(target.id);
   await mailer.send(accountActivationEmail(target.email, target.name, activationUrl(raw)));
@@ -487,4 +493,36 @@ export async function createPartidaForm(_prev: FormError | null, formData: FormD
 
 export async function createSegmentForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
   return formResult("createSegment", () => createSegment(formData));
+}
+
+export async function archiveProjectForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("archiveProject", () => archiveProject(formData));
+}
+
+export async function restoreProjectForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("restoreProject", () => restoreProject(formData));
+}
+
+export async function purgeProjectForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("purgeProject", () => purgeProject(formData));
+}
+
+export async function deleteSegmentForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("deleteSegment", () => deleteSegment(formData));
+}
+
+export async function resendInviteForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("resendInvite", () => resendInvite(formData));
+}
+
+export async function resetUserPasswordForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("resetUserPassword", () => resetUserPassword(formData));
+}
+
+export async function archiveUserForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("archiveUser", () => archiveUser(formData));
+}
+
+export async function restoreUserForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("restoreUser", () => restoreUser(formData));
 }

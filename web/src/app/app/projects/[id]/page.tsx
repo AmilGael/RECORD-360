@@ -355,6 +355,7 @@ export default async function ProjectPage({
             }}
             activeBlock={activeSegment ? { id: activeSegment.id, name: activeSegment.name, closedAt: activeSegment.closedAt } : null}
             lang={lang}
+            nowMs={Date.now()}
             treeT={{
               ungrouped: P.ungrouped, newPartida: P.newPartida, add: P.add,
               segmentPlaceholder: P.segmentPlaceholder, newSegment: P.newSegment,
@@ -440,7 +441,7 @@ export default async function ProjectPage({
         deleterMap={deleterMap}
         lang={lang}
         canPurge={sessionUser.role === "ADMIN"}
-        t={{ recycleTitle: P.recycleTitle, restore: P.restore, deleteForever: P.deleteForever, deletedBy: P.deletedBy, hasRecords: P.hasRecords }}
+        t={{ recycleTitle: P.recycleTitle, restore: P.restore, deleteForever: P.deleteForever, deletedBy: P.deletedBy, hasRecords: P.hasRecords, unknownName: t.common.unknownName }}
       />
     </>
   ) : (

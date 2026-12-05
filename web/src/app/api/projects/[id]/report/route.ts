@@ -29,10 +29,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     // R3 WS11: company seal on every page. Scoped to the CALLER's own tenant
     // (user.companyId) — never the target project's, though they coincide
     // here since assembleReportData already access-checked the project.
-    const sealPng = await loadCompanySealPng(user.companyId);
-    if (!sealPng) return missingSealResponse();
-
     const { lang, t } = await getDict();
+    const sealPng = await loadCompanySealPng(user.companyId);
+    if (!sealPng) return missingSealResponse(t.informes.noSealNotice);
     const pdf = await buildReportPdf({ data, lang, generatedBy: user.name, sealPng });
     const filename = `${sanitizeFilename(data.project.name)}-${t.pdf.fileReport}-${zonedDate(new Date())}.pdf`;
     return new Response(new Uint8Array(pdf), {

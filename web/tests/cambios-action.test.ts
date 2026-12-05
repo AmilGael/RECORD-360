@@ -72,6 +72,8 @@ describe("createChangeRequest", () => {
     expect(cr.costImpact).toBeNull();
     expect(cr.daysImpact).toBeNull();
     expect(cr.segments.map((s) => s.segmentId).sort()).toEqual([segmentA, segmentB].sort());
+    expect(revalidatePathMock).toHaveBeenCalledWith("/app/pending");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/app", "layout");
   });
 
   it("stores kind and severity on creation", async () => {
@@ -245,7 +247,7 @@ describe("resolveChangeRequest", () => {
   it("REJECT requires a reason", async () => {
     const cr = await openCR(residentId, [segmentA]);
     authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
-    expect(await rejectedText(resolveChangeRequest(fd({ changeRequestId: cr.id, action: "REJECT" })))).toMatch(/feedback/i);
+    expect(await rejectedText(resolveChangeRequest(fd({ changeRequestId: cr.id, action: "REJECT" })))).toMatch(/motivo/i);
   });
 
   it("rejects a non-manager", async () => {
@@ -282,7 +284,7 @@ describe("resolveChangeRequest", () => {
     authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
     expect(await rejectedText(
       resolveChangeRequest(fd({ changeRequestId: cr.id, action: "INTEGRATE" })),
-    )).toMatch(/feedback/i);
+    )).toMatch(/motivo/i);
   });
 
   it("REJECT stores resolutionNote mirrored to rejectionReason and notifies with the feedback text", async () => {

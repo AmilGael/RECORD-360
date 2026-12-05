@@ -185,7 +185,7 @@ export function AnaliticaTab({
           <strong>{general.openCambios}</strong>
           <span>{t.openChanges}</span>
           {general.criticalAlerts > 0 && (
-            <span>{general.criticalAlerts} {t.criticalAlerts}</span>
+            <span>{general.criticalAlerts} {general.criticalAlerts === 1 ? t.criticalAlertOne : t.criticalAlerts}</span>
           )}
         </div>
         <div className="analitica-card">

@@ -6,6 +6,7 @@ import { writeAudit } from "@/lib/audit/log";
 import { requireFreshSession } from "@/lib/auth/session";
 import { createNotifications } from "@/lib/notifications/create";
 import { UserError } from "@/lib/errors/user-error";
+import { formResult, type FormError } from "@/lib/errors/form-result";
 
 async function requireSession() {
   const user = await requireFreshSession();
@@ -101,6 +102,18 @@ export async function purgePartida(formData: FormData) {
     userId,
     type: "delete.permanent",
     title: `Partida borrada definitivamente: ${p.name}`,
-    body: `Borrada por ${actor?.name ?? "—"}.`,
+    body: `Borrada por ${actor?.name ?? "Desconocido"}.`,
   })));
+}
+
+export async function deletePartidaForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("deletePartida", () => deletePartida(formData));
+}
+
+export async function restorePartidaForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("restorePartida", () => restorePartida(formData));
+}
+
+export async function purgePartidaForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("purgePartida", () => purgePartida(formData));
 }

@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
-import { archiveUser, restoreUser } from "@/app/actions/admin";
+import { archiveUserForm, restoreUserForm } from "@/app/actions/admin";
 import { SubmitButton } from "@/components/submit-button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { InlineActionForm } from "@/components/inline-action-form";
 
 type T = {
   archiveMember: string; archiveTitle: string; archiveConfirm: string; cancel: string;
@@ -27,7 +28,7 @@ export function ArchiveRestoreButton({ userId, mode, name, role, t }: {
   if (mode === "archive") {
     return (
       <ConfirmDialog
-        action={archiveUser}
+        action={archiveUserForm}
         fields={{ userId }}
         trigger={t.archiveMember}
         triggerClassName="icon-action"
@@ -48,13 +49,13 @@ export function ArchiveRestoreButton({ userId, mode, name, role, t }: {
   }
 
   return (
-    <form action={restoreUser} style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+    <InlineActionForm action={restoreUserForm} className="inline-confirm">
       <input type="hidden" name="userId" value={userId} />
       <span className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.restoreConfirm}</span>
       <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}>{t.yes}</SubmitButton>
       <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost" style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}>
         {t.no}
       </button>
-    </form>
+    </InlineActionForm>
   );
 }

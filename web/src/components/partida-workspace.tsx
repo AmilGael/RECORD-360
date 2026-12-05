@@ -97,6 +97,7 @@ export function PartidaWorkspace({
   facets,
   activeBlock,
   lang,
+  nowMs,
   treeT,
   panelT,
 }: {
@@ -111,6 +112,7 @@ export function PartidaWorkspace({
   facets: TreeFacets;
   activeBlock: ActiveBlock;
   lang: Lang;
+  nowMs: number;
   treeT: TreeT;
   panelT: PanelCopy;
 }) {
@@ -269,6 +271,7 @@ export function PartidaWorkspace({
           facets={facets}
           activeBlock={activeBlock}
           lang={lang}
+          nowMs={nowMs}
           t={treeT}
           onSelect={select}
         />

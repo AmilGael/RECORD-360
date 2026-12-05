@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { getDict } from "@/i18n/server";
-import { createProjectForm, restoreProject } from "@/app/actions/admin";
+import { createProjectForm, restoreProjectForm } from "@/app/actions/admin";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { PurgeProjectButton } from "@/components/purge-project-button";
 import { SubmitButton } from "@/components/submit-button";
@@ -288,12 +288,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     </div>
                     {isOwner && (
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <form action={restoreProject}>
+                        <InlineActionForm action={restoreProjectForm} className="inline-confirm">
                           <input type="hidden" name="projectId" value={p.id} />
                           <SubmitButton className="btn btn-ghost" style={{ padding: "0.35rem 0.8rem", fontSize: "0.75rem" }}>
                             {D.restore}
                           </SubmitButton>
-                        </form>
+                        </InlineActionForm>
                         <PurgeProjectButton
                           projectId={p.id}
                           t={{ purge: D.purge, purgeConfirm: D.purgeConfirm, yes: D.yes, no: D.no }}

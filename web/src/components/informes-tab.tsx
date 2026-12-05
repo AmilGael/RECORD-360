@@ -177,6 +177,9 @@ function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: nu
             {state.missingFirma ? <>{t.missingFirma} <Link href="/app/admin">{t.goToEquipo}</Link></> : state.error}
           </span>
         )}
+        {state?.ok && state.notice && (
+          <span role="status" className="cr-meta">{state.notice}</span>
+        )}
       </div>
       {job.status === "READY" && (
         <a href={`/api/informes/${job.id}/pdf`} download className="btn btn-ghost">

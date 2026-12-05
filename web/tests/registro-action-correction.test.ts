@@ -96,6 +96,8 @@ describe("logRegistro corrections", () => {
     });
     expect(correction.correctionOfId).toBe(baseRegistroId);
     expect(revalidatePathMock).toHaveBeenCalledWith(`/app/partidas/${partidaId}`);
+    expect(revalidatePathMock).toHaveBeenCalledWith("/app/pending");
+    expect(revalidatePathMock).not.toHaveBeenCalledWith("/app", "layout");
   });
 
   it("rejects correction targets from another partida", async () => {
@@ -151,5 +153,7 @@ describe("logRegistro corrections", () => {
     const note = await prisma.registro.findFirstOrThrow({ where: { partidaId, text: "reminder note" } });
     // Offset-less datetime-local is Santo Domingo wall time (UTC-4, no DST).
     expect(note.reminderDueAt?.toISOString()).toBe(new Date(`${due}:00-04:00`).toISOString());
+    expect(revalidatePathMock).toHaveBeenCalledWith("/app", "layout");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/app/pending");
   });
 });

@@ -27,10 +27,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     if (!data) return new Response("Not found", { status: 404 });
 
     // R3 WS11: company seal on every page, scoped to the caller's own tenant.
-    const sealPng = await loadCompanySealPng(user.companyId);
-    if (!sealPng) return missingSealResponse();
-
     const { lang, t } = await getDict();
+    const sealPng = await loadCompanySealPng(user.companyId);
+    if (!sealPng) return missingSealResponse(t.informes.noSealNotice);
     const pdf = await buildReportPdf({ data, lang, generatedBy: user.name, sealPng });
     const filename = `${sanitizeFilename(`${t.pdf.fileBlock}: ${data.scope.name}`)}-${t.pdf.fileReport}-${zonedDate(new Date())}.pdf`;
     return new Response(new Uint8Array(pdf), {

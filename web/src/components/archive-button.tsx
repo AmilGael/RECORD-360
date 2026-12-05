@@ -1,4 +1,4 @@
-import { archiveProject } from "@/app/actions/admin";
+import { archiveProjectForm } from "@/app/actions/admin";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Archive } from "@/components/icons";
 
@@ -8,7 +8,7 @@ type T = { archive: string; title: string; body: string; cancel: string };
 export function ArchiveButton({ projectId, name, t }: { projectId: string; name: string; t: T }) {
   return (
     <ConfirmDialog
-      action={archiveProject}
+      action={archiveProjectForm}
       fields={{ projectId }}
       trigger={<><Archive size={11} />{t.archive}</>}
       triggerClassName="icon-action"

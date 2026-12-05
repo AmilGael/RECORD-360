@@ -195,26 +195,19 @@ for (const lang of langs) {
       await expect(form).toBeVisible();
 
       const box = async (locator: Locator) => (await locator.boundingBox())!;
-      const role = form.getByLabel(dictionaries[lang].admin.selectRole);
+      await expect(form.locator('select[name="role"]')).toHaveCount(0);
       const user = form.getByLabel(t.chooseUser);
       const parts = {
-        roleLabel: await box(form.locator("label").first()),
-        role: await box(role),
-        userLabel: await box(form.locator("label").nth(1)),
+        userLabel: await box(form.locator("label").first()),
         user: await box(user),
         submit: await box(form.getByRole("button", { name: t.assign, exact: true })),
       };
-      for (const [label, control] of [[parts.roleLabel, parts.role], [parts.userLabel, parts.user]]) {
-        expect(control.y, "control sits under its label").toBeGreaterThanOrEqual(label.y + label.height - 1);
-        expect(Math.abs(control.x - label.x), "label and control share a left edge").toBeLessThanOrEqual(2);
-      }
+      expect(parts.user.y, "control sits under its label").toBeGreaterThanOrEqual(parts.userLabel.y + parts.userLabel.height - 1);
+      expect(Math.abs(parts.user.x - parts.userLabel.x), "label and control share a left edge").toBeLessThanOrEqual(2);
       const bottom = (b: { y: number; height: number }) => b.y + b.height;
       if (phone) {
-        expect(parts.userLabel.y).toBeGreaterThan(bottom(parts.role));
         expect(parts.submit.y).toBeGreaterThan(bottom(parts.user));
-        expect(Math.abs(parts.role.width - parts.user.width)).toBeLessThanOrEqual(2);
       } else {
-        expect(Math.abs(bottom(parts.role) - bottom(parts.user)), "one row").toBeLessThanOrEqual(4);
         expect(Math.abs(bottom(parts.submit) - bottom(parts.user)), "button on the row").toBeLessThanOrEqual(6);
       }
       await assertNoHorizontalOverflow(page, "equipo");

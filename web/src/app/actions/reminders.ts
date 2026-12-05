@@ -5,6 +5,7 @@ import { projectAccessWhere } from "@/lib/authz/projects";
 import { requireFreshSession } from "@/lib/auth/session";
 import { writeAudit } from "@/lib/audit/log";
 import { notifyEvent, resolveRecipients } from "@/lib/notifications/events";
+import { formResult, type FormError } from "@/lib/errors/form-result";
 
 // Mark a registro's reminder as resolved. Any member with access to the registro's
 // project (admin/manager company-wide, resident/supervisor if assigned) may resolve.
@@ -80,4 +81,8 @@ export async function resolveReminder(formData: FormData) {
   // required for that badge to refresh on the route the user is actually on —
   // see revalidateAppShell in app/actions/lifecycle.ts.
   revalidatePath("/app", "layout");
+}
+
+export async function resolveReminderForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("resolveReminder", () => resolveReminder(formData));
 }

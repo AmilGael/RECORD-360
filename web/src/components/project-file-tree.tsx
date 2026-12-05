@@ -50,7 +50,7 @@ type FilterState = { q: string; block: string; tags: string[]; progressMin: numb
  * into the URL (replaceState, no navigation) for sharing and reloads.
  */
 export function ProjectFileTree({
-  projectId, segments, ungrouped, selectedId, isAdmin, filters, facets, activeBlock, lang, t, onSelect,
+  projectId, segments, ungrouped, selectedId, isAdmin, filters, facets, activeBlock, lang, nowMs, t, onSelect,
 }: {
   projectId: string;
   segments: { id: string; name: string; partidas: PartidaTreeRow[] }[];
@@ -61,6 +61,8 @@ export function ProjectFileTree({
   facets: PartidaFacets;
   activeBlock: ActiveBlock;
   lang: Lang;
+  /** Server clock for relative times and overdue. A client `new Date()` would disagree on hydration. */
+  nowMs: number;
   t: TreeT;
   onSelect: (id: string) => void;
 }) {
@@ -94,7 +96,7 @@ export function ProjectFileTree({
     return () => window.clearTimeout(id);
   }, [q]);
 
-  const now = new Date();
+  const now = new Date(nowMs);
   const toCard = (row: PartidaTreeRow, blockName: string) => partidaCardModel(row, {
     lang, now, blockName,
     recordCount: row.recordCount ?? 0,

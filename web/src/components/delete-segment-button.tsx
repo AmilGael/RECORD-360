@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { deleteSegment } from "@/app/actions/admin";
+import { deleteSegmentForm } from "@/app/actions/admin";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Trash } from "@/components/icons";
 
@@ -16,11 +17,11 @@ export function DeleteSegmentButton({ segmentId, t }: { segmentId: string; t: T 
     );
   }
   return (
-    <form action={deleteSegment} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+    <InlineActionForm action={deleteSegmentForm} className="inline-confirm">
       <input type="hidden" name="segmentId" value={segmentId} />
       <span className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.deleteBloqueConfirm}</span>
       <SubmitButton className="btn btn-accent" style={{ padding: "0.22rem 0.6rem", fontSize: "0.75rem" }}>{t.yes}</SubmitButton>
       <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost" style={{ padding: "0.22rem 0.6rem", fontSize: "0.75rem" }}>{t.no}</button>
-    </form>
+    </InlineActionForm>
   );
 }

@@ -10,6 +10,7 @@ vi.mock("@/lib/email", () => ({ mailer: { send: sendMock }, sendBestEffort: send
 vi.mock("next/cache", () => ({ revalidatePath: revalidateMock }));
 
 import { createUser } from "@/app/actions/admin";
+import { rejectedText } from "./helpers/user-message";
 
 const tag = `inv-${Date.now()}`;
 let companyId = "";
@@ -39,6 +40,11 @@ describe("createUser (invite via activation link)", () => {
     expect(u?.emailVerifiedAt).toBeNull();
     expect(await prisma.verificationToken.count({ where: { userId: u!.id } })).toBe(1);
     expect(sendMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the email is taken instead of a database error", async () => {
+    await createUser(fd({ name: "New", email: `${tag}-dup@x.com`, role: "RESIDENT" }));
+    expect(await rejectedText(createUser(fd({ name: "Again", email: `${tag}-dup@x.com`, role: "RESIDENT" })))).toMatch(/correo/i);
   });
 
   it("rejects an attempt to create a SUPERADMIN (privilege escalation)", async () => {

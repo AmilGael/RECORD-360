@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { deletePartida } from "@/app/actions/partida-crud";
+import { deletePartidaForm } from "@/app/actions/partida-crud";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { OverflowMenu } from "@/components/overflow-menu";
 
@@ -15,9 +15,10 @@ export function PartidaArchiveMenu({ partidaId, projectId, t }: {
   return (
     <OverflowMenu label={t.more}>
       <ConfirmDialog
-        action={async (formData) => {
-          await deletePartida(formData);
-          router.push(`/app/projects/${projectId}`);
+        action={async (prev, formData) => {
+          const result = await deletePartidaForm(prev, formData);
+          if (!result?.error) router.push(`/app/projects/${projectId}`);
+          return result;
         }}
         fields={{ partidaId }}
         trigger={t.archive}

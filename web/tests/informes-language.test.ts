@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { buildInformeSystem, buildInformeUserMessage } from "@/lib/informes/prompt";
 import { projectTabHref } from "@/lib/project/tabs";
+import { dictionaries } from "@/i18n/dictionaries";
 import type { ReportData } from "@/lib/report/data";
 
 // R-22 (owner decision 3B): new AI report text is written in the requester's
@@ -164,7 +165,7 @@ describe("informe actions in the requester's language", () => {
   it("hands back the report the other language already has instead of generating it again", async () => {
     const { english, failed } = await englishAndFailedSpanish("both exist");
     revalidatePathMock.mockClear();
-    expect(await retry("en", failed.id)).toEqual({ ok: true, informeId: english.id, status: "READY" });
+    expect(await retry("en", failed.id)).toEqual({ ok: true, informeId: english.id, status: "READY", notice: dictionaries.en.informes.alreadyHasLanguage });
     expect(generateMock).not.toHaveBeenCalled();
     expect(await rows("both exist")).toBe(2);
     // The history is reloaded, so the report that answered is on screen.
@@ -176,7 +177,7 @@ describe("informe actions in the requester's language", () => {
   it("hands back the other language's report while it is still being written", async () => {
     const { english, failed } = await englishAndFailedSpanish("still writing");
     await prisma.informe.update({ where: { id: english.id }, data: { status: "PENDING", startedAt: new Date() } });
-    expect(await retry("en", failed.id)).toEqual({ ok: true, informeId: english.id, status: "PENDING" });
+    expect(await retry("en", failed.id)).toEqual({ ok: true, informeId: english.id, status: "PENDING", notice: dictionaries.en.informes.alreadyHasLanguage });
     expect(generateMock).not.toHaveBeenCalled();
     expect((await row(failed.id)).idempotencyKey).toBe(failed.idempotencyKey);
   });
@@ -208,7 +209,7 @@ describe("informe actions in the requester's language", () => {
       return transaction(...args);
     }) as never);
     try {
-      expect(await retry("en", failed.id)).toEqual({ ok: true, informeId: english.id, status: "READY" });
+      expect(await retry("en", failed.id)).toEqual({ ok: true, informeId: english.id, status: "READY", notice: dictionaries.en.informes.alreadyHasLanguage });
     } finally {
       spy.mockRestore();
     }

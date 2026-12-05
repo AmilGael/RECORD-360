@@ -6,8 +6,10 @@ import { getDict } from "@/i18n/server";
 import { formatDate, formatRecordTime } from "@/lib/format/datetime";
 import { requestHoldLine } from "@/lib/project/request-hold";
 import { projectTabHref } from "@/lib/project/tabs";
-import { resolveChangeRequest } from "@/app/actions/cambios";
+import { resolveChangeRequestForm } from "@/app/actions/cambios";
+import { changeRequesterLine } from "@/lib/cambios/requester";
 import { SubmitButton } from "@/components/submit-button";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { Pin } from "@/components/icons";
 import type { Lang } from "@/i18n/dictionaries";
 import { projectAccessWhere } from "@/lib/authz/projects";
@@ -32,9 +34,24 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
   });
   if (!cr) notFound();
 
-  const resolverName = cr.resolvedById
-    ? (await prisma.user.findFirst({ where: { id: cr.resolvedById, companyId: u.companyId }, select: { name: true } }))?.name ?? null
-    : null;
+  const [resolver, author] = await Promise.all([
+    cr.resolvedById
+      ? prisma.user.findFirst({ where: { id: cr.resolvedById, companyId: u.companyId }, select: { name: true } })
+      : null,
+    prisma.user.findFirst({ where: { id: cr.authorId, companyId: u.companyId }, select: { name: true } }),
+  ]);
+  const resolverName = resolver?.name ?? null;
+  const lat = cr.gpsLat == null ? null : Number(cr.gpsLat);
+  const lng = cr.gpsLng == null ? null : Number(cr.gpsLng);
+  const requesterLine = changeRequesterLine({
+    name: author?.name ?? null,
+    lat: lat != null && Number.isFinite(lat) ? lat : null,
+    lng: lng != null && Number.isFinite(lng) ? lng : null,
+    at: cr.createdAt,
+    lang: lang as Lang,
+    unknown: C.requesterUnknown,
+  });
+  const hasPlace = lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng);
 
   const isManager = u.role === "ADMIN" || u.role === "MANAGER";
   // ADMIN may resolve their own request (small-team reality — single admin who also files requests).
@@ -82,8 +99,8 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
           ))}
         </Field>
         <Field label={C.requester}>
-          {cr.gpsLat != null && <><Pin size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{`${Number(cr.gpsLat).toFixed(4)} · `}</>}
-          {formatRecordTime(cr.createdAt, lang as Lang)}
+          {hasPlace && <Pin size={11} style={{ verticalAlign: -2, marginRight: 3 }} />}
+          {requesterLine}
         </Field>
         {cr.reminderDueAt && (
           <Field label={C.fieldReminder}>{formatRecordTime(cr.reminderDueAt, lang as Lang)}</Field>
@@ -112,20 +129,20 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
         )}
         {canResolve && (
           <div className="cr-actions">
-            <form action={resolveChangeRequest} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <InlineActionForm action={resolveChangeRequestForm} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <input type="hidden" name="changeRequestId" value={cr.id} />
               <input type="hidden" name="action" value="INTEGRATE" />
               <label className="form-label" htmlFor="integrate-note">{C.resolutionNote}</label>
               <textarea id="integrate-note" name="resolutionNote" required rows={2} className="input" placeholder={C.resolutionNotePlaceholder} style={{ width: "min(100%, 360px)", resize: "vertical" }} />
               <SubmitButton className="btn" style={{ background: "var(--state-merged)", color: "var(--on-state-merged)" }}>{C.integrate}</SubmitButton>
-            </form>
-            <form action={resolveChangeRequest} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            </InlineActionForm>
+            <InlineActionForm action={resolveChangeRequestForm} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <input type="hidden" name="changeRequestId" value={cr.id} />
               <input type="hidden" name="action" value="REJECT" />
               <label className="form-label" htmlFor="reject-note">{C.resolutionNote}</label>
               <textarea id="reject-note" name="resolutionNote" required rows={2} className="input" placeholder={C.resolutionNotePlaceholder} style={{ width: "min(100%, 360px)", resize: "vertical" }} />
               <SubmitButton className="btn btn-ghost">{C.reject}</SubmitButton>
-            </form>
+            </InlineActionForm>
             <span className="mono text-steel" style={{ fontSize: "0.75rem", marginLeft: "auto", alignSelf: "center" }}>{C.managerOnly}</span>
           </div>
         )}

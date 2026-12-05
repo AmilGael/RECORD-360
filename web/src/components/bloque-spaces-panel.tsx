@@ -5,7 +5,7 @@ import { formatTimestamp } from "@/lib/format/datetime";
 import type { ReactNode } from "react";
 import { PlanosUpload } from "@/components/planos-upload";
 import { SubmitButton } from "@/components/submit-button";
-import { resolveReminder } from "@/app/actions/reminders";
+import { resolveReminderForm } from "@/app/actions/reminders";
 import { closeSegmentForm, reopenSegmentForm } from "@/app/actions/lifecycle";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { spaceHref, type PreservedParams } from "@/lib/project/space-links";
@@ -239,10 +239,10 @@ function RemindersList({
                 {t.resolvedAt} {formatTimestamp(n.resolvedAt, lang)}
               </span>
             ) : canResolve ? (
-              <form action={resolveReminder}>
+              <InlineActionForm action={resolveReminderForm} className="inline-confirm">
                 <input type="hidden" name="registroId" value={n.id} />
                 <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>{t.resolve}</SubmitButton>
-              </form>
+              </InlineActionForm>
             ) : null}
           </div>
         ))}

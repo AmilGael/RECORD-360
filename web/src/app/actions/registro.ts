@@ -61,7 +61,11 @@ export async function logRegistro(_prev: LogResult | null, formData: FormData): 
     await appendRegistro({ partidaId, authorId, category, text, progressPct: null, gpsLat, gpsLng, locationId, attachments, correctionOfId, replyToId, reminderDueAt });
     revalidatePath(`/app/projects/${partida.projectId}`);
     revalidatePath(`/app/partidas/${partidaId}`);
-    revalidatePath("/app");
+    revalidatePath("/app/pending");
+    // A reminder is a Pendientes row. The badge lives in the /app layout, so
+    // the page-only refresh is not enough for it.
+    if (reminderDueAt) revalidatePath("/app", "layout");
+    else revalidatePath("/app");
     return { ok: true };
   } catch (e) {
     const { t } = await getDict();

@@ -1,5 +1,5 @@
 import type { Role } from "@prisma/client";
-import { assignProjectUserForm, removeProjectAssignment } from "@/app/actions/project-assignments";
+import { assignProjectUserForm, removeProjectAssignmentForm } from "@/app/actions/project-assignments";
 import { SubmitButton } from "@/components/submit-button";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -17,7 +17,6 @@ type T = {
   removeBody: string;
   removeCancel: string;
   chooseUser: string;
-  selectRole: string;
 };
 
 export function ProjectAssignmentsPanel({
@@ -31,6 +30,8 @@ export function ProjectAssignmentsPanel({
 }) {
   const supervisors = assignments.filter((a) => a.role === "SUPERVISOR");
   const residents = assignments.filter((a) => a.role === "RESIDENT");
+  const assignable = users.filter((u) => u.role === "SUPERVISOR" || u.role === "RESIDENT");
+  const roleName = (role: Role) => (role === "RESIDENT" ? t.resident : t.supervisor);
   return (
     <div className="assignment-panel">
       <div className="assignment-head">{t.title}</div>
@@ -41,17 +42,10 @@ export function ProjectAssignmentsPanel({
         <InlineActionForm action={assignProjectUserForm} className="assignment-form">
           <input type="hidden" name="projectId" value={projectId} />
           <div className="form-group">
-            <label className="form-label" htmlFor={`assign-role-${projectId}`}>{t.selectRole}</label>
-            <select id={`assign-role-${projectId}`} name="role" className="input" defaultValue="SUPERVISOR">
-              <option value="SUPERVISOR">{t.supervisor}</option>
-              <option value="RESIDENT">{t.resident}</option>
-            </select>
-          </div>
-          <div className="form-group">
             <label className="form-label" htmlFor={`assign-user-${projectId}`}>{t.chooseUser}</label>
             <select id={`assign-user-${projectId}`} name="userId" className="input" required defaultValue="">
               <option value="" disabled>{t.chooseUser}</option>
-              {users.map((u) => <option key={u.id} value={u.id}>{u.name} · {u.email}</option>)}
+              {assignable.map((u) => <option key={u.id} value={u.id}>{u.name} · {roleName(u.role)} · {u.email}</option>)}
             </select>
           </div>
           <SubmitButton className="btn btn-ghost">{t.assign}</SubmitButton>
@@ -79,7 +73,7 @@ function AssignmentGroup({
           <span className="mono text-steel">{row.user.email}</span>
           {canManage && (
             <ConfirmDialog
-              action={removeProjectAssignment}
+              action={removeProjectAssignmentForm}
               fields={{ assignmentId: row.id }}
               trigger={t.remove}
               title={t.removeTitle.replace("{name}", row.user.name)}

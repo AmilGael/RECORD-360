@@ -19,7 +19,7 @@ import { buildInformeIdempotencyKey } from "@/lib/informes/idempotency";
 import { projectTabHref } from "@/lib/project/tabs";
 
 export type InformeResult =
-  | { ok: true; informeId: string; status: "READY" | "PENDING" | "QUEUED" }
+  | { ok: true; informeId: string; status: "READY" | "PENDING" | "QUEUED"; notice?: string }
   | { ok: false; error: string; missingFirma?: boolean; missingSeal?: boolean };
 
 type Request = {
@@ -97,11 +97,18 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
     attempt.status === "FAILED"
       ? { ok: false, error: t.serverErrors.informeFailed }
       : { ok: true, informeId: attempt.id, status: attempt.status };
+  // A retry that finds a live report in this language must say so. The create
+  // form already has its own "already generating" line, so it gets no notice.
+  const answered = (attempt: { id: string; status: InformeStatus }): InformeResult => {
+    const result = resultFor(attempt);
+    if (previous && result.ok) return { ...result, notice: t.informes.alreadyHasLanguage };
+    return result;
+  };
   // A report that is ready or on its way is never generated (and billed) again,
   // and no key moves.
   if (holder && holder.status !== "FAILED") {
     if (previous) revalidatePath(historyPath);
-    return resultFor(holder);
+    return answered(holder);
   }
 
   const source: Attempt | null = previous ?? holder;
@@ -143,7 +150,7 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
         ? await prisma.informe.findUnique({ where: { retryOfId: source.id }, select: attemptSelect })
         : null;
       const winner = child ?? await keyed();
-      if (winner) return resultFor(winner);
+      if (winner) return answered(winner);
     }
     throw e;
   }

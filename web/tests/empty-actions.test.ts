@@ -28,6 +28,7 @@ async function tree(isAdmin: boolean, closed = false) {
     facets: { tagCounts: [], selected: { tags: [], progressMin: null, progressMax: null, openCambios: false, createdFrom: "", createdTo: "" }, hasActive: false },
     activeBlock: { id: "s1", name: "Sala", closedAt: closed ? new Date() : null },
     lang: "es",
+    nowMs: Date.parse("2020-01-01T15:00:00Z"),
     onSelect: () => {},
     t: {
       ...P, noResults: P.noResults, blockClosedNoCreate: t.lifecycle.blockClosedNoCreate,
@@ -62,6 +63,31 @@ describe("a new block with no partidas", () => {
     expect(html).toContain(t.lifecycle.blockClosedNoCreate);
     expect(html).toContain(t.project.emptyBlockBack);
     expect(html).not.toContain(t.project.newPartidaButton);
+  });
+
+  it("uses the server clock for overdue, not the moment of render", async () => {
+    const { ProjectFileTree } = await import("@/components/project-file-tree");
+    const P = t.project;
+    const html = renderToStaticMarkup(createElement(ProjectFileTree, {
+      projectId: "p1",
+      segments: [],
+      ungrouped: [{ id: "p", name: "Muros", progressPct: 10, dueDate: "2020-01-02", recordCount: 1 }],
+      isAdmin: false,
+      filters: { q: "", block: "s1", tags: [], progressMin: null, progressMax: null, openCambios: false, createdFrom: null, createdTo: null, total: 1, hasFilters: false, scopeTotal: 1 },
+      facets: { tagCounts: [], selected: { tags: [], progressMin: null, progressMax: null, openCambios: false, createdFrom: "", createdTo: "" }, hasActive: false },
+      activeBlock: { id: "s1", name: "Sala", closedAt: null },
+      lang: "es",
+      nowMs: Date.parse("2020-01-01T15:00:00Z"),
+      onSelect: () => {},
+      t: {
+        ...P, noResults: P.noResults, blockClosedNoCreate: t.lifecycle.blockClosedNoCreate,
+        concluded: t.lifecycle.concluded, close: P.panelClose, statusNotStarted: "", statusInProgress: "",
+        facetCreatedFrom: "Desde", facetCreatedTo: "Hasta", optional: t.common.optional,
+        dueLabel: t.pendingWork.dueLabel, overdue: "VENCIDO-MARCA",
+      },
+    }));
+    expect(html).toContain("Muros");
+    expect(html).not.toContain("VENCIDO-MARCA");
   });
 });
 

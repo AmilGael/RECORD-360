@@ -12,6 +12,7 @@ import { projectAccessWhere } from "@/lib/authz/projects";
 import { notifyEvent, resolveRecipients } from "@/lib/notifications/events";
 import { requireFreshSession } from "@/lib/auth/session";
 import { toUserMessage, UserError } from "@/lib/errors/user-error";
+import { formResult, type FormError } from "@/lib/errors/form-result";
 import { getDict } from "@/i18n/server";
 
 const KIND_LABEL = { CHANGE: "Solicitud de cambio", ALERT: "Alerta" } as const;
@@ -78,6 +79,9 @@ export async function createChangeRequest(_prev: CreateChangeRequestState, formD
     });
 
     revalidatePath(`/app/projects/${projectId}`);
+    revalidatePath("/app/pending");
+    // The new solicitud is a Pendientes row. Refresh the layout-hosted badge.
+    revalidatePath("/app", "layout");
     return { status: "success" };
   } catch (err) {
     const { t } = await getDict();
@@ -165,7 +169,7 @@ export async function resolveChangeRequest(formData: FormData) {
     actorId: user.id,
     projectId: cr.projectId,
     title,
-    body: `${cr.title} — ${resolutionNote}`,
+    body: `${cr.title} · ${resolutionNote}`,
     link: `/app/projects/${cr.projectId}/cambios/${cr.id}`,
     recipientIds,
   });
@@ -176,4 +180,8 @@ export async function resolveChangeRequest(formData: FormData) {
   // badge (layout scope; see revalidateAppShell in app/actions/lifecycle.ts).
   revalidatePath("/app/pending");
   revalidatePath("/app", "layout");
+}
+
+export async function resolveChangeRequestForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("resolveChangeRequest", () => resolveChangeRequest(formData));
 }

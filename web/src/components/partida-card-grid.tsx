@@ -42,7 +42,7 @@ export function PartidaCardGrid({
               type="button"
               className="partida-card-btn"
               aria-pressed={selected}
-              aria-label={`${c.name} — ${c.progressPct}%`}
+              aria-label={`${c.name} · ${c.progressPct}%`}
               title={c.name}
               onClick={() => onSelect(c.id)}
               ref={cardRef ? (el) => cardRef(c.id, el) : undefined}

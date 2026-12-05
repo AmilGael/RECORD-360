@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { purgeProject } from "@/app/actions/admin";
+import { purgeProjectForm } from "@/app/actions/admin";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Trash } from "@/components/icons";
 
@@ -27,7 +28,7 @@ export function PurgeProjectButton({ projectId, t }: { projectId: string; t: T }
   }
 
   return (
-    <form action={purgeProject} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+    <InlineActionForm action={purgeProjectForm} className="inline-confirm">
       <input type="hidden" name="projectId" value={projectId} />
       <span className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}>
         {t.purgeConfirm}
@@ -43,6 +44,6 @@ export function PurgeProjectButton({ projectId, t }: { projectId: string; t: T }
       >
         {t.no}
       </button>
-    </form>
+    </InlineActionForm>
   );
 }
