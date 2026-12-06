@@ -1,6 +1,6 @@
 "use server";
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
-import { roleLabel } from "@/lib/format/role";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
@@ -114,7 +114,7 @@ export async function createPartida(formData: FormData) {
     actorId: user.id,
     includeActor: true,
     projectId,
-    title: `Nueva partida: ${name}`,
+    ...messageFields("partida.created", { name }),
     link: `/app/partidas/${partidaId}`,
   });
   revalidatePath(`/app/projects/${projectId}`);
@@ -139,7 +139,7 @@ export async function createSegment(formData: FormData) {
       actorId: user.id,
       includeActor: true,
       projectId,
-      title: `Nuevo bloque: ${label}`,
+      ...messageFields("block.created", { name: label }),
       link: `/app/projects/${projectId}`,
     });
   }
@@ -193,8 +193,7 @@ export async function deleteSegment(formData: FormData) {
     companyId,
     userId,
     type: "delete.permanent",
-    title: `Bloque borrado definitivamente: ${segment.name}`,
-    body: `Borrado por ${actor?.name ?? "Desconocido"}.`,
+    ...messageFields("delete.segment", { name: segment.name, actor: actor?.name ?? null }),
   })));
   revalidatePath(`/app/projects/${segment.projectId}`);
 }
@@ -283,8 +282,7 @@ export async function purgeProject(formData: FormData) {
     companyId,
     userId,
     type: "delete.permanent",
-    title: `Obra borrada definitivamente: ${project.name}`,
-    body: `Borrada por ${actor?.name ?? "Desconocido"}.`,
+    ...messageFields("delete.project", { name: project.name, actor: actor?.name ?? null }),
   })));
   redirect("/app");
 }
@@ -438,8 +436,7 @@ export async function archiveUser(formData: FormData) {
       companyId: actor.companyId,
       actorId: actor.id,
       projectId: a.projectId,
-      title: `Usuario archivado: ${target.name}`,
-      body: `${target.name} (${roleLabel(a.role, "es")}) fue removido de ${a.project.name} por ${actor.name}.`,
+      ...messageFields("user.archived", { name: target.name, role: a.role, project: a.project.name, actor: actor.name }),
       link: `/app/projects/${a.projectId}`,
     });
   }

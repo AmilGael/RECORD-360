@@ -1,4 +1,5 @@
 "use server";
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { Role } from "@prisma/client";
@@ -101,8 +102,7 @@ export async function purgePartida(formData: FormData) {
     companyId,
     userId,
     type: "delete.permanent",
-    title: `Partida borrada definitivamente: ${p.name}`,
-    body: `Borrada por ${actor?.name ?? "Desconocido"}.`,
+    ...messageFields("delete.partida", { name: p.name, actor: actor?.name ?? null }),
   })));
 }
 

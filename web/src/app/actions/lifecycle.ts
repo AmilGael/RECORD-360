@@ -6,6 +6,7 @@
 // state. All four actions are idempotent — calling them again on a partida/
 // segment already in the target state is a stable no-op (no duplicate audit
 // or notification).
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -111,7 +112,7 @@ export async function concludePartida(formData: FormData) {
     // announcement to other stakeholders.
     includeActor: true,
     projectId: partida.projectId,
-    title: `Partida concluida: ${partida.name}`,
+    ...messageFields("partida.completed", { name: partida.name }),
     link: `/app/partidas/${partida.id}`,
   });
 
@@ -166,7 +167,7 @@ export async function reopenPartida(formData: FormData) {
     actorId: user.id,
     includeActor: true,
     projectId: partida.projectId,
-    title: `Partida reabierta: ${partida.name}`,
+    ...messageFields("partida.reopened", { name: partida.name }),
     link: `/app/partidas/${partida.id}`,
   });
 
@@ -251,7 +252,7 @@ export async function closeSegment(formData: FormData) {
     actorId: user.id,
     includeActor: true,
     projectId: segment.projectId,
-    title: `Bloque cerrado: ${segment.name}`,
+    ...messageFields("block.closed", { name: segment.name }),
     link: `/app/projects/${segment.projectId}`,
   });
 
@@ -292,7 +293,7 @@ export async function reopenSegment(formData: FormData) {
     actorId: user.id,
     includeActor: true,
     projectId: segment.projectId,
-    title: `Bloque reabierto: ${segment.name}`,
+    ...messageFields("block.reopened", { name: segment.name }),
     link: `/app/projects/${segment.projectId}`,
   });
 

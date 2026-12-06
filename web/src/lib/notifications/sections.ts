@@ -5,6 +5,8 @@ import { notificationWhereSql, type NotificationFilters } from "@/lib/notificati
 import { projectHrefWithParams } from "@/lib/project/space-links";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 import { APP_TIME_ZONE } from "@/lib/time/zone";
+import type { Lang } from "@/i18n/dictionaries";
+import { localizeNotification } from "@/lib/notifications/messages";
 import { unresolvedCriticalSql } from "@/lib/work/action-rules";
 import type { NotificationListItem, NotificationSection, NotificationSectionsState } from "@/lib/notifications/sections-state";
 
@@ -17,6 +19,8 @@ const ITEM_SELECT = {
   id: true,
   title: true,
   body: true,
+  messageKey: true,
+  messageParams: true,
   link: true,
   severity: true,
   createdAt: true,
@@ -60,7 +64,7 @@ function pageGroups(where: Prisma.Sql, order: Prisma.Sql, take: number, skip: nu
 }
 
 /** Loads the rows behind a page of groups, keeping the groups' order. */
-async function toItems(userId: string, groups: Group[]): Promise<NotificationListItem[]> {
+async function toItems(userId: string, groups: Group[], lang: Lang): Promise<NotificationListItem[]> {
   if (groups.length === 0) return [];
   const rolled = groups.filter((g) => g.partidas > 1);
   const [rows, segments, projects] = await Promise.all([
@@ -79,9 +83,13 @@ async function toItems(userId: string, groups: Group[]): Promise<NotificationLis
   return groups.flatMap((g) => {
     const row = byId.get(g.ids[0]);
     if (!row) return [];
-    if (g.partidas <= 1) return [{ ...row, ids: g.ids }];
+    const { id, link, severity, createdAt, readAt } = row;
+    const item = { id, link, severity, createdAt, readAt };
+    const text = localizeNotification(row, lang);
+    if (g.partidas <= 1) return [{ ...item, ...text, ids: g.ids }];
     return [{
-      ...row,
+      ...item,
+      ...text,
       ids: g.ids,
       body: null,
       link: projectHrefWithParams(g.projectId!, { block: g.segmentId ?? UNGROUPED_FILTER }),
@@ -100,10 +108,11 @@ async function loadSection(
   order: Prisma.Sql,
   page: number,
   pageSize: number,
+  lang: Lang,
 ): Promise<NotificationSection> {
   const total = where ? await countGroups(where) : 0;
   const win = pageWindow(total, page, pageSize);
-  const items = where && total > 0 ? await toItems(userId, await pageGroups(where, order, pageSize, win.skip)) : [];
+  const items = where && total > 0 ? await toItems(userId, await pageGroups(where, order, pageSize, win.skip), lang) : [];
   return { items, total, ...win };
 }
 
@@ -116,6 +125,7 @@ export async function getNotificationSections(
   userId: string,
   filters: NotificationFilters,
   opts: { unreadPage: number; readPage: number; pageSize: number },
+  lang: Lang = "es",
 ): Promise<NotificationSectionsState & { pinned: NotificationListItem[] }> {
   const { status, ...rest } = filters;
   const { unreadPage, readPage, pageSize } = opts;
@@ -135,9 +145,9 @@ export async function getNotificationSections(
     return pinnedIds.length > 0 ? Prisma.sql`${base} AND "id" NOT IN (${Prisma.join(pinnedIds)})` : base;
   };
   const [unread, read, pinned] = await Promise.all([
-    loadSection(userId, showUnread ? where("unread") : null, BY_SEVERITY, unreadPage, pageSize),
-    loadSection(userId, showRead ? where(done ? "done" : "read") : null, NEWEST, readPage, pageSize),
-    pins ? toItems(userId, pinnedGroups) : Promise.resolve([]),
+    loadSection(userId, showUnread ? where("unread") : null, BY_SEVERITY, unreadPage, pageSize, lang),
+    loadSection(userId, showRead ? where(done ? "done" : "read") : null, NEWEST, readPage, pageSize, lang),
+    pins ? toItems(userId, pinnedGroups, lang) : Promise.resolve([]),
   ]);
   return { unread, read, pinned };
 }

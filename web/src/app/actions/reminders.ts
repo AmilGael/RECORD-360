@@ -1,4 +1,5 @@
 "use server";
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { projectAccessWhere } from "@/lib/authz/projects";
@@ -58,7 +59,8 @@ export async function resolveReminder(formData: FormData) {
   // The registro author must always hear their reminder was resolved, even if
   // they've since dropped off the project's default stakeholder policy — union
   // them in explicitly (same shape as resolveChangeRequest in actions/cambios.ts).
-  const title = `Recordatorio resuelto: ${reg.partida.name}`;
+  const msg = messageFields("reminder.resolved", { name: reg.partida.name });
+  const title = msg.title;
   const stakeholders = await resolveRecipients({
     key: "reminder.resolved", companyId: user.companyId, actorId: user.id, projectId: reg.partida.projectId, title,
   });
@@ -68,7 +70,7 @@ export async function resolveReminder(formData: FormData) {
     companyId: user.companyId,
     actorId: user.id,
     projectId: reg.partida.projectId,
-    title,
+    ...msg,
     link: `/app/partidas/${reg.partida.id}`,
     recipientIds,
   });

@@ -1,4 +1,5 @@
 "use server";
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { NotificationSeverity, Role } from "@prisma/client";
@@ -15,7 +16,6 @@ import { toUserMessage, UserError } from "@/lib/errors/user-error";
 import { formResult, type FormError } from "@/lib/errors/form-result";
 import { getDict } from "@/i18n/server";
 
-const KIND_LABEL = { CHANGE: "Solicitud de cambio", ALERT: "Alerta" } as const;
 const SEVERITY_TO_NOTIFICATION: Record<"IMPORTANT" | "CRITICAL", NotificationSeverity> = {
   IMPORTANT: NotificationSeverity.IMPORTANT,
   CRITICAL: NotificationSeverity.CRITICAL,
@@ -74,7 +74,7 @@ export async function createChangeRequest(_prev: CreateChangeRequestState, formD
       actorId: user.id,
       projectId,
       severity: SEVERITY_TO_NOTIFICATION[severity],
-      title: `${KIND_LABEL[kind]} ${created.code}: ${title}`,
+      ...messageFields(kind === "ALERT" ? "alert.created" : "request.created", { kind, code: created.code, title }),
       link: `/app/projects/${projectId}/cambios/${created.id}`,
     });
 
@@ -158,7 +158,8 @@ export async function resolveChangeRequest(formData: FormData) {
   // default stakeholder policy — so they're unioned in explicitly rather
   // than relying solely on resolveRecipients' project-assignment branch.
   const eventKey = action === "INTEGRATE" ? "request.resolved" : "request.rejected";
-  const title = `${KIND_LABEL[cr.kind]} ${cr.code} ${action === "INTEGRATE" ? "integrada" : "rechazada"}`;
+  const msg = messageFields(eventKey, { kind: cr.kind, code: cr.code, title: cr.title, note: resolutionNote });
+  const title = msg.title;
   const stakeholders = await resolveRecipients({
     key: eventKey, companyId: user.companyId, actorId: user.id, projectId: cr.projectId, title,
   });
@@ -168,8 +169,7 @@ export async function resolveChangeRequest(formData: FormData) {
     companyId: user.companyId,
     actorId: user.id,
     projectId: cr.projectId,
-    title,
-    body: `${cr.title} · ${resolutionNote}`,
+    ...msg,
     link: `/app/projects/${cr.projectId}/cambios/${cr.id}`,
     recipientIds,
   });

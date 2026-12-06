@@ -60,6 +60,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       userId,
       { lane, q: q || undefined, status, projectId, type, severity, from, to },
       { unreadPage, readPage, pageSize: PAGE_SIZE },
+      lang,
     ),
     countUnreadByLane(userId),
     prisma.project.findMany({ where: projectAccessWhere(sessionUser), select: { id: true, name: true }, orderBy: { name: "asc" } }),

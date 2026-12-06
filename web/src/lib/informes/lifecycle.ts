@@ -38,6 +38,8 @@ async function finish(
       key: ready ? "informe.ready" : "informe.failed",
       title: ready ? t.informes.notifyReady : t.informes.notifyFailed,
       body: ready ? job.brief.slice(0, 140) : t.serverErrors[outcome.error],
+      messageKey: ready ? "informe.ready" : "informe.failed",
+      messageParams: ready ? { brief: job.brief.slice(0, 140) } : { error: outcome.error },
     }, tx);
     return true;
   });
