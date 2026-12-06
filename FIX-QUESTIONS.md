@@ -18,7 +18,7 @@ Answered 2026-12-05.
 
 ## Language of notifications
 
-Open.
+Answered (owner picked A): new notifications follow the reader's language (ES or EN); notifications already saved stay in Spanish, no rewrite.
 
 Notification titles and bodies are saved in Spanish when they are created. Somebody who uses Raphel in English still reads them in Spanish. Should notifications follow the user's language?
 
