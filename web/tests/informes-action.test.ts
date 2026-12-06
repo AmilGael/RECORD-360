@@ -19,7 +19,6 @@ vi.mock("@/lib/informes/client", async (importActual) => ({
 
 import { createInforme, retryInforme } from "@/app/actions/informes";
 import { expireInformes, finishInforme } from "@/lib/informes/lifecycle";
-import { dictionaries } from "@/i18n/dictionaries";
 
 let companyId = "", outCompanyId = "", managerId = "", noFirmaId = "", outsiderId = "", projectId = "";
 
@@ -253,8 +252,8 @@ describe("createInforme", () => {
     const where = { projectId, userId: managerId, eventKey: "informe.failed" };
     const failuresBefore = await prisma.notification.count({ where });
     await Promise.all([
-      expireInformes(projectId, companyId, dictionaries.es),
-      expireInformes(projectId, companyId, dictionaries.es),
+      expireInformes(projectId, companyId),
+      expireInformes(projectId, companyId),
     ]);
     for (const job of [old, queued]) {
       expect(await prisma.informe.findUnique({ where: { id: job.id } })).toMatchObject({
@@ -262,7 +261,7 @@ describe("createInforme", () => {
       });
     }
     expect(await prisma.informe.findUnique({ where: { id: fresh.id } })).toMatchObject({ status: "PENDING" });
-    expect(await finishInforme(old, companyId, dictionaries.es, { contentMd: "# Late" })).toBe(false);
+    expect(await finishInforme(old, companyId, { contentMd: "# Late" })).toBe(false);
     expect(await prisma.notification.count({ where })).toBe(failuresBefore + 2);
   });
 

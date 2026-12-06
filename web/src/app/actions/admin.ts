@@ -132,7 +132,7 @@ export async function createSegment(formData: FormData) {
   // concurrent creators exactly one sees created: true, so block.created fires
   // once per actually-created block (never for a reuse, never twice).
   const { id: segmentId, created } = await resolveSegment(projectId, label);
-  if (segmentId && created) {
+  if (label && segmentId && created) {
     await notifyEvent({
       key: "block.created",
       companyId: user.companyId,

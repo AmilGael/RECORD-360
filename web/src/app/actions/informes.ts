@@ -94,7 +94,7 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
   const keyed = () => prisma.informe.findUnique({ where: { idempotencyKey: requestKey }, select: attemptSelect });
   let holder = await keyed();
   if (holder && (holder.status === "PENDING" || holder.status === "QUEUED")) {
-    await expireInformes(projectId, user.companyId, t, holder.id);
+    await expireInformes(projectId, user.companyId, holder.id);
     holder = await keyed();
   }
 
@@ -181,7 +181,7 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
   }
   if (Date.now() - startedAt.getTime() >= INFORME_JOB_TIMEOUT_MS) outcome = { error: "informeTimedOut" };
 
-  const finished = await finishInforme(queued, user.companyId, t, outcome);
+  const finished = await finishInforme(queued, user.companyId, outcome);
   revalidatePath(historyPath);
   if (!finished) return { ok: false, error: t.serverErrors.informeTimedOut };
   if ("error" in outcome) return { ok: false, error: t.serverErrors[outcome.error] };

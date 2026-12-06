@@ -6,6 +6,7 @@
 // "es"), so the stored text and the ES rendering cannot drift apart.
 import { dictionaries, type Lang } from "@/i18n/dictionaries";
 import { roleLabel } from "@/lib/format/role";
+import type { ServerErrorKey } from "@/lib/errors/user-error";
 
 export const MESSAGE_KEYS = [
   "partida.completed", "partida.reopened", "partida.created",
@@ -18,6 +19,24 @@ export const MESSAGE_KEYS = [
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 export type MessageParams = Record<string, string | null>;
 export type NotificationMessage = { title: string; body: string | null };
+
+type Kind = "CHANGE" | "ALERT";
+type Named = { name: string };
+type Purged = { name: string; actor: string | null };
+type RequestCreated = { kind: Kind; code: string; title: string };
+type RequestResolution = RequestCreated & { note: string };
+/** Exact params per key, so a producer cannot omit or null a required value. */
+export type MessageParamsMap = {
+  "partida.completed": Named; "partida.reopened": Named; "partida.created": Named;
+  "block.closed": Named; "block.reopened": Named; "block.created": Named;
+  "reminder.resolved": Named;
+  "request.created": RequestCreated; "alert.created": RequestCreated;
+  "request.resolved": RequestResolution; "request.rejected": RequestResolution;
+  "user.archived": { name: string; role: string; project: string; actor: string };
+  "delete.partida": Purged; "delete.segment": Purged; "delete.project": Purged;
+  "informe.ready": { brief: string };
+  "informe.failed": { error: ServerErrorKey };
+};
 
 class BadParams extends Error {}
 
@@ -97,7 +116,7 @@ export function localizeNotification<T extends { title: string; body: string | n
 }
 
 /** Producer helper: Spanish title/body (stored, as before) plus key and raw params. */
-export function messageFields(key: MessageKey, params: MessageParams) {
+export function messageFields<K extends MessageKey>(key: K, params: MessageParamsMap[K]) {
   const es = renderNotificationMessage(key, params, "es");
   if (!es) throw new Error(`Unrenderable notification message: ${key}`);
   return { title: es.title, body: es.body, messageKey: key, messageParams: params };

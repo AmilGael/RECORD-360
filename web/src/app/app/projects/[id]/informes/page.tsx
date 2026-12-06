@@ -65,7 +65,7 @@ async function InformesHistorySection({
   lang: Lang;
   t: Dict;
 }) {
-  await expireInformes(projectId, sessionUser.companyId, t);
+  await expireInformes(projectId, sessionUser.companyId);
   const informeRows = await prisma.informe.findMany({
     where: { projectId, project: projectAccessWhere(sessionUser) },
     orderBy: { createdAt: "desc" },
