@@ -16,7 +16,8 @@ import {
 
 const langs: Lang[] = ["es", "en"];
 const themes: Theme[] = ["dark", "light"];
-const TITLE = `Recordatorio resuelto: ${PARTIDA}`;
+// New notifications render in the reader's language (owner decision A).
+const reminderTitle = (t: (typeof dictionaries)[Lang]) => t.notificationMessages.reminderResolved.replace("{name}", PARTIDA);
 
 test.use({ timezoneId: "America/Santo_Domingo" });
 
@@ -105,7 +106,7 @@ for (const lang of langs) {
 
       const unreadTwo = page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 2) });
       await expect(unreadTwo).toBeVisible({ timeout: 30_000 });
-      const unreadLink = unreadTwo.getByRole("link", { name: TITLE });
+      const unreadLink = unreadTwo.getByRole("link", { name: reminderTitle(t) });
       await expect(unreadLink).toHaveCount(2);
 
       const rows = unreadTwo.locator(".notif-row");
@@ -129,8 +130,8 @@ for (const lang of langs) {
       await expect(page.getByRole("heading", { level: 1, name: t.notifications.title })).toBeVisible();
       const unreadOne = page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 1) });
       const readRegion = page.getByRole("region", { name: sectionName(t.notifications.readSection) });
-      await expect(unreadOne.getByRole("link", { name: TITLE })).toHaveCount(1);
-      await expect(readRegion.getByRole("link", { name: TITLE }).first()).toBeVisible();
+      await expect(unreadOne.getByRole("link", { name: reminderTitle(t) })).toHaveCount(1);
+      await expect(readRegion.getByRole("link", { name: reminderTitle(t) }).first()).toBeVisible();
       await page.screenshot({ path: shot("after-back"), fullPage: true });
 
       await expect.poll(async () => activityUnread(page, t)).toBe(badgeBefore - 1);
@@ -147,7 +148,7 @@ for (const lang of langs) {
 
     const unread = page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 1) });
     await expect(unread).toBeVisible({ timeout: 30_000 });
-    const unreadLink = unread.getByRole("link", { name: TITLE });
+    const unreadLink = unread.getByRole("link", { name: reminderTitle(t) });
     await expect(unreadLink).toHaveCount(1);
     const badgeBefore = await activityUnread(page, t);
 
@@ -165,7 +166,7 @@ for (const lang of langs) {
     await windowKept(page);
     const readRegion = page.getByRole("region", { name: sectionName(t.notifications.readSection) });
     await expect(page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 0) })).toBeVisible();
-    await expect(readRegion.getByRole("link", { name: TITLE }).first()).toBeVisible();
+    await expect(readRegion.getByRole("link", { name: reminderTitle(t) }).first()).toBeVisible();
     await expect.poll(async () => activityUnread(page, t)).toBe(badgeBefore - 1);
   });
 
@@ -179,7 +180,7 @@ for (const lang of langs) {
 
     const unread = page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 1) });
     await expect(unread).toBeVisible({ timeout: 30_000 });
-    const unreadLink = unread.getByRole("link", { name: TITLE });
+    const unreadLink = unread.getByRole("link", { name: reminderTitle(t) });
     await expect(unreadLink).toHaveCount(1);
     const badgeBefore = await activityUnread(page, t);
 
@@ -190,7 +191,7 @@ for (const lang of langs) {
 
     await page.reload();
     await settle(page);
-    await expect(page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 1) }).getByRole("link", { name: TITLE })).toHaveCount(1);
+    await expect(page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 1) }).getByRole("link", { name: reminderTitle(t) })).toHaveCount(1);
     expect(await activityUnread(page, t)).toBe(badgeBefore);
   });
 }

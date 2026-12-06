@@ -69,7 +69,8 @@ for (const lang of ["es", "en"] as const) {
         });
         expect(await prisma.notification.findMany({
           where: { projectId: project.id, userId: admin.id, eventKey: "informe.failed" },
-        })).toMatchObject([{ title: t.informes.notifyFailed, link: path }]);
+        // Stored in Spanish with its key; the inbox renders it in the reader's language.
+        })).toMatchObject([{ title: dictionaries.es.informes.notifyFailed, messageKey: "informe.failed", link: path }]);
       } finally {
         await prisma.notification.deleteMany({ where: { projectId: project.id } });
         await prisma.informe.deleteMany({ where: { projectId: project.id } });

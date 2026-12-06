@@ -1,15 +1,40 @@
 import type { Locator } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { OBRA, follow, startsWith } from "./helpers/partida";
+import { assertLocalDatabase } from "./setup/carga-load";
 
 // R-21: the controls the critique named are at least 44x44 on a phone.
 // "Marcar leída" is now the row's Hecho button, plus Marcar leídas once a row
 // is selected. Desktop density stays as it is.
 
 const langs: Lang[] = ["es", "en"];
+
+const prisma = new PrismaClient();
+test.afterAll(() => prisma.$disconnect());
+const CONCLUDED = "R-21 partida concluida";
+
+/** The Reabrir/Editar targets need a concluded partida in Cocina. A fresh
+ * database (CI) has none, so make one once and keep it, like the fixture. */
+async function ensureConcludedPartida() {
+  assertLocalDatabase();
+  const segment = await prisma.segment.findFirst({
+    where: { name: "Cocina", project: { name: OBRA } },
+    select: { id: true, projectId: true },
+  });
+  if (!segment) throw new Error(`Run the @setup fixture first: no Cocina block in ${OBRA}.`);
+  const existing = await prisma.partida.findFirst({
+    where: { segmentId: segment.id, name: CONCLUDED, completedAt: { not: null } },
+    select: { id: true },
+  });
+  if (existing) return;
+  await prisma.partida.create({
+    data: { projectId: segment.projectId, segmentId: segment.id, name: CONCLUDED, progressPct: 100, completedAt: new Date() },
+  });
+}
 
 async function expectTarget(locator: Locator, name: string) {
   await expect(locator, name).toBeVisible();
@@ -44,6 +69,7 @@ for (const lang of langs) {
       await page.setViewportSize({ width, height: phone ? 844 : 900 });
       await setLang(page, lang);
       await setTheme(page, theme);
+      await ensureConcludedPartida();
       await loginAs(page, "admin");
 
       await page.goto("/app");

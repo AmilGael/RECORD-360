@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test, expect } from "../helpers/guards";
 import { credentialsFor, loginAs } from "../helpers/auth";
@@ -22,6 +23,12 @@ const BLOQUES: Record<string, string[]> = {
 // goes to, and one plano (Planos hides its search box while it has no documents).
 const SEED_PARTIDAS: Record<string, string[]> = { [TEST_BLOQUE]: [TEST_PARTIDA] };
 const PLANO = "Planta Eléctrica";
+// plano-viewer-render opens an image plano; it runs before planos-thumbs uploads one.
+const IMAGE_PLANO = "Q5-detalle";
+const PNG_1x1 = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 const t = dictionaries.es;
 const startsWith = (s: string) => new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
@@ -91,9 +98,8 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
   await expect(page.getByRole("button", { name: t.project.assign, exact: true })).toBeVisible();
   const assigned = page.getByText(residentEmail, { exact: true });
   if ((await assigned.count()) === 0) {
-    await page.getByRole("combobox").filter({ has: page.getByRole("option", { name: t.project.resident, exact: true }) })
-      .selectOption("RESIDENT");
-    const userSelect = page.getByRole("combobox").filter({ has: page.getByRole("option", { name: residentEmail }) });
+    // One "choose a member" select; the assignment takes the member's own role.
+    const userSelect = page.getByRole("combobox", { name: t.project.chooseUser });
     const residentValue = await userSelect.getByRole("option", { name: residentEmail }).getAttribute("value");
     if (!residentValue) throw new Error("The resident account is not offered for assignment on this obra.");
     await userSelect.selectOption(residentValue);
@@ -113,6 +119,16 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
     await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
     await expect(planoCard.first()).toBeVisible({ timeout: 60_000 });
     created.push(`plano ${PLANO}`);
+  }
+  const imageCard = page.getByRole("button", { name: new RegExp(IMAGE_PLANO) });
+  if ((await imageCard.count()) === 0) {
+    const pngPath = path.join("e2e", "artifacts", "setup", `${IMAGE_PLANO}.png`);
+    await mkdir(path.dirname(pngPath), { recursive: true });
+    await writeFile(pngPath, PNG_1x1);
+    await page.locator('input[type="file"][name="file"]').setInputFiles(pngPath);
+    await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
+    await expect(imageCard.first()).toBeVisible({ timeout: 60_000 });
+    created.push(`plano ${IMAGE_PLANO}`);
   }
 
   testInfo.annotations.push({
