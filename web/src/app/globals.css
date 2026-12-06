@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source("..");
 
 /*!
 DIRECTION CONTRACT — Plancha Industrial (seed d81dddab, approved comp: .impeccable/mocks/comp-a-planar-ledger.png)

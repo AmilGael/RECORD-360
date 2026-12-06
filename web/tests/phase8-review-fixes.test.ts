@@ -9,6 +9,7 @@ import { runConfirmAction, visibleDialogError, type ConfirmDialogState } from "@
 import { SealChip } from "@/components/seal-chip";
 
 const APP_CSS = readFileSync(path.resolve(__dirname, "../src/app/app/raphel-app.css"), "utf8");
+const GLOBALS_CSS = readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
 
 describe("missingSealResponse header encoding", () => {
   it("keeps the full UTF-8 message in the body and writes printable ASCII to X-Seal-Warning", async () => {
@@ -110,5 +111,9 @@ describe("SealChip digest selection and panel signatures styling", () => {
   it("styles .panel-signatures and .panel-signature inside .raphel-app", () => {
     expect(APP_CSS).toMatch(/\.raphel-app\s+\.panel-signatures\s*\{/);
     expect(APP_CSS).toMatch(/\.raphel-app\s+\.panel-signature\s*\{/);
+  });
+
+  it("scopes Tailwind scanning in globals.css to src/ so e2e screenshots never trigger dev rebuilds", () => {
+    expect(GLOBALS_CSS.split("\n")[0]?.trim()).toBe('@import "tailwindcss" source("..");');
   });
 });
