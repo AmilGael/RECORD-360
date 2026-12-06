@@ -431,6 +431,10 @@ model Notification {
   projectId String?
   title     String
   body      String?
+  // Language-neutral message (lib/notifications/messages.ts): readers render it in their own
+  // language. Null on rows saved before it existed; those show title/body as stored (Spanish).
+  messageKey    String?
+  messageParams Json?
   link      String?
   readAt    DateTime?
   // "Hecho": cleared from the inbox, kept in the table.

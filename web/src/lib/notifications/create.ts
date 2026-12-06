@@ -10,6 +10,8 @@ export type NewNotification = {
   projectId?: string | null;
   title: string;
   body?: string | null;
+  messageKey?: string | null;
+  messageParams?: Prisma.InputJsonValue;
   link?: string | null;
 };
 

@@ -58,6 +58,8 @@ export type DomainEvent = {
   projectId?: string | null;
   title: string;
   body?: string | null;
+  messageKey?: string | null;
+  messageParams?: Prisma.InputJsonValue;
   link?: string | null;
   // Overrides DEFAULT_SEVERITY (e.g. request.created carries the request's own severity).
   severity?: NotificationSeverity | null;
@@ -120,6 +122,8 @@ export async function notifyEvent(ev: DomainEvent, db: Pick<Prisma.TransactionCl
     projectId: ev.projectId ?? null,
     title: ev.title,
     body: ev.body ?? null,
+    messageKey: ev.messageKey ?? null,
+    messageParams: ev.messageParams,
     link: ev.link ?? null,
   }));
   await createNotifications(items, db);
