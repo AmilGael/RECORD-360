@@ -50,7 +50,8 @@ for (const lang of langs) {
       await expect(sites).toBeInViewport();
       await page.screenshot({ animations: "disabled", path: `e2e/artifacts/r-20/open-${lang}-${theme}-${width}.png` });
 
-      await toggle.tap();
+      // The open drawer is modal and covers the toggle: its own button closes it.
+      await page.locator("#app-drawer").getByRole("button", { name: t.sheet.close, exact: true }).tap();
       await expect(toggle).toHaveAccessibleName(t.sidebar.openMenu);
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(page.locator("#app-drawer")).not.toHaveClass(/is-open/);

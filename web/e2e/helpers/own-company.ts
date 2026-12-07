@@ -22,8 +22,8 @@ export async function createOwnCompany(prisma: PrismaClient, stamp: string) {
   async function login(page: Page, lang: Lang) {
     const t = dictionaries[lang];
     await page.goto("/login");
-    await page.getByPlaceholder(t.login.email).fill(user.email);
-    await page.getByPlaceholder(t.login.password).fill(password);
+    await page.getByLabel(t.login.email, { exact: true }).fill(user.email);
+    await page.getByLabel(t.login.password, { exact: true }).fill(password);
     await page.getByRole("button", { name: t.login.submit }).click();
     await page.waitForURL((url) => url.pathname.startsWith("/app"));
   }

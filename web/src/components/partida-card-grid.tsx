@@ -101,7 +101,7 @@ export function PartidaCardGrid({
                 )}
                 <span className="partida-card-status">
                   <span className={`state-badge ${STATUS_CLASS[c.status]}`}>{statusText[c.status]}</span>
-                  <span className="mono">{c.progressPct}%</span>
+                  <span className="mono tabular">{c.progressPct}%</span>
                   {aging && (
                     <span className={`aging-mark is-${c.aging === "aging14" ? "14" : "7"}`}>
                       {c.aging === "aging14" ? t.aging14 : t.aging7}

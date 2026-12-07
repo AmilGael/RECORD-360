@@ -102,7 +102,7 @@ for (const lang of ["es", "en"] as const) {
       // Cuaderno: record cards, the reply quote and the signature.
       await settle(`/app/partidas/${partida.id}`);
       await noRawHash(page, "partida");
-      const cards = page.locator(".card").filter({ has: page.locator(".record-seal") });
+      const cards = page.locator(".record-card").filter({ has: page.locator(".record-seal") });
       await expect(cards).toHaveCount(2);
       const reply = cards.filter({ hasText: "Curado en marcha" });
       await opens(page, reply.locator(".record-seal").getByRole("button", { name: t.record.sealImmutable }), [full(REPLY)], phone, "record card");

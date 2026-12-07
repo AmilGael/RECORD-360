@@ -8,17 +8,28 @@ import { EVENT_KEYS, type EventKey } from "@/lib/notifications/events";
 import { countUnreadByLane, getNotificationSections } from "@/lib/notifications/sections";
 import { notificationsHref } from "@/lib/notifications/href";
 import { laneForNotificationQuery, type Lane } from "@/lib/work/action-rules";
-import { FiltersSheet } from "@/components/filters-sheet";
-import { LocaleDateInput } from "@/components/locale-date-input";
 import { BackButton } from "@/components/back-button";
+import { FiltersSheet } from "@/components/filters-sheet";
+import { Filter } from "@/components/icons";
+import { LocaleDateInput } from "@/components/locale-date-input";
 import { NotificationsBoard } from "@/components/notifications-board";
+import { CustomSelect } from "@/components/ui/select";
 import { parseDayBound } from "@/lib/time/zone";
 
 const SEVERITIES = ["SUCCESS", "IMPORTANT", "CRITICAL"] as const;
 const PAGE_SIZE = 25;
 
 type SearchParams = {
-  lane?: string; q?: string; status?: string; projectId?: string; type?: string; severity?: string; from?: string; to?: string; up?: string; rp?: string;
+  lane?: string;
+  q?: string;
+  status?: string;
+  projectId?: string;
+  type?: string;
+  severity?: string;
+  from?: string;
+  to?: string;
+  up?: string;
+  rp?: string;
 };
 
 function parsePage(raw: string | undefined): number {
@@ -26,7 +37,11 @@ function parsePage(raw: string | undefined): number {
   return Number.isFinite(n) && n > 0 ? n : 1;
 }
 
-export default async function NotificationsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+export default async function NotificationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   const session = await auth();
   const userId = (session?.user as { id?: string } | undefined)?.id;
   if (!userId) return null;
@@ -35,15 +50,21 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const { t, lang } = await getDict();
   const N = t.notifications;
   const F = N.filters;
+  const U = t.ui;
 
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const status: "unread" | "read" | "done" | undefined =
     sp.status === "unread" || sp.status === "read" || sp.status === "done" ? sp.status : undefined;
   const projectId = sp.projectId || undefined;
-  const type: EventKey | undefined = sp.type && (EVENT_KEYS as readonly string[]).includes(sp.type) ? (sp.type as EventKey) : undefined;
+  const type: EventKey | undefined =
+    sp.type && (EVENT_KEYS as readonly string[]).includes(sp.type)
+      ? (sp.type as EventKey)
+      : undefined;
   const severity: NotificationSeverity | undefined =
-    sp.severity && (SEVERITIES as readonly string[]).includes(sp.severity) ? (sp.severity as NotificationSeverity) : undefined;
+    sp.severity && (SEVERITIES as readonly string[]).includes(sp.severity)
+      ? (sp.severity as NotificationSeverity)
+      : undefined;
   // A type or critical severity names its own lane, so the filter cannot
   // open the lane that excludes those rows.
   const lane: Lane = laneForNotificationQuery(type, severity, sp.lane);
@@ -63,80 +84,161 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       lang,
     ),
     countUnreadByLane(userId),
-    prisma.project.findMany({ where: projectAccessWhere(sessionUser), select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.project.findMany({
+      where: projectAccessWhere(sessionUser),
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
+
   // Switching lanes keeps the filters that make sense in both.
-  const laneHref = (to: Lane) => notificationsHref({
-    lane: to === "activity" ? "activity" : undefined,
-    q: q || undefined, status, projectId, from: sp.from || undefined, to: sp.to || undefined,
-  });
+  const laneHref = (target: Lane) =>
+    notificationsHref({
+      lane: target === "activity" ? "activity" : undefined,
+      q: q || undefined,
+      status,
+      projectId,
+      from: sp.from || undefined,
+      to: sp.to || undefined,
+    });
+
+  const filtersNode = (
+    <FiltersSheet title={F.sheetTitle}>
+      <form action="/app/notifications" className="filter-bar">
+        {laneParam && <input type="hidden" name="lane" value={laneParam} />}
+
+        <label className="filter-field is-search">
+          <span className="form-label">{F.searchPlaceholder}</span>
+          <input
+            type="search"
+            name="q"
+            defaultValue={sp.q ?? ""}
+            placeholder={F.searchPlaceholder}
+            className="input"
+          />
+        </label>
+
+        <div className="filter-field">
+          <span className="form-label">{F.statusLabel}</span>
+          <CustomSelect
+            key={`status-${sp.status ?? ""}`}
+            name="status"
+            defaultValue={sp.status ?? ""}
+            ariaLabel={F.statusLabel}
+            options={[
+              { value: "", label: F.statusAll },
+              { value: "unread", label: F.statusUnread },
+              { value: "read", label: F.statusRead },
+              { value: "done", label: F.statusDone },
+            ]}
+          />
+        </div>
+
+        <div className="filter-field">
+          <span className="form-label">{F.projectLabel}</span>
+          <CustomSelect
+            key={`project-${sp.projectId ?? ""}`}
+            name="projectId"
+            defaultValue={sp.projectId ?? ""}
+            ariaLabel={F.projectLabel}
+            searchable={projects.length > 6}
+            searchPlaceholder={t.dash.search}
+            emptyText={U.noResults}
+            options={[
+              { value: "", label: F.projectAll },
+              ...projects.map((p) => ({ value: p.id, label: p.name })),
+            ]}
+          />
+        </div>
+
+        <div className="filter-field">
+          <span className="form-label">{F.typeLabel}</span>
+          <CustomSelect
+            key={`type-${sp.type ?? ""}`}
+            name="type"
+            defaultValue={sp.type ?? ""}
+            ariaLabel={F.typeLabel}
+            searchable
+            searchPlaceholder={F.searchPlaceholder}
+            emptyText={U.noResults}
+            options={[
+              { value: "", label: F.typeAll },
+              ...EVENT_KEYS.map((k) => ({ value: k, label: F.eventLabels[k] })),
+            ]}
+          />
+        </div>
+
+        <div className="filter-field">
+          <span className="form-label">{F.severityLabel}</span>
+          <CustomSelect
+            key={`severity-${sp.severity ?? ""}`}
+            name="severity"
+            defaultValue={sp.severity ?? ""}
+            ariaLabel={F.severityLabel}
+            options={[
+              { value: "", label: F.severityAll },
+              { value: "SUCCESS", label: t.severity.success },
+              { value: "IMPORTANT", label: t.severity.important },
+              { value: "CRITICAL", label: t.severity.critical },
+            ]}
+          />
+        </div>
+
+        <div className="filter-field">
+          <label className="form-label" htmlFor="notif-from">{F.fromLabel} {t.common.optional}</label>
+          <LocaleDateInput
+            key={`from-${sp.from ?? ""}`}
+            id="notif-from"
+            name="from"
+            lang={lang}
+            defaultValue={sp.from ?? ""}
+            className="input"
+          />
+        </div>
+
+        <div className="filter-field">
+          <label className="form-label" htmlFor="notif-to">{F.toLabel} {t.common.optional}</label>
+          <LocaleDateInput
+            key={`to-${sp.to ?? ""}`}
+            id="notif-to"
+            name="to"
+            lang={lang}
+            defaultValue={sp.to ?? ""}
+            className="input"
+          />
+        </div>
+
+        <div className="filter-actions">
+          <button type="submit" className="btn btn-ink btn-sm">
+            <Filter size={13} />
+            <span>{F.apply}</span>
+          </button>
+          {hasActiveFilters && (
+            <Link href={notificationsHref({ lane: laneParam })} className="btn btn-ghost btn-sm">
+              {F.clear}
+            </Link>
+          )}
+        </div>
+      </form>
+    </FiltersSheet>
+  );
 
   return (
-    <div className="reveal" style={{ maxWidth: 720, margin: "0 auto" }}>
+    <div className="reveal page-narrow">
       <BackButton fallbackHref="/app" labels={{ label: t.nav.back, aria: t.nav.backAria }} />
-      <p className="kicker">{N.title.toUpperCase()}</p>
-      <h1 className="h-lg" style={{ fontSize: "clamp(1.9rem, 4vw, 2.7rem)", margin: "10px 0 20px" }}>{N.title}</h1>
 
-      <FiltersSheet title={F.sheetTitle}>
-        <form action="/app/notifications">
-          {laneParam && <input type="hidden" name="lane" value={laneParam} />}
-          <label className="form-group filters-search" style={{ margin: 0 }}>
-            <span className="form-label">{F.searchPlaceholder}</span>
-            <input type="text" name="q" defaultValue={sp.q ?? ""} placeholder={F.searchPlaceholder} className="input" />
-          </label>
-          <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.statusLabel}</span>
-            <select name="status" defaultValue={sp.status ?? ""} className="input">
-              <option value="">{F.statusAll}</option>
-              <option value="unread">{F.statusUnread}</option>
-              <option value="read">{F.statusRead}</option>
-              <option value="done">{F.statusDone}</option>
-            </select>
-          </label>
-          <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.projectLabel}</span>
-            <select name="projectId" defaultValue={sp.projectId ?? ""} className="input">
-              <option value="">{F.projectAll}</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.typeLabel}</span>
-            <select name="type" defaultValue={sp.type ?? ""} className="input">
-              <option value="">{F.typeAll}</option>
-              {EVENT_KEYS.map((k) => (
-                <option key={k} value={k}>{F.eventLabels[k]}</option>
-              ))}
-            </select>
-          </label>
-          <label className="form-group" style={{ margin: 0 }}>
-            <span className="form-label">{F.severityLabel}</span>
-            <select name="severity" defaultValue={sp.severity ?? ""} className="input">
-              <option value="">{F.severityAll}</option>
-              <option value="SUCCESS">{t.severity.success}</option>
-              <option value="IMPORTANT">{t.severity.important}</option>
-              <option value="CRITICAL">{t.severity.critical}</option>
-            </select>
-          </label>
-          <div className="form-group" style={{ margin: 0 }}>
-            <label className="form-label" htmlFor="notif-from">{F.fromLabel} {t.common.optional}</label>
-            <LocaleDateInput key={`from-${sp.from ?? ""}`} id="notif-from" name="from" lang={lang} defaultValue={sp.from ?? ""} className="input" />
+      <header className="page-head">
+        <div className="page-head-copy">
+          <p className="kicker m-0">{U.notificationsKicker}</p>
+          <div className="page-head-title">
+            <h1 className="h-lg">{N.title}</h1>
           </div>
-          <div className="form-group" style={{ margin: 0 }}>
-            <label className="form-label" htmlFor="notif-to">{F.toLabel} {t.common.optional}</label>
-            <LocaleDateInput key={`to-${sp.to ?? ""}`} id="notif-to" name="to" lang={lang} defaultValue={sp.to ?? ""} className="input" />
-          </div>
-          <button type="submit" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.apply}</button>
-          {hasActiveFilters && (
-            <Link href={notificationsHref({ lane: laneParam })} className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{F.clear}</Link>
-          )}
-        </form>
-      </FiltersSheet>
+        </div>
+      </header>
 
       <NotificationsBoard
         key={lane}
+        filters={filtersNode}
         data={{ unread: sections.unread, read: sections.read }}
         pinned={sections.pinned}
         lane={lane}
@@ -174,6 +276,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           markReadSelected: N.markReadSelected,
           done: N.done,
           select: N.select,
+          selectAll: U.selectAll,
+          clearSelection: U.clearSelection,
           selectedOne: N.selectedOne,
           selectedMany: N.selectedMany,
           rollup: N.rollup,
@@ -182,6 +286,11 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           readPager: N.readPager,
           pager: t.pager,
           severity: t.severity,
+          savedChanges: U.savedChanges,
+          actionError: t.serverErrors.generic,
+          clearFilters: F.clear,
+          goToHome: U.goToHome,
+          emptyHint: t.pendingWork.emptyHint,
         }}
       />
     </div>

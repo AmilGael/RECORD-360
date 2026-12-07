@@ -95,7 +95,7 @@ for (const lang of langs) {
     await expect(page.getByRole("button", { name: startsWith(OTHER) })).toBeVisible();
 
     const form = page.locator("form.tree-filter");
-    await form.locator("summary").click();
+    await form.locator(".ui-disclosure-trigger").click();
     await form.locator('input[name="pmin"]').fill("0");
     await form.locator('input[name="q"]').fill("Gab");
     expect(new URL(page.url()).searchParams.get("q"), "facet submit happens before replaceState").toBeNull();
@@ -141,7 +141,7 @@ for (const lang of langs) {
       await openObra(page);
       await openCocina(page);
       const form = page.locator("form.tree-filter");
-      await form.locator("summary").click();
+      await form.locator(".ui-disclosure-trigger").click();
       const from = form.locator('input[name="ffrom"]:visible, [data-local-date="ffrom"]');
       const to = form.locator('input[name="fto"]:visible, [data-local-date="fto"]');
       if (lang === "es") {
@@ -155,7 +155,8 @@ for (const lang of langs) {
         await from.fill("2026-11-02");
         await to.fill("2026-12-18");
       }
-      await form.getByRole("button", { name: dictionaries[lang].project.filter }).click();
+      // The disclosure trigger shares the name; the submit button applies the filter.
+      await form.locator('button[type="submit"]', { hasText: dictionaries[lang].project.filter }).click();
       await expect(page).toHaveURL((url) =>
         url.searchParams.get("ffrom") === "2026-11-02" && url.searchParams.get("fto") === "2026-12-18",
       );

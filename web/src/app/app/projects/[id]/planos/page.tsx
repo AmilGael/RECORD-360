@@ -36,7 +36,7 @@ export default async function PlanosPage({
   const docAuthorMap = new Map(uploaders.map((u) => [u.id, u.name]));
 
   return (
-    <div style={{ marginTop: 16 }}>
+    <div className="tab-stage">
       <PlanosTab
         projectId={project.id}
         docs={docs}

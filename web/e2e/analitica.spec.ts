@@ -30,16 +30,17 @@ async function openAnalitica(page: Page, t: (typeof dictionaries)["es"]) {
 }
 
 async function assertChartTablesMatchSummaries(page: Page, viewData: string) {
-  const charts = page.locator("section.analitica-chart");
+  const charts = page.locator("section.analitica-chart-card");
   const n = await charts.count();
   expect(n).toBeGreaterThan(0);
   for (let i = 0; i < n; i++) {
     const chart = charts.nth(i);
-    const summary = chart.locator(".analitica-chart-summary");
-    if (await summary.count() === 0) continue;
+    // The count line sits beside the chart title; a chart with no rows has no data table.
+    const summary = chart.locator(".analitica-chart-head > span");
+    const disclosure = chart.getByText(viewData, { exact: true });
+    if (await summary.count() === 0 || await disclosure.count() === 0) continue;
     const text = ((await summary.textContent()) ?? "").trim();
     const expected = firstCount(text);
-    const disclosure = chart.getByText(viewData, { exact: true });
     await expect(disclosure).toBeVisible();
     await disclosure.click();
     const cells = chart.locator("table tbody td.mono");

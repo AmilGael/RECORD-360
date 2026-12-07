@@ -57,17 +57,20 @@ for (const lang of langs) {
       await writeFile(pngPath, PNG_1x1);
 
       await openPlanos(page, t);
-      await expect(page.getByLabel(t.planos.title)).toBeVisible();
+      await expect(page.getByRole("button", { name: t.planos.uploadByKind.PLANO })).toBeVisible();
 
-      const fileInput = page.locator('input[type="file"][name="file"]');
-      await fileInput.setInputFiles(pdfPath);
       await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
+      let uploadSheet = page.getByRole("dialog", { name: t.planos.uploadByKind.PLANO });
+      await uploadSheet.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
+      await uploadSheet.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
       const pdfCard = page.getByRole("button", { name: new RegExp(`Planta Eléctrica ${stamp}`) });
       await expect(pdfCard).toBeVisible({ timeout: 60_000 });
       await assertRenderedThumb(pdfCard.locator("img"));
 
-      await fileInput.setInputFiles(pngPath);
       await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
+      uploadSheet = page.getByRole("dialog", { name: t.planos.uploadByKind.PLANO });
+      await uploadSheet.locator('input[type="file"][name="file"]').setInputFiles(pngPath);
+      await uploadSheet.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
       const pngCard = page.getByRole("button", { name: new RegExp(`Q5-detalle-${stamp}`) });
       await expect(pngCard).toBeVisible({ timeout: 60_000 });
       await assertRenderedThumb(pngCard.locator("img"));

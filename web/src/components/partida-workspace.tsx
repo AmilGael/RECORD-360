@@ -123,6 +123,7 @@ export function PartidaWorkspace({
     initialPreview && initialPreview.id === initialSelectedId ? initialPreview : null,
   );
   const [offline, setOffline] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const skipFirstFetch = useRef(Boolean(initialPreview && initialPreview.id === initialSelectedId));
@@ -217,16 +218,23 @@ export function PartidaWorkspace({
   useEffect(() => {
     if (!selectedId) {
       setPreview(null);
+      setLoadingPreview(false);
       setOffline(false);
       return;
     }
     if (skipFirstFetch.current && preview?.id === selectedId) {
       skipFirstFetch.current = false;
+      setLoadingPreview(false);
       return;
     }
     skipFirstFetch.current = false;
     const ac = new AbortController();
+    // Clear previous partida's preview immediately to avoid stale entry bleed
+    // while the newly selected partida's preview is fetching.
+    setPreview((current) => (current?.id === selectedId ? current : null));
+    setFormError(null);
     setOffline(false);
+    setLoadingPreview(true);
     fetch(`/api/partidas/${selectedId}/preview`, { signal: ac.signal, cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error("fail");
@@ -239,6 +247,9 @@ export function PartidaWorkspace({
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setOffline(true);
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoadingPreview(false);
       });
     return () => ac.abort();
   }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps -- fetch only on selection change
@@ -320,7 +331,8 @@ export function PartidaWorkspace({
         {shell && (
           <PartidaPanelView
             shell={shell}
-            preview={optPreview}
+            preview={optPreview && optPreview.id === shell.id ? optPreview : null}
+            loadingPreview={loadingPreview}
             canEdit={canEdit}
             lang={lang}
             nowMs={nowMs}

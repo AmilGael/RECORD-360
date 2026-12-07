@@ -20,6 +20,8 @@ for (const lang of ["es", "en"] as const) {
       await expect(panel.getByRole("heading", { level: 2 })).toHaveCSS("-webkit-line-clamp", "2");
       if (phone) {
         await openPanelMenu(panel, t);
+        // The menu pops in from scale(0.98): measure once it has settled.
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
         const edit = await panel.getByText(t.project.editPartida, { exact: true }).boundingBox();
         expect(edit?.height).toBeGreaterThanOrEqual(44);
       }
@@ -46,8 +48,9 @@ for (const lang of ["es", "en"] as const) {
       await expect(dialog).toBeHidden();
       await page.keyboard.press("Escape");
       await page.screenshot({ path: `e2e/artifacts/partida-detail/page-${lang}-${theme}-${info.project.name}.png` });
-      const password = rail.getByLabel(t.signatures.password);
-      const form = rail.locator("form").filter({ has: page.getByLabel(t.signatures.password) });
+      // exact: the show-password toggle's label also contains the word.
+      const password = rail.getByLabel(t.signatures.password, { exact: true });
+      const form = rail.locator("form").filter({ has: page.getByLabel(t.signatures.password, { exact: true }) });
       await expect(form).toHaveCSS("border-top-width", "1px");
       await expect(password).toHaveAttribute("type", "password");
       await expect(password).toHaveCSS("border-top-width", "1px");

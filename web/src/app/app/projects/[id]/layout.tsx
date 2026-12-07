@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { getDict } from "@/i18n/server";
 import { hasCompanyWideAccess } from "@/lib/authz/projects";
+import { coverModel } from "@/lib/project/cover";
 import { loadProject } from "@/lib/project/load";
 import { projectProgress } from "@/lib/project/progress";
 import { projectTabHref } from "@/lib/project/tabs";
@@ -53,6 +54,7 @@ export default async function ProjectLayout({
     { id: "ungrouped", name: P.ungrouped, partidas: open(project.partidas) },
   ].filter((group) => group.partidas.length > 0);
   const teamHref = projectTabHref(project.id, "equipo");
+  const cover = coverModel(project.coverImageKey);
 
   return (
     <div className="reveal">
@@ -68,32 +70,50 @@ export default async function ProjectLayout({
       />
 
       <header className="project-strip">
-        <div className="project-strip-main">
-          <div className="project-strip-title">
-            <h1 className="h-lg">{project.name}</h1>
-            <span className={`state-badge ${project.archivedAt ? "is-archived" : "is-active"}`}>
-              {project.archivedAt ? P.statusArchived : P.statusActive}
-            </span>
+        <div className="project-strip-lead">
+          {cover.kind === "image" && (
+            <div className="project-cover is-thumb" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="project-cover-img" src={cover.src} alt="" loading="eager" decoding="async" />
+            </div>
+          )}
+          <div className="project-strip-main">
+            <div className="project-strip-title">
+              <h1 className="h-lg">{project.name}</h1>
+              <span className={`state-badge ${project.archivedAt ? "is-archived" : "is-active"}`}>
+                {project.archivedAt ? P.statusArchived : P.statusActive}
+              </span>
+            </div>
+            <p className="project-strip-meta mono tabular">
+              {project.ownerName && <span>{t.projectFields.owner}: {project.ownerName}</span>}
+              <span>{P.stripProgress.replace("{pct}", String(avg))}</span>
+              <span>{allPartidas.length === 1 ? P.stripPartidaOne : `${allPartidas.length} ${P.partidasWord}`}</span>
+            </p>
           </div>
-          <p className="project-strip-meta mono">
-            {project.ownerName && <span>{t.projectFields.owner}: {project.ownerName}</span>}
-            <span>{P.stripProgress.replace("{pct}", String(avg))}</span>
-            <span>{allPartidas.length === 1 ? P.stripPartidaOne : `${allPartidas.length} ${P.partidasWord}`}</span>
-          </p>
         </div>
         <div className="project-strip-actions">
           {!project.archivedAt && targets.length > 0 && (
-            <NewRegistroPicker groups={targets} t={{ newRegistro: P.newRegistro, pick: P.pickPartida, close: P.panelClose }} />
+            <NewRegistroPicker
+              groups={targets}
+              t={{
+                newRegistro: P.newRegistro,
+                pick: P.pickPartida,
+                close: P.panelClose,
+                searchPlaceholder: P.searchPartidas,
+                noResults: t.ui.noResults,
+                clearSearch: t.ui.clearSearch,
+              }}
+            />
           )}
           <OverflowMenu label={P.moreActions}>
-            {isAdmin && <RenameProjectForm projectId={project.id} currentName={project.name} t={{ rename: P.rename, save: P.save, move: P.move, moveTo: P.moveTo, ungrouped: P.ungrouped }} />}
-            {isOwner && <Link href={`${teamHref}#portada`} className="icon-action"><Upload size={11} />{P.changeCover}</Link>}
-            <Link href={`${teamHref}#codigo`} className="icon-action"><QrCode size={11} />{P.qrMenu}</Link>
+            {isAdmin && <RenameProjectForm projectId={project.id} currentName={project.name} t={{ rename: P.rename, save: P.save }} />}
+            {isOwner && <Link href={`${teamHref}#portada`} className="icon-action"><Upload size={14} />{P.changeCover}</Link>}
+            <Link href={`${teamHref}#codigo`} className="icon-action"><QrCode size={14} />{P.qrMenu}</Link>
             {isOwner && (project.archivedAt ? (
               <>
                 <InlineActionForm action={restoreProjectForm} className="inline-confirm">
                   <input type="hidden" name="projectId" value={project.id} />
-                  <button type="submit" className="icon-action"><Archive size={11} />{P.restoreProject}</button>
+                  <button type="submit" className="icon-action"><Archive size={14} />{P.restoreProject}</button>
                 </InlineActionForm>
                 <PurgeProjectButton projectId={project.id} t={{ purge: t.dash.purge, purgeConfirm: t.dash.purgeConfirm, yes: t.dash.yes, no: t.dash.no }} />
               </>

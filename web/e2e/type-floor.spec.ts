@@ -116,7 +116,8 @@ for (const lang of langs) {
         await page.screenshot({ ...shot, path: `e2e/artifacts/r-30/home-${lang}-dark-390.png` });
       }
 
-      const demo = page.getByRole("link", { name: "E2E Obra Demo" });
+      // Page content only: the sidebar also lists recent obras.
+      const demo = page.getByRole("main").getByRole("link", { name: "E2E Obra Demo" });
       await demo.click();
       await page.waitForURL(/\/app\/projects\//);
       if (phone) expect(await overflow(page), "project").toBeLessThanOrEqual(1);

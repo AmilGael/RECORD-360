@@ -2,78 +2,189 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, Bell, Folder, Users } from "@/components/icons";
+import { AlertCircle, Bell, Folder, LogOut, PanelLeft, ShieldCheck, Users } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 
-type AppSidebarProps = {
+export type AppSidebarProps = {
   isAdmin: boolean;
+  isSuperAdmin?: boolean;
   unread: number;
   pendingCount: number;
   currentLang: "es" | "en";
   theme: "light" | "dark";
+  user?: { name: string; roleLabel: string; roleClass: string };
+  recentSites?: { id: string; name: string }[];
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   labels: {
-    nav: { sites: string; notifications: string; team: string; pending: string };
+    nav: { sites: string; notifications: string; team: string; pending: string; accessRequests?: string };
     navigation: string;
     preferences: string;
     signOut: string;
     theme: { light: string; dark: string };
     brandTagline: string;
+    collapseSidebar?: string;
+    expandSidebar?: string;
   };
   onSignOut: () => Promise<void>;
 };
 
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "R";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export function AppSidebar({
   isAdmin,
+  isSuperAdmin = false,
   unread,
   pendingCount,
   currentLang,
   theme,
+  user,
+  recentSites = [],
+  collapsed = false,
+  onToggleCollapse,
   labels,
   onSignOut,
 }: AppSidebarProps) {
   const pathname = usePathname();
   const isOn = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const sitesActive = pathname === "/app" || pathname.startsWith("/app/projects/") || pathname.startsWith("/app/partidas/");
 
   return (
     <aside className="app-sidebar">
-      <div className="sidebar-brand">
-        <div className="kicker">Raphel</div>
-        <strong>{labels.brandTagline}</strong>
+      <div className="rail-masthead">
+        <Link href="/app" className="brand rail-hide-collapsed">
+          <b>Raphel<span className="dot" aria-hidden="true">.</span></b>
+          <span className="tag">{labels.brandTagline}</span>
+        </Link>
+        {onToggleCollapse && (
+          <button
+            type="button"
+            className="rail-collapse-btn"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? (labels.expandSidebar ?? "Expand sidebar") : (labels.collapseSidebar ?? "Collapse sidebar")}
+            title={collapsed ? (labels.expandSidebar ?? "Expand sidebar") : (labels.collapseSidebar ?? "Collapse sidebar")}
+            aria-pressed={collapsed}
+          >
+            <PanelLeft size={16} />
+          </button>
+        )}
       </div>
 
       <section className="sidebar-section">
         <div className="sidebar-heading">{labels.navigation}</div>
-        <nav className="sidebar-nav">
-          <Link href="/app" className={`sidebar-link${isOn("/app") && pathname === "/app" ? " is-on" : ""}`}>
-            <Folder size={14} /> {labels.nav.sites}
+        <nav className="sidebar-nav" aria-label={labels.navigation}>
+          <Link
+            href="/app"
+            className={`sidebar-link${sitesActive ? " is-on" : ""}`}
+            title={collapsed ? labels.nav.sites : undefined}
+            aria-label={collapsed ? labels.nav.sites : undefined}
+            aria-current={pathname === "/app" ? "page" : undefined}
+          >
+            <Folder size={16} />
+            <span className="rail-hide-collapsed">{labels.nav.sites}</span>
           </Link>
-          <Link href="/app/pending" className={`sidebar-link${isOn("/app/pending") ? " is-on" : ""}`}>
-            <AlertCircle size={14} /> {labels.nav.pending}
-            {pendingCount > 0 && <span className="sidebar-pill">{pendingCount}</span>}
+          <Link
+            href="/app/pending"
+            className={`sidebar-link${isOn("/app/pending") ? " is-on" : ""}`}
+            title={collapsed ? labels.nav.pending : undefined}
+            aria-label={collapsed ? `${labels.nav.pending}${pendingCount > 0 ? ` (${pendingCount})` : ""}` : undefined}
+            aria-current={isOn("/app/pending") ? "page" : undefined}
+          >
+            <AlertCircle size={16} />
+            <span className="rail-hide-collapsed">{labels.nav.pending}</span>
+            {pendingCount > 0 && <span className="sidebar-pill rail-hide-collapsed">{pendingCount}</span>}
           </Link>
-          <Link href="/app/notifications" className={`sidebar-link${isOn("/app/notifications") ? " is-on" : ""}`}>
-            <Bell size={14} /> {labels.nav.notifications}
-            {unread > 0 && <span className="sidebar-pill">{unread}</span>}
+          <Link
+            href="/app/notifications"
+            className={`sidebar-link${isOn("/app/notifications") ? " is-on" : ""}`}
+            title={collapsed ? labels.nav.notifications : undefined}
+            aria-label={collapsed ? `${labels.nav.notifications}${unread > 0 ? ` (${unread})` : ""}` : undefined}
+            aria-current={isOn("/app/notifications") ? "page" : undefined}
+          >
+            <Bell size={16} />
+            <span className="rail-hide-collapsed">{labels.nav.notifications}</span>
+            {unread > 0 && <span className="sidebar-pill rail-hide-collapsed">{unread}</span>}
           </Link>
           {isAdmin && (
-            <Link href="/app/admin" className={`sidebar-link${isOn("/app/admin") ? " is-on" : ""}`}>
-              <Users size={14} /> {labels.nav.team}
+            <Link
+              href="/app/admin"
+              className={`sidebar-link${isOn("/app/admin") ? " is-on" : ""}`}
+              title={collapsed ? labels.nav.team : undefined}
+              aria-label={collapsed ? labels.nav.team : undefined}
+              aria-current={isOn("/app/admin") ? "page" : undefined}
+            >
+              <Users size={16} />
+              <span className="rail-hide-collapsed">{labels.nav.team}</span>
+            </Link>
+          )}
+          {isSuperAdmin && labels.nav.accessRequests && (
+            <Link
+              href="/app/operator/access-requests"
+              className={`sidebar-link${isOn("/app/operator/access-requests") ? " is-on" : ""}`}
+              title={collapsed ? labels.nav.accessRequests : undefined}
+              aria-label={collapsed ? labels.nav.accessRequests : undefined}
+              aria-current={isOn("/app/operator/access-requests") ? "page" : undefined}
+            >
+              <ShieldCheck size={16} />
+              <span className="rail-hide-collapsed">{labels.nav.accessRequests}</span>
             </Link>
           )}
         </nav>
       </section>
 
-      <section className="sidebar-section">
-        <div className="sidebar-heading">{labels.preferences}</div>
-        <div className="sidebar-controls">
+      {recentSites.length > 0 && (
+        <section className="sidebar-section rail-hide-collapsed">
+          <div className="sidebar-heading">{labels.nav.sites}</div>
+          <nav className="sidebar-nav" aria-label={labels.nav.sites}>
+            {recentSites.map((site) => (
+              <Link
+                key={site.id}
+                href={`/app/projects/${site.id}`}
+                className={`rail-recent-link${pathname.startsWith(`/app/projects/${site.id}`) ? " is-on" : ""}`}
+                title={site.name}
+              >
+                <span className="rail-recent-dot" aria-hidden="true" />
+                <span className="rail-recent-name">{site.name}</span>
+              </Link>
+            ))}
+          </nav>
+        </section>
+      )}
+
+      <div className="rail-footer">
+        {user && (
+          <div className="rail-user rail-hide-collapsed">
+            <span className={`avatar is-sm ${user.roleClass}`} aria-hidden="true">
+              {initialsOf(user.name)}
+            </span>
+            <div className="rail-user-meta">
+              <span className="rail-user-name">{user.name}</span>
+              <span className="rail-user-role">{user.roleLabel}</span>
+            </div>
+          </div>
+        )}
+        <div className="rail-prefs-row rail-hide-collapsed">
           <ThemeSwitcher initialTheme={theme} labels={labels.theme} />
           <LanguageSwitcher current={currentLang} />
-          <form action={onSignOut}>
-            <button type="submit" className="sidebar-signout">{labels.signOut}</button>
-          </form>
         </div>
-      </section>
+        <form action={onSignOut}>
+          <button
+            type="submit"
+            className="sidebar-signout"
+            title={collapsed ? labels.signOut : undefined}
+            aria-label={collapsed ? labels.signOut : undefined}
+          >
+            <LogOut size={15} />
+            <span className="rail-hide-collapsed">{labels.signOut}</span>
+          </button>
+        </form>
+      </div>
     </aside>
   );
 }

@@ -35,8 +35,8 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
     ? { href: `/app/projects/${projectId}?block=${UNGROUPED_FILTER}`, label: t.emptyBlocksView }
     : { href: "/app", label: t.emptyBlocksOther };
   return (
-    <div style={{ marginTop: 16 }}>
-      <div className="kicker" style={{ marginBottom: 10 }}>{t.bloquesTitle}</div>
+    <section className="mt-4">
+      <div className="kicker mb-2.5">{t.bloquesTitle}</div>
       {bloques.length === 0 && (
         <EmptyState
           title={t.emptyBlocks}
@@ -44,56 +44,65 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
           action={canEdit ? <NewBloqueSheet projectId={projectId} t={sheetT} triggerClassName="btn btn-accent" /> : viewerAction}
         />
       )}
-      {(bloques.length > 0 || ungroupedCount > 0) && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 12 }}>
-        {bloques.map((b) => {
-          const isClosed = Boolean(b.closedAt);
-          return (
-          <div key={b.id} className="card bloque-card">
-            <Link href={`/app/projects/${projectId}?block=${b.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-              <div style={{ marginBottom: 8 }}>
-                <BloqueLabel name={b.name} closed={isClosed} closedLabel={t.blockClosed} />
+      {(bloques.length > 0 || ungroupedCount > 0) && (
+        <div className="bloque-grid">
+          {bloques.map((b) => {
+            const isClosed = Boolean(b.closedAt);
+            return (
+              <div key={b.id} className="bloque-card">
+                <Link href={`/app/projects/${projectId}?block=${b.id}`} className="no-underline text-inherit block">
+                  <div className="mb-2">
+                    <BloqueLabel name={b.name} closed={isClosed} closedLabel={t.blockClosed} />
+                  </div>
+                  <div className="mono tabular text-steel text-xs mb-2">
+                    {b.count} {t.bloqueCard} · {b.progress}%
+                  </div>
+                  <div className="progress-track" aria-hidden="true">
+                    <div className={`progress-fill${b.progress >= 100 ? " is-done" : ""}`} style={{ width: `${b.progress}%` }} />
+                  </div>
+                </Link>
+                {/* Opening is the card's action; closing and deleting are admin upkeep, one menu away. */}
+                <div className="bloque-card-actions">
+                  <Link href={`/app/projects/${projectId}?block=${b.id}`} className="btn btn-ghost bloque-open">
+                    {t.openBloque}
+                  </Link>
+                  {(canEdit || (isOwner && b.deletable)) && (
+                    <OverflowMenu label={t.moreActions}>
+                      {canEdit && (
+                        <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
+                          <input type="hidden" name="segmentId" value={b.id} />
+                          <SubmitButton className="icon-action bloque-menu-item">
+                            {isClosed ? t.reopenBlock : t.closeBlock}
+                          </SubmitButton>
+                        </InlineActionForm>
+                      )}
+                      {isOwner && b.deletable && (
+                        <DeleteSegmentButton segmentId={b.id} t={{ deleteBloque: t.deleteBloque, deleteBloqueConfirm: t.deleteBloqueConfirm, yes: t.yes, no: t.no }} />
+                      )}
+                    </OverflowMenu>
+                  )}
+                </div>
               </div>
-              <div className="mono text-steel" style={{ fontSize: "0.75rem", marginBottom: 8 }}>
-                {b.count} {t.bloqueCard} · {b.progress}%
-              </div>
-              <div className="progress-track" aria-hidden="true">
-                <div className={`progress-fill${b.progress >= 100 ? " is-done" : ""}`} style={{ width: `${b.progress}%` }} />
-              </div>
-            </Link>
-            {/* Opening is the card's action; closing and deleting are admin upkeep, one menu away. */}
-            <div className="bloque-card-actions">
-              <Link href={`/app/projects/${projectId}?block=${b.id}`} className="btn btn-ghost bloque-open">
-                {t.openBloque}
+            );
+          })}
+          {ungroupedCount > 0 && (
+            <div className="bloque-card">
+              <Link href={`/app/projects/${projectId}?block=${UNGROUPED_FILTER}`} className="no-underline text-inherit block">
+                <div className="mb-2">
+                  <BloqueLabel name={t.ungrouped} />
+                </div>
+                <div className="mono tabular text-steel text-xs">{ungroupedCount} {t.bloqueCard}</div>
               </Link>
-              {(canEdit || (isOwner && b.deletable)) && (
-                <OverflowMenu label={t.moreActions}>
-                  {canEdit && (
-                    <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
-                      <input type="hidden" name="segmentId" value={b.id} />
-                      <SubmitButton className="icon-action bloque-menu-item">
-                        {isClosed ? t.reopenBlock : t.closeBlock}
-                      </SubmitButton>
-                    </InlineActionForm>
-                  )}
-                  {isOwner && b.deletable && (
-                    <DeleteSegmentButton segmentId={b.id} t={{ deleteBloque: t.deleteBloque, deleteBloqueConfirm: t.deleteBloqueConfirm, yes: t.yes, no: t.no }} />
-                  )}
-                </OverflowMenu>
-              )}
+              <div className="bloque-card-actions">
+                <Link href={`/app/projects/${projectId}?block=${UNGROUPED_FILTER}`} className="btn btn-ghost bloque-open">
+                  {t.openBloque}
+                </Link>
+              </div>
             </div>
-          </div>
-          );
-        })}
-        {ungroupedCount > 0 && (
-          <Link href={`/app/projects/${projectId}?block=${UNGROUPED_FILTER}`} className="card" style={{ padding: 14, textDecoration: "none", color: "inherit" }}>
-            <div style={{ marginBottom: 8 }}>
-              <BloqueLabel name={t.ungrouped} />
-            </div>
-            <div className="mono text-steel" style={{ fontSize: "0.75rem" }}>{ungroupedCount} {t.bloqueCard}</div>
-          </Link>
-        )}
-        {canEdit && bloques.length > 0 && newBloque}
-      </div>}
-    </div>
+          )}
+          {canEdit && bloques.length > 0 && newBloque}
+        </div>
+      )}
+    </section>
   );
 }

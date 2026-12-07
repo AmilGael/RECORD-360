@@ -30,8 +30,8 @@ export function credentialsFor(role: E2ERole): { email: string; password: string
 export async function loginAs(page: Page, role: E2ERole): Promise<void> {
   const { email, password } = credentialsFor(role);
   await page.goto("/login");
-  await page.getByPlaceholder(eitherLang((t) => t.login.email)).fill(email);
-  await page.getByPlaceholder(eitherLang((t) => t.login.password)).fill(password);
+  await page.getByLabel(eitherLang((t) => t.login.email)).fill(email);
+  await page.getByLabel(eitherLang((t) => t.login.password)).fill(password);
   await page.getByRole("button", { name: eitherLang((t) => t.login.submit) }).click();
   await page.waitForURL((url) => url.pathname.startsWith("/app") || url.searchParams.has("error"));
   if (!new URL(page.url()).pathname.startsWith("/app")) {

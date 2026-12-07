@@ -79,7 +79,7 @@ for (const lang of langs) {
       const names = ["Cocina", "Lavandería", "Sala"];
       let closed = false;
       for (const name of names) {
-        const card = page.locator(".card", { hasText: name }).first();
+        const card = page.locator(".bloque-card", { hasText: name }).first();
         const menu = card.getByRole("button", { name: t.project.moreActions, exact: true });
         if (await menu.count() === 0) continue;
         await menu.click();

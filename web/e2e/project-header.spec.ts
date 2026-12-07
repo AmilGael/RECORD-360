@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
-import { BLOQUE, OBRA, startsWith } from "./helpers/partida";
+import { BLOQUE, EQUIPO_OBRA, OBRA, startsWith } from "./helpers/partida";
 import { assertNoHorizontalOverflow } from "./helpers/watch";
 import { assertNoNativeFileInput } from "./helpers/files";
 import { dictionaries } from "../src/i18n/dictionaries";
@@ -12,7 +12,7 @@ import { dictionaries } from "../src/i18n/dictionaries";
 
 async function obraPath(page: Page): Promise<string> {
   await page.goto("/app");
-  const link = page.getByRole("link", { name: startsWith(OBRA) }).first();
+  const link = page.getByRole("main").getByRole("link", { name: startsWith(OBRA) }).first();
   await expect(link).toBeVisible();
   return new URL((await link.getAttribute("href"))!, "http://localhost").pathname;
 }
@@ -74,12 +74,19 @@ for (const lang of ["es", "en"] as const) {
       await page.goto(`${base}/equipo`);
       await page.waitForLoadState("networkidle");
       await expect(strip.locator('[aria-current="page"]')).toHaveText(t.project.tabEquipo);
-      await expect(page.getByRole("button", { name: t.project.assign, exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: t.project.assignmentsTitle })).toBeVisible();
       await expect(page.getByRole("button", { name: t.project.changeCover })).toBeVisible();
       await expect(page.locator("#codigo img")).toBeVisible();
       await assertNoNativeFileInput(page, "equipo tab");
       await assertNoHorizontalOverflow(page, "equipo tab");
       await page.screenshot({ animations: "disabled", fullPage: true, path: `e2e/artifacts/r-03/equipo-${lang}-${theme}-${width}.png` });
+      // The assign form shows while someone is left to assign; the demo obra
+      // has its only resident assigned, so check the form on an unstaffed obra.
+      await page.goto("/app");
+      const equipoHref = await page.getByRole("main").getByRole("link", { name: startsWith(EQUIPO_OBRA) }).first().getAttribute("href");
+      await page.goto(`${equipoHref}/equipo`);
+      await expect(page.getByRole("button", { name: t.project.assign, exact: true })).toBeVisible();
+      await assertNoHorizontalOverflow(page, "equipo tab with the assign form");
     });
   }
 }

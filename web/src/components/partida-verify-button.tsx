@@ -2,10 +2,11 @@
 import { useActionState } from "react";
 import { verifyPartidaChain, type VerifyResult } from "@/app/actions/verify";
 import { SubmitButton } from "@/components/submit-button";
-import { Check } from "@/components/icons";
+import { AlertTriangle, ShieldCheck } from "@/components/icons";
 
 type T = {
   verify: string;
+  verifying?: string;
   verifyOk: string;
   verifyBroken: string;
   verifyError: string;
@@ -15,37 +16,40 @@ export function PartidaVerifyButton({ partidaId, t }: { partidaId: string; t: T 
   const [state, formAction] = useActionState<VerifyResult | null, FormData>(verifyPartidaChain, null);
 
   return (
-    <form action={formAction} style={{ display: "inline-flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <form action={formAction} className="inline-flex items-center gap-2.5 flex-wrap">
       <input type="hidden" name="partidaId" value={partidaId} />
       <SubmitButton
         className="btn btn-ghost"
-        pendingLabel={t.verify}
+        pendingLabel={t.verifying ?? "…"}
       >
-        {t.verify}
+        <ShieldCheck size={15} />
+        <span>{t.verify}</span>
       </SubmitButton>
       {state && state.status === "ok" && (
         <span
-          className="mono"
-          style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.75rem", color: "var(--steel)" }}
+          role="status"
+          className="mono tabular inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--state-active)]"
         >
-          <Check size={12} />
-          {t.verifyOk} ({state.count})
+          <ShieldCheck size={15} />
+          <span>{t.verifyOk} ({state.count})</span>
         </span>
       )}
       {state && state.status === "broken" && (
         <span
-          className="mono"
-          style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}
+          role="alert"
+          className="mono inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--state-blocked)]"
         >
-          {t.verifyBroken}
+          <AlertTriangle size={15} />
+          <span>{t.verifyBroken}</span>
         </span>
       )}
       {state && state.status === "error" && (
         <span
-          className="mono"
-          style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}
+          role="alert"
+          className="mono inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--state-blocked)]"
         >
-          {t.verifyError}
+          <AlertTriangle size={15} />
+          <span>{t.verifyError}</span>
         </span>
       )}
     </form>

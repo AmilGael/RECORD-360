@@ -4,6 +4,7 @@ import { loginAs } from "./helpers/auth";
 import { setLang } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { BLOQUE, OBRA, fillReminder, follow, sdLocalInput, startsWith, type T } from "./helpers/partida";
+import { pickRadio } from "./helpers/radio";
 
 // The three create forms (Nueva solicitud, Nueva partida, Nuevo bloque) open
 // in the side sheet behind a button and close it once the record is created.
@@ -50,10 +51,12 @@ for (const lang of langs) {
     await expect(sheet).toBeVisible();
 
     const title = `Solicitud en hoja ${lang} ${Date.now()}`;
-    await sheet.getByRole("radio", { name: t.requests.kindChange }).check();
-    await sheet.getByRole("radio", { name: t.requests.severityImportant }).check();
+    await pickRadio(sheet, t.requests.kindChange);
+    await pickRadio(sheet, t.requests.severityImportant);
     await sheet.getByPlaceholder(t.changes.fieldTitle).fill(title);
-    await sheet.locator('select[name="segmentIds"]').selectOption({ label: BLOQUE });
+    await sheet.getByRole("combobox", { name: t.changes.fieldPartidas }).click();
+    await sheet.getByRole("option", { name: BLOQUE }).click();
+    await sheet.getByRole("combobox", { name: t.changes.fieldPartidas }).click();
     await fillReminder(sheet, sdLocalInput(2));
     await expect(sheet.getByText(t.gps.ready)).toBeVisible({ timeout: 15_000 });
     const submit = sheet.getByRole("button", { name: t.changes.new });
@@ -101,7 +104,7 @@ for (const lang of langs) {
     expect((await created).status()).toBe(200);
     await expect(sheet).toHaveCount(0);
 
-    const card = page.locator(".card").filter({ hasText: name });
+    const card = page.locator(".bloque-card").filter({ hasText: name });
     await expect(card).toBeVisible({ timeout: 20_000 });
     try {
       // Close it, then its workspace keeps the existing no-create message.
@@ -125,8 +128,9 @@ for (const lang of langs) {
       }
       await openMenu(card, t);
       await card.getByRole("button", { name: t.project.deleteBloque }).click();
-      await card.getByRole("button", { name: t.project.yes, exact: true }).click();
-      await expect(page.locator(".card").filter({ hasText: name })).toHaveCount(0, { timeout: 20_000 });
+      // Deleting asks in a confirm dialog; its confirm button repeats the action.
+      await dialog(page, t.project.deleteBloque).getByRole("button", { name: t.project.deleteBloque, exact: true }).click();
+      await expect(page.locator(".bloque-card").filter({ hasText: name })).toHaveCount(0, { timeout: 20_000 });
     }
   });
 
@@ -142,7 +146,7 @@ for (const lang of langs) {
     const created = actionAnswer(page);
     await bloqueSheet.getByRole("button", { name: t.project.add, exact: true }).click();
     expect((await created).status()).toBe(200);
-    const card = page.locator(".card").filter({ hasText: name });
+    const card = page.locator(".bloque-card").filter({ hasText: name });
     await expect(card).toBeVisible({ timeout: 20_000 });
 
     try {
@@ -156,7 +160,7 @@ for (const lang of langs) {
       const other = await context.newPage();
       await other.goto(base);
       await other.waitForLoadState("networkidle");
-      const otherCard = other.locator(".card").filter({ hasText: name });
+      const otherCard = other.locator(".bloque-card").filter({ hasText: name });
       const closed = actionAnswer(other);
       await openMenu(otherCard, t);
       await otherCard.getByRole("button", { name: t.lifecycle.closeBlock }).click();
@@ -182,8 +186,9 @@ for (const lang of langs) {
       }
       await openMenu(card, t);
       await card.getByRole("button", { name: t.project.deleteBloque }).click();
-      await card.getByRole("button", { name: t.project.yes, exact: true }).click();
-      await expect(page.locator(".card").filter({ hasText: name })).toHaveCount(0, { timeout: 20_000 });
+      // Deleting asks in a confirm dialog; its confirm button repeats the action.
+      await dialog(page, t.project.deleteBloque).getByRole("button", { name: t.project.deleteBloque, exact: true }).click();
+      await expect(page.locator(".bloque-card").filter({ hasText: name })).toHaveCount(0, { timeout: 20_000 });
     }
   });
 }

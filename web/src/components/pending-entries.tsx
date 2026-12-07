@@ -26,6 +26,8 @@ type T = {
   blockedTitle: string;
   retryScheduled: string;
   errors: SyncErrorLabels;
+  attachmentCountOne?: string;
+  attachmentsCount?: string;
 };
 
 const retryPatch = {
@@ -91,22 +93,26 @@ export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
           ? t.blockedTitle
           : [t.errorTitle, syncErrorText(item, t.errors)].filter(Boolean).join(": ");
 
+        const attachmentLabel = item.attachments.length === 1
+          ? (t.attachmentCountOne ?? "1 adjunto")
+          : (t.attachmentsCount ?? "{n} adjuntos").replace("{n}", String(item.attachments.length));
+
         return (
           <div key={item.id} className={`card queued-entry${needsAttention ? " needs-attention" : ""}`}>
-            {item.text && <p>{item.text}</p>}
-            <div className="kicker text-steel">
+            {item.text && <p className="text-sm">{item.text}</p>}
+            <div className="kicker text-steel tabular">
               {t.pendingOne}
               {item.status === "syncing" && ` · ${t.syncing}`}
-              {item.attachments.length > 0 && ` · ${item.attachments.length}`}
+              {item.attachments.length > 0 && ` · ${attachmentLabel}`}
             </div>
             {needsAttention && item.status !== "syncing" && (
-              <p className="queued-entry-error">{error}{stalled && <span>{t.retryScheduled}</span>}</p>
+              <p className="queued-entry-error text-sm">{error}{stalled && <span>{t.retryScheduled}</span>}</p>
             )}
             {(stalled || item.status === "error" || item.status === "blocked") && (
               <div className="queued-entry-actions">
-                <button type="button" className="btn btn-ghost" onClick={() => retry(item.id)}>{t.retry}</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => retry(item.id)}>{t.retry}</button>
                 {unsupported.length > 0 && (
-                  <button type="button" className="btn btn-ghost" onClick={() => removeUnsupported(item.id)}>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => removeUnsupported(item.id)}>
                     {t.removeUnsupported} ({unsupported.map((file) => file.filename).join(", ")})
                   </button>
                 )}
@@ -118,10 +124,12 @@ export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
                     }}
                     fields={{}}
                     trigger={t.discard}
+                    triggerClassName="btn btn-danger-soft btn-sm"
                     title={t.discardTitle}
                     body={t.discardBody}
                     confirmLabel={t.discard}
                     cancelLabel={t.cancel}
+                    variant="danger"
                   />
                 )}
               </div>

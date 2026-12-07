@@ -15,7 +15,8 @@ import { hasCompanyWideAccess } from "@/lib/authz/projects";
 import { BloqueSpacesPanel, type SpaceKey } from "@/components/bloque-spaces-panel";
 import type { DocumentKind, Role } from "@prisma/client";
 import { BloqueCards } from "@/components/bloque-cards";
-import { MediaGalleries, isMediaTab, type MediaItem, type MediaTab } from "@/components/media-galleries";
+import { MediaGalleries, type MediaItem } from "@/components/media-galleries";
+import { isMediaTab, type MediaTab } from "@/components/media-tabs";
 import { searchProject } from "@/lib/project/search";
 import { projectHrefWithParams } from "@/lib/project/space-links";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
@@ -376,6 +377,7 @@ export default async function ProjectPage({
               concluded: t.lifecycle.concluded, aging7: P.aging7, aging14: P.aging14, noActivity: P.noActivity,
               dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
               groupNotStarted: P.groupNotStarted, groupConcluded: P.groupConcluded,
+              clearSearch: t.ui.clearSearch,
             }}
             panelT={{
               empty: P.summaryEmpty, noEntries: P.summaryNoEntries,
@@ -389,6 +391,7 @@ export default async function ProjectPage({
               dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
               signatures: t.signatures.title, noSignatures: t.signatures.none,
               sign: t.signatures.sign, moreActions: P.moreActions,
+              concludeHint: t.ui.concludeHint,
             }}
           />
         </div>
@@ -418,6 +421,7 @@ export default async function ProjectPage({
                 name: segmentOptions.find((s) => s.id === selectedSpaceBlock)?.name ?? "",
               }}
               lang={lang}
+              nowMs={Date.now()}
               t={requestListT}
             />
           ) : null}
@@ -443,7 +447,16 @@ export default async function ProjectPage({
         deleterMap={deleterMap}
         lang={lang}
         canPurge={sessionUser.role === "ADMIN"}
-        t={{ recycleTitle: P.recycleTitle, restore: P.restore, deleteForever: P.deleteForever, deletedBy: P.deletedBy, hasRecords: P.hasRecords, unknownName: t.common.unknownName }}
+        t={{
+          recycleTitle: P.recycleTitle,
+          restore: P.restore,
+          deleteForever: P.deleteForever,
+          deletedBy: P.deletedBy,
+          hasRecords: P.hasRecords,
+          unknownName: t.common.unknownName,
+          cancel: t.dash.cancel,
+          purgeConfirm: t.dash.purgeConfirm,
+        }}
       />
     </>
   ) : (
@@ -470,6 +483,7 @@ export default async function ProjectPage({
           searchObra: P.searchObra, filter: P.filter, searchLoading: P.searchLoading, searchError: P.searchError,
           searchResults: P.searchResults, searchNoResults: P.searchNoResults, searchInPartidas: P.searchInPartidas,
           searchInRegistros: P.searchInRegistros, searchInDocumentos: P.searchInDocumentos, searchInCambios: P.searchInCambios,
+          clearSearch: t.ui.clearSearch,
         }}
       />
       <MediaGalleries
@@ -479,7 +493,12 @@ export default async function ProjectPage({
         page={mediaPage}
         hasMore={mediaHasMore}
         partidasHref={partidasWorkspaceHref(project.id, segmentSummaries, project.partidas.length)}
-        t={{ mediaTitle: P.mediaTitle, mediaFotos: P.mediaFotos, mediaVideos: P.mediaVideos, mediaDocumentos: P.mediaDocumentos, mediaAudio: P.mediaAudio, mediaEmpty: P.mediaEmpty, mediaEmptyHint: P.mediaEmptyHint, mediaEmptyAction: P.mediaEmptyAction, older: t.pager.older, newer: t.pager.newer }}
+        t={{
+          mediaTitle: P.mediaTitle, mediaFotos: P.mediaFotos, mediaVideos: P.mediaVideos, mediaDocumentos: P.mediaDocumentos, mediaAudio: P.mediaAudio,
+          mediaEmpty: P.mediaEmpty, mediaEmptyHint: P.mediaEmptyHint, mediaEmptyAction: P.mediaEmptyAction,
+          older: t.pager.older, newer: t.pager.newer, close: t.sheet.close, openOriginal: t.ui.openOriginal,
+          download: t.ui.lightboxDownload, zoomIn: t.ui.lightboxZoomIn, zoomOut: t.ui.lightboxZoomOut,
+        }}
       />
     </>
   );

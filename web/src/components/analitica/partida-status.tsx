@@ -1,3 +1,6 @@
+"use client";
+import { Disclosure } from "@/components/ui/disclosure";
+
 function fill(template: string, count: number) {
   return template.replace("{count}", String(count));
 }
@@ -16,44 +19,50 @@ type StatusT = {
   bloque: string;
 };
 
-const TRACK = 200;
-const H = 10;
-
-export function StatusStack({ notStarted, inProgress, concluded, t }: StatusCounts & {
+export function StatusStack({
+  notStarted,
+  inProgress,
+  concluded,
+  t,
+}: StatusCounts & {
   t: Pick<StatusT, "notStarted" | "inProgress" | "concludedState">;
 }) {
   const total = notStarted + inProgress + concluded;
-  const segs = [
-    { n: notStarted, fill: "var(--paper-3)", label: t.notStarted, cls: "is-idle" },
-    { n: inProgress, fill: "var(--accent)", label: t.inProgress, cls: "is-active" },
-    { n: concluded, fill: "var(--state-active)", label: t.concludedState, cls: "is-done" },
+  const segments = [
+    { n: concluded, label: t.concludedState, cls: "is-done" },
+    { n: inProgress, label: t.inProgress, cls: "is-active" },
+    { n: notStarted, label: t.notStarted, cls: "is-idle" },
   ];
-  let x = 0;
-  const rects = [];
-  for (const s of segs) {
-    if (s.n === 0 || total === 0) continue;
-    const w = (s.n / total) * TRACK;
-    rects.push(
-      <rect key={s.cls} x={x} y={0} width={w} height={H} fill={s.fill}>
-        <title>{`${s.label}: ${s.n}`}</title>
-      </rect>,
-    );
-    x += w;
-  }
+  const tooltip = `${t.concludedState}: ${concluded} · ${t.inProgress}: ${inProgress} · ${t.notStarted}: ${notStarted}`;
+
   return (
-    <svg className="analitica-stack" viewBox={`0 0 ${TRACK} ${H}`} width="100%" height={H} aria-hidden="true">
-      <rect x={0} y={0} width={TRACK} height={H} fill="color-mix(in srgb, var(--ink) 12%, transparent)" />
-      {rects}
-    </svg>
+    <div className="analitica-status-bar" title={tooltip} aria-hidden="true">
+      {total > 0 &&
+        segments.map((seg) =>
+          seg.n > 0 ? (
+            <span
+              key={seg.cls}
+              className={`analitica-status-seg ${seg.cls}`}
+              style={{ width: `${(seg.n / total) * 100}%` }}
+              title={`${seg.label}: ${seg.n}`}
+            />
+          ) : null,
+        )}
+    </div>
   );
 }
 
 export function PartidaStatusChart({ rows, t }: { rows: StatusRow[]; t: StatusT }) {
   const total = rows.reduce((s, r) => s + r.notStarted + r.inProgress + r.concluded, 0);
   const summary = fill(t.summary, total);
+
   return (
-    <section className="analitica-chart">
-      <h2 className="kicker">{t.title}</h2>
+    <section className="analitica-chart-card flex flex-col gap-3">
+      <div className="analitica-chart-head m-0">
+        <h2>{t.title}</h2>
+        <span className="mono text-xs text-[var(--steel)] tabular">{summary}</span>
+      </div>
+
       <div
         role="img"
         aria-labelledby="analitica-status-title analitica-status-desc"
@@ -63,40 +72,51 @@ export function PartidaStatusChart({ rows, t }: { rows: StatusRow[]; t: StatusT 
         <span id="analitica-status-desc" hidden>{summary}</span>
         {rows.map((r) => (
           <div key={r.id} className="analitica-status-row">
-            <span className="analitica-status-name">{r.name}</span>
-            <StatusStack notStarted={r.notStarted} inProgress={r.inProgress} concluded={r.concluded} t={t} />
+            <span className="analitica-status-name" title={r.name}>{r.name}</span>
+            <StatusStack
+              notStarted={r.notStarted}
+              inProgress={r.inProgress}
+              concluded={r.concluded}
+              t={t}
+            />
           </div>
         ))}
       </div>
-      <ul className="analitica-legend">
-        <li><i className="analitica-swatch is-idle" aria-hidden="true" />{t.notStarted}</li>
-        <li><i className="analitica-swatch is-active" aria-hidden="true" />{t.inProgress}</li>
+
+      <ul className="analitica-legend m-0">
         <li><i className="analitica-swatch is-done" aria-hidden="true" />{t.concludedState}</li>
+        <li><i className="analitica-swatch is-active" aria-hidden="true" />{t.inProgress}</li>
+        <li><i className="analitica-swatch is-idle" aria-hidden="true" />{t.notStarted}</li>
       </ul>
-      <p className="analitica-chart-summary">{summary}</p>
-      <details className="analitica-data">
-        <summary>{t.viewData}</summary>
-        <table className="dash-table">
-          <thead>
-            <tr>
-              <th>{t.bloque}</th>
-              <th>{t.notStarted}</th>
-              <th>{t.inProgress}</th>
-              <th>{t.concludedState}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td data-label={t.bloque}>{r.name}</td>
-                <td data-label={t.notStarted} className="mono">{r.notStarted}</td>
-                <td data-label={t.inProgress} className="mono">{r.inProgress}</td>
-                <td data-label={t.concludedState} className="mono">{r.concluded}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
+
+      <div className="mt-auto pt-1">
+        <Disclosure title={t.viewData} count={rows.length}>
+          <div className="p-3 pt-0">
+            <div className="data-table-wrap">
+              <table className="dash-table">
+                <thead>
+                  <tr>
+                    <th>{t.bloque}</th>
+                    <th>{t.concludedState}</th>
+                    <th>{t.inProgress}</th>
+                    <th>{t.notStarted}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td data-label={t.bloque}>{r.name}</td>
+                      <td data-label={t.concludedState} className="mono tabular">{r.concluded}</td>
+                      <td data-label={t.inProgress} className="mono tabular">{r.inProgress}</td>
+                      <td data-label={t.notStarted} className="mono tabular">{r.notStarted}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </Disclosure>
+      </div>
     </section>
   );
 }

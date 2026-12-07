@@ -1,49 +1,51 @@
 "use client";
-import { useState } from "react";
+
 import { purgeProjectForm } from "@/app/actions/admin";
-import { InlineActionForm } from "@/components/inline-action-form";
-import { SubmitButton } from "@/components/submit-button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Trash } from "@/components/icons";
 
-type T = { purge: string; purgeConfirm: string; yes: string; no: string };
+type T = {
+  purge: string;
+  purgeConfirm: string;
+  yes: string;
+  no: string;
+  cancel?: string;
+  confirmTypeLabel?: string;
+};
 
-export function PurgeProjectButton({ projectId, t }: { projectId: string; t: T }) {
-  const [confirming, setConfirming] = useState(false);
-
-  if (!confirming) {
-    return (
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="btn btn-danger-soft mono"
-        style={{
-          padding: "0.28rem 0.7rem",
-          fontSize: "0.75rem",
-          letterSpacing: "0.08em",
-        }}
-      >
-        <Trash size={11} />{t.purge}
-      </button>
-    );
-  }
+export function PurgeProjectButton({
+  projectId,
+  name,
+  t,
+}: {
+  projectId: string;
+  name?: string;
+  t: T;
+}) {
+  const typedConfirmation = name
+    ? {
+        label: t.confirmTypeLabel ? `${t.confirmTypeLabel} (${name})` : name,
+        value: name,
+      }
+    : undefined;
 
   return (
-    <InlineActionForm action={purgeProjectForm} className="inline-confirm">
-      <input type="hidden" name="projectId" value={projectId} />
-      <span className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}>
-        {t.purgeConfirm}
-      </span>
-      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}>
-        {t.yes}
-      </SubmitButton>
-      <button
-        type="button"
-        onClick={() => setConfirming(false)}
-        className="btn btn-ghost"
-        style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}
-      >
-        {t.no}
-      </button>
-    </InlineActionForm>
+    <ConfirmDialog
+      action={purgeProjectForm}
+      fields={{ projectId }}
+      trigger={
+        <>
+          <Trash size={13} />
+          <span>{t.purge}</span>
+        </>
+      }
+      triggerClassName="btn btn-danger-soft btn-sm"
+      title={name ? `${t.purge}: ${name}` : t.purge}
+      body={t.purgeConfirm}
+      confirmLabel={t.purge}
+      cancelLabel={t.cancel ?? t.no}
+      typedConfirmation={typedConfirmation}
+      variant="danger"
+    />
   );
 }

@@ -31,12 +31,12 @@ test("resolves 3 reminders in a row without a reload", async ({ page }, info) =>
 
   await page.goto("/app/pending?kind=reminder");
   await page.waitForLoadState("networkidle");
-  for (const text of texts) await resolvePendingRow(page, t, page.locator(".row").filter({ hasText: text }));
+  for (const text of texts) await resolvePendingRow(page, t, page.locator(".inbox-row").filter({ hasText: text }));
   await page.screenshot({ path: `e2e/artifacts/pending-resolve/after-${info.project.name}.png`, fullPage: true });
 
   // The rows were hidden optimistically; a fresh load proves the server resolved them.
   await page.reload();
-  for (const text of texts) await expect(page.locator(".row").filter({ hasText: text })).toHaveCount(0);
+  for (const text of texts) await expect(page.locator(".inbox-row").filter({ hasText: text })).toHaveCount(0);
 });
 
 /** Drops the browser's own "request failed while offline" lines logged since `from`. */
@@ -59,7 +59,7 @@ test("a failed resolve brings the row back with the error", async ({ page, conte
 
   await page.goto("/app/pending?kind=reminder");
   await page.waitForLoadState("networkidle");
-  const row = page.locator(".row").filter({ hasText: text });
+  const row = page.locator(".inbox-row").filter({ hasText: text });
   const resolve = row.getByRole("button", { name: t.pendingWork.resolve, exact: true });
 
   const offlineFrom = consoleGuard.problems.length;

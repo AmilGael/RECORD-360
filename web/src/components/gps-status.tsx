@@ -22,7 +22,7 @@ export function GpsStatus({ state, t, onRetry }: { state: GpsState; t: GpsCopy; 
       <span>
         <strong>{t.none}</strong> · {t.reasons[state]}
       </span>
-      <button type="button" className="btn btn-ghost gps-status-retry" onClick={onRetry}>{t.retry}</button>
+      <button type="button" className="btn btn-ghost btn-sm gps-status-retry" onClick={onRetry}>{t.retry}</button>
     </div>
   );
 }

@@ -37,8 +37,8 @@ for (const lang of ["es", "en"] as const) {
       });
       try {
         await page.goto("/login");
-        await page.getByPlaceholder(t.login.email).fill(user.email);
-        await page.getByPlaceholder(t.login.password).fill(password);
+        await page.getByLabel(t.login.email, { exact: true }).fill(user.email);
+        await page.getByLabel(t.login.password, { exact: true }).fill(password);
         await page.getByRole("button", { name: t.login.submit }).click();
         await page.waitForURL((url) => url.pathname.startsWith("/app"));
 
@@ -60,10 +60,10 @@ for (const lang of ["es", "en"] as const) {
 
         await page.reload();
         await page.waitForLoadState("networkidle");
-        const late = page.locator(".row").filter({ hasText: "SC-2" });
+        const late = page.locator(".inbox-row").filter({ hasText: "SC-2" });
         await expect(late.locator(".pending-status")).toHaveText(P.overdue);
         await expect(late).toContainText(`${P.dueLabel}:`);
-        const undated = page.locator(".row").filter({ hasText: "SC-1" });
+        const undated = page.locator(".inbox-row").filter({ hasText: "SC-1" });
         await expect(undated.locator(".pending-status")).toHaveText(P.open);
         await expect(undated).toContainText(P.noDueDate);
         await assertNoHorizontalOverflow(page, "pending list");

@@ -17,6 +17,19 @@ const CONCLUDED = CONCLUDED_PARTIDA;
 
 async function expectTarget(locator: Locator, name: string) {
   await expect(locator, name).toBeVisible();
+  // Menus pop in with a short scale animation; measure the settled box, not a
+  // frame of the entrance (44px at scale 0.98 reads 43.12).
+  await locator.evaluate((el) =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => {
+          const target = (a.effect as KeyframeEffect | null)?.target;
+          return target instanceof Element && target.contains(el) && Number.isFinite(a.effect?.getComputedTiming().iterations ?? Infinity);
+        })
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const box = await locator.boundingBox();
   expect(box, name).toBeTruthy();
   // Layout can report 43.99994 for a 44px box after a fractional offset.
@@ -54,7 +67,7 @@ for (const lang of langs) {
       await follow(page, startsWith(OBRA));
       await follow(page, startsWith("Cocina"));
 
-      const summary = page.locator(".partida-filter-bar summary");
+      const summary = page.locator(".partida-filter-bar .ui-disclosure-trigger");
       if (phone) await expectTarget(summary, "Filtrar");
       await summary.click();
       const submit = page.locator(".partida-filter-bar button[type='submit']");
@@ -132,5 +145,5 @@ test("R-21 the filter disclosure is a 44px target on a wide touch screen", async
   await follow(page, startsWith(OBRA));
   await follow(page, startsWith("Cocina"));
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), "coarse pointer").toBe(true);
-  await expectTarget(page.locator(".partida-filter-bar summary"), "Filtrar");
+  await expectTarget(page.locator(".partida-filter-bar .ui-disclosure-trigger"), "Filtrar");
 });

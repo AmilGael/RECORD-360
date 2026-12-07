@@ -24,7 +24,7 @@ describe("R-22 category enums show as localized labels", () => {
   it.each(["es", "en"] as Lang[])("on the entry card (%s)", (lang) => {
     const t = dictionaries[lang];
     const html = renderToStaticMarkup(createElement(RecordCard, {
-      r: registro as never, lang, t: { ...t.record, categories: t.composer.categories },
+      r: registro as never, lang, t: { ...t.record, categories: t.composer.categories, media: { close: t.sheet.close, prev: t.pager.newer, next: t.pager.older, open: t.ui.openOriginal, download: t.ui.lightboxDownload, zoomIn: t.ui.lightboxZoomIn, zoomOut: t.ui.lightboxZoomOut } },
     }));
     expect(html).toContain(t.composer.categories.MATERIALES);
     expect(html).not.toContain("MATERIALES");

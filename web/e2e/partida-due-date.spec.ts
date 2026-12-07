@@ -64,7 +64,7 @@ for (const lang of ["es", "en"] as const) {
         // Pendientes and the sidebar count it.
         await page.goto("/app/pending");
         await page.waitForLoadState("networkidle");
-        const row = page.locator(".row").filter({ hasText: "Zapata vencida" });
+        const row = page.locator(".inbox-row").filter({ hasText: "Zapata vencida" });
         await expect(row.locator(".pending-status")).toHaveText(P.overdue);
         await expect(row).toContainText(`${P.typePartida} ·`);
         await expect(row).toContainText(`${P.dueLabel}: ${formatDueDate(past, lang)}`);

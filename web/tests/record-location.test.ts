@@ -16,7 +16,7 @@ const registro = (gps: { lat: number; lng: number } | null) => ({
 
 const render = (lang: "es" | "en", gps: { lat: number; lng: number } | null) =>
   renderToStaticMarkup(createElement(RecordCard, {
-    r: registro(gps) as never, t: { ...dictionaries[lang].record, categories: dictionaries[lang].composer.categories }, lang,
+    r: registro(gps) as never, t: { ...dictionaries[lang].record, categories: dictionaries[lang].composer.categories, media: { close: dictionaries[lang].sheet.close, prev: dictionaries[lang].pager.newer, next: dictionaries[lang].pager.older, open: dictionaries[lang].ui.openOriginal, download: dictionaries[lang].ui.lightboxDownload, zoomIn: dictionaries[lang].ui.lightboxZoomIn, zoomOut: dictionaries[lang].ui.lightboxZoomOut } }, lang,
   }));
 
 describe("formatCoords", () => {

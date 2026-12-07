@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore, type JSX, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type JSX,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
+import { X } from "@/components/icons";
 import { createSheetHistory } from "@/lib/ui/sheet-history";
+import { focusableIn } from "@/components/ui/focusable";
 
 /**
  * A slide-in side sheet: a panel on the right from 640px up, the whole screen
@@ -22,10 +31,13 @@ import { createSheetHistory } from "@/lib/ui/sheet-history";
  * link) never touches `document`.
  */
 const subscribe = () => () => {};
+const EXIT_MS = 180;
 
 export function Sheet({
   open,
   title,
+  subtitle,
+  size = "md",
   onClose,
   closeLabel,
   wrapTitle = false,
@@ -33,12 +45,15 @@ export function Sheet({
 }: {
   open: boolean;
   title: string;
+  subtitle?: string;
+  size?: "md" | "lg";
   onClose: () => void;
   closeLabel: string;
   wrapTitle?: boolean;
   children: ReactNode;
 }): JSX.Element | null {
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+  const [rendered, setRendered] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -47,16 +62,39 @@ export function Sheet({
     onCloseRef.current = onClose;
   });
 
-  const shown = open && mounted;
+  const activeOpen = open && mounted;
+  const shown = mounted && (open || rendered);
+  const isClosing = mounted && !open && rendered;
+
+  // Keep the sheet mounted for 180ms after `open` flips false so exit CSS runs.
   useEffect(() => {
-    if (!shown) return;
+    if (!mounted) return;
+    if (open) {
+      setRendered(true);
+      return;
+    }
+    if (!rendered) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced) {
+      setRendered(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setRendered(false);
+    }, EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, mounted, rendered]);
+
+  useEffect(() => {
+    if (!activeOpen) return;
     // An autofocused child is already inside the panel: not the opener.
     const active = document.activeElement;
     const opener =
       active instanceof HTMLElement && !panel.current?.contains(active) ? active : null;
-    const first = content.current?.querySelector<HTMLElement>(
-      'input:not([type="file"]):not([type="hidden"]), textarea, select, button, a[href]',
-    );
+    // The first real control: skips proxies taken out of the tab order.
+    const first = content.current
+      ? focusableIn(content.current).find((el) => !(el instanceof HTMLInputElement && el.type === "file"))
+      : undefined;
     if (!panel.current?.contains(document.activeElement)) {
       (first ?? panel.current?.querySelector<HTMLElement>("button"))?.focus();
     }
@@ -64,7 +102,36 @@ export function Sheet({
     // A control inside that used Escape itself (a picker shutting its list)
     // claims it with preventDefault: that press is not ours.
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) onCloseRef.current();
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        if (document.querySelector("dialog[open], .lightbox-layer, .cmdk-layer, .plano-viewer-overlay")) {
+          return;
+        }
+        onCloseRef.current();
+        return;
+      }
+      if (event.key === "Tab" && panel.current) {
+        // If a native modal dialog or lightbox sits above the sheet, do not steal Tab.
+        if (document.querySelector("dialog[open], .lightbox-layer, .cmdk-layer")) return;
+        const nodes = focusableIn(panel.current);
+        if (nodes.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const firstEl = nodes[0];
+        const lastEl = nodes[nodes.length - 1];
+        if (event.shiftKey) {
+          if (document.activeElement === firstEl || !panel.current.contains(document.activeElement)) {
+            event.preventDefault();
+            lastEl.focus();
+          }
+        } else if (
+          document.activeElement === lastEl ||
+          !panel.current.contains(document.activeElement)
+        ) {
+          event.preventDefault();
+          firstEl.focus();
+        }
+      }
     };
     trail.current ??= createSheetHistory(window, () => onCloseRef.current());
     trail.current.push();
@@ -78,18 +145,34 @@ export function Sheet({
       trail.current?.release();
       opener?.focus();
     };
-  }, [shown]);
+  }, [activeOpen]);
 
   if (!shown) return null;
 
   return createPortal(
-    <div className="sheet-layer">
-      <button type="button" aria-label={closeLabel} onClick={onClose} tabIndex={-1} className="sheet-backdrop" />
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={title} className="sheet-panel">
+    <div className={`sheet-layer${isClosing ? " is-closing" : ""}`}>
+      <button
+        type="button"
+        aria-label={closeLabel}
+        onClick={onClose}
+        tabIndex={-1}
+        className="sheet-backdrop"
+      />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`sheet-panel${size === "lg" ? " is-lg" : ""}${isClosing ? " is-closing" : ""}`}
+      >
         <header className="sheet-head">
-          <h2 className={wrapTitle ? "sheet-title sheet-title-wrap" : "sheet-title"}>{title}</h2>
+          <div className="sheet-head-text">
+            <h2 className={wrapTitle ? "sheet-title sheet-title-wrap" : "sheet-title"}>{title}</h2>
+            {subtitle && <p className="sheet-subtitle">{subtitle}</p>}
+          </div>
           <button type="button" onClick={onClose} className="btn btn-ghost sheet-close">
-            {closeLabel}
+            <X size={15} />
+            <span>{closeLabel}</span>
           </button>
         </header>
         <div ref={content} className="sheet-body">

@@ -57,6 +57,11 @@ describe("empty states", () => {
           mediaEmptyAction: t.project.mediaEmptyAction,
           older: t.pager.older,
           newer: t.pager.newer,
+          close: t.sheet.close,
+          openOriginal: t.ui.openOriginal,
+          download: t.ui.lightboxDownload,
+          zoomIn: t.ui.lightboxZoomIn,
+          zoomOut: t.ui.lightboxZoomOut,
         },
       }));
       expect(html).toContain("empty-state");

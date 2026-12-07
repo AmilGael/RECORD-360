@@ -44,7 +44,7 @@ export default async function InformesPage({ params }: { params: Promise<{ id: s
       archetypes={t.archetypes}
       hasCompanySeal={companyHasSeal}
       history={
-        <Suspense fallback={<SlowLoad label={t.informes.loading} slow={t.informes.slow} />}>
+        <Suspense fallback={<SlowLoad label={t.informes.loading} slow={t.informes.slow} variant="informes" />}>
           <InformesHistorySection
             projectId={id}
             sessionUser={sessionUser}
@@ -83,11 +83,15 @@ async function InformesHistorySection({
   const nowMs = Date.now();
 
   return (
-    <div>
-      <UpdatedAgo generatedAt={nowMs} justNow={t.informes.updatedJustNow} minutes={t.informes.updatedMinutes} />
+    <div className="flex flex-col gap-3">
+      <div className="analitica-header-bar">
+        <h2 className="h-md m-0">{t.ui.historyHeading}</h2>
+        <UpdatedAgo generatedAt={nowMs} justNow={t.informes.updatedJustNow} minutes={t.informes.updatedMinutes} />
+      </div>
       <InformesHistory
         now={nowMs}
         t={t.informes}
+        emptyHint={t.informes.hint}
         informes={informeRows.map((i) => ({
           id: i.id,
           brief: i.brief,

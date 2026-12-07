@@ -47,6 +47,8 @@ export type PanelCopy = {
   /** "Firmar": the link to the cuaderno's signing form. */
   sign: string;
   moreActions: string;
+  /** Optional hint explaining how to reach 100% via Conclude. */
+  concludeHint?: string;
   /** Labels for the entry category enum, the same ones the composer offers. */
   categories: Record<string, string>;
 };
@@ -182,6 +184,7 @@ export function PanelMoreItems({
 export function PartidaPanelView({
   shell,
   preview,
+  loadingPreview = false,
   canEdit,
   lang,
   nowMs,
@@ -200,6 +203,7 @@ export function PartidaPanelView({
 }: {
   shell: PartidaPanelShell;
   preview: PartidaPreview | null;
+  loadingPreview?: boolean;
   canEdit: boolean;
   lang: Lang;
   /** Server clock for overdue checks so SSR and client hydration agree across midnight. */
@@ -249,7 +253,7 @@ export function PartidaPanelView({
         {segmentName && <BloqueLabel name={segmentName} />}
         {concluded
           ? <span className="state-badge is-concluded">{t.concluded}</span>
-          : <span className="state-badge is-active">{progressPct}%</span>}
+          : <span className="state-badge is-active tabular">{progressPct}%</span>}
       </div>
       {dueDate && (
         <p className="partida-due mono">
@@ -268,66 +272,81 @@ export function PartidaPanelView({
       </div>
       {offline && (
         <p role="alert" className="capture-notice is-failed">
-          {t.panelOffline}
-          <Link href={`/app/partidas/${shell.id}`} className="btn btn-ghost" style={{ marginTop: 8, display: "inline-flex" }}>{t.openCuaderno}</Link>
+          <span>{t.panelOffline}</span>
+          <Link href={`/app/partidas/${shell.id}`} className="btn btn-ghost btn-sm mt-2 inline-flex">{t.openCuaderno}</Link>
         </p>
       )}
       {formError && (
-        <p role="alert" className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", margin: "0 0 10px" }}>{formError}</p>
+        <p role="alert" className="form-error mt-0 mb-2.5">{formError}</p>
       )}
       {concluded && (
-        <div style={{ marginBottom: 8 }}>
-          <div className="mono" style={{ fontSize: "0.8rem" }}>{t.concluded} · 100%</div>
+        <div className="mb-2.5">
+          <div className="mono tabular text-xs font-semibold">{t.concluded} · 100%</div>
           {completedAt && (
-            <div className="kicker" style={{ color: "var(--steel)" }}>
+            <div className="kicker text-steel mt-0.5">
               {t.concludedOn} {formatRecordTime(new Date(completedAt), lang)}
             </div>
           )}
         </div>
       )}
-      {preview && preview.registros.length === 0 && <p className="text-steel" style={{ fontSize: "0.88rem" }}>{t.noEntries}</p>}
+      {loadingPreview && !preview && !offline && (
+        <div className="skel my-3" role="status" aria-busy="true">
+          <div className="skel-line" />
+          <div className="skel-line" />
+          <div className="skel-line is-short" />
+        </div>
+      )}
+      {preview && preview.registros.length === 0 && <p className="text-steel text-sm">{t.noEntries}</p>}
       {preview?.registros.map((r) => (
         <div key={r.id} className="panel-entry">
           {r.firstImageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={r.firstImageUrl} alt="" className="panel-thumb" />
           )}
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="mono text-steel" style={{ fontSize: "0.75rem", display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 4 }}>
-              {r.category && <span style={{ textTransform: "uppercase" }}>{t.categories[r.category] ?? r.category}</span>}
-              {r.locationLabel && <span><Pin size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{r.locationLabel}</span>}
+          <div className="min-w-0 flex-1">
+            <div className="mono text-steel text-xs flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
+              {r.category && <span className="uppercase">{t.categories[r.category] ?? r.category}</span>}
+              {r.locationLabel && (
+                <span className="inline-flex items-center gap-1">
+                  <Pin size={12} />
+                  {r.locationLabel}
+                </span>
+              )}
               <span>{formatRecordTime(new Date(r.serverCreatedAt), lang)}</span>
               {r.authorName && <span>{r.authorName}</span>}
             </div>
-            {r.text && <p style={{ fontSize: "0.88rem", margin: 0 }}>{r.text}</p>}
+            {r.text && <p className="text-sm m-0 leading-relaxed">{r.text}</p>}
           </div>
         </div>
       ))}
       {showEdit && !concluded && (
-        <form
-          className="progress-edit"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fd = new FormData(e.currentTarget);
-            const n = Number(fd.get("progressPct"));
-            if (!Number.isFinite(n)) return;
-            onProgress(shell.id, n);
-          }}
-        >
-          <label className="form-label" htmlFor={`panel-progress-${shell.id}`}>{t.progress}</label>
-          <input
-            id={`panel-progress-${shell.id}`}
-            type="number"
-            name="progressPct"
-            min={0}
-            max={99}
-            step={1}
-            defaultValue={Math.min(progressPct, 99)}
-            key={`progress-${shell.id}-${progressPct}`}
-            className="input"
-          />
-          <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
-        </form>
+        <div className="mt-3">
+          <form
+            className="progress-edit"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const n = Number(fd.get("progressPct"));
+              if (!Number.isFinite(n)) return;
+              onProgress(shell.id, n);
+            }}
+          >
+            <label className="form-label" htmlFor={`panel-progress-${shell.id}`}>{t.progress}</label>
+            <input
+              id={`panel-progress-${shell.id}`}
+              type="number"
+              name="progressPct"
+              min={0}
+              max={99}
+              step={1}
+              defaultValue={Math.min(progressPct, 99)}
+              key={`progress-${shell.id}-${progressPct}`}
+              className="input"
+            />
+            <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
+          </form>
+          {t.concludeHint && <p className="text-steel text-xs mt-1.5 mb-0">{t.concludeHint}</p>}
+        </div>
       )}
       {preview && showSignatures && (
         <section className="panel-signatures" aria-label={t.signatures}>

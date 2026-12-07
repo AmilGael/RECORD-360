@@ -1,21 +1,57 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { More } from "@/components/icons";
+
+const VIEWPORT_MARGIN = 12;
 
 /**
  * The "more actions" button and its panel. A plain disclosure, not an ARIA
  * menu: the items are ordinary links, buttons and forms reached with Tab.
  * Escape and a press outside close it; following a link does too.
  */
-export function OverflowMenu({ label, children, closeOnSubmit = false }: {
+export function OverflowMenu({
+  label,
+  children,
+  closeOnSubmit = false,
+}: {
   label: string;
   children: ReactNode;
   /** Close (and return focus to the button) when a form that is not an inline editor is submitted. */
   closeOnSubmit?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [alignLeft, setAlignLeft] = useState(false);
+  const [above, setAbove] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setAlignLeft(false);
+      setAbove(false);
+      return;
+    }
+    const triggerEl = trigger.current;
+    const panelEl = panel.current;
+    if (!triggerEl || !panelEl) return;
+
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const panelRect = panelEl.getBoundingClientRect();
+
+    // Default CSS aligns panel's right edge to trigger's right edge (extends leftward).
+    // Flip to left-aligned if it clips past the left viewport edge and there is more room on the right.
+    const clipsLeft = panelRect.left < VIEWPORT_MARGIN;
+    const spaceRight = window.innerWidth - triggerRect.left - VIEWPORT_MARGIN;
+    const spaceLeft = triggerRect.right - VIEWPORT_MARGIN;
+    setAlignLeft(clipsLeft && spaceRight > spaceLeft);
+
+    // Default CSS opens below trigger. Flip above if it clips the bottom edge and fits better above.
+    const clipsBottom = panelRect.bottom > window.innerHeight - VIEWPORT_MARGIN;
+    const spaceAbove = triggerRect.top - VIEWPORT_MARGIN;
+    const spaceBelow = window.innerHeight - triggerRect.bottom - VIEWPORT_MARGIN;
+    setAbove(clipsBottom && spaceAbove > spaceBelow);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -58,15 +94,20 @@ export function OverflowMenu({ label, children, closeOnSubmit = false }: {
       </button>
       {open && (
         <div
-          className="overflow-panel"
+          ref={panel}
+          className={`overflow-panel${alignLeft ? " is-align-left" : ""}${above ? " is-above" : ""}`}
           onClick={(event) => {
             if ((event.target as HTMLElement).closest("a[href]")) setOpen(false);
           }}
-          onSubmit={closeOnSubmit ? (event) => {
-            if ((event.target as HTMLElement).closest(".inline-edit")) return;
-            setOpen(false);
-            trigger.current?.focus();
-          } : undefined}
+          onSubmit={
+            closeOnSubmit
+              ? (event) => {
+                  if ((event.target as HTMLElement).closest(".inline-edit")) return;
+                  setOpen(false);
+                  trigger.current?.focus();
+                }
+              : undefined
+          }
         >
           {children}
         </div>

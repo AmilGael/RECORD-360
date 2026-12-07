@@ -161,7 +161,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
 
   await page.goto("/app/pending?kind=reminder");
   await page.waitForLoadState("networkidle");
-  const row = page.locator(".row").filter({ hasText: onlineText });
+  const row = page.locator(".inbox-row").filter({ hasText: onlineText });
   await expect(row).toBeVisible();
   await expect(row).toContainText(`${t.pendingWork.dueLabel}:`);
   await expect(row).toContainText(sdText(wallInstant(date, time)));

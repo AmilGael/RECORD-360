@@ -2,11 +2,33 @@
 import { useActionState, useId } from "react";
 import Link from "next/link";
 import { requestAccess, type RequestAccessState } from "@/app/actions/access";
+import { SubmitButton } from "@/components/submit-button";
+import { AlertCircle, CheckCircle } from "@/components/icons";
 import type { Dict } from "@/i18n/dictionaries";
 
 const initial: RequestAccessState = { status: "idle" };
 
-export function RequestAccessForm({ copy }: { copy: Dict["requestAccess"] }) {
+function OptionalFieldLabel({ label, optionalLabel }: { label: string; optionalLabel: string }) {
+  const base = label.includes(optionalLabel) ? label.replace(optionalLabel, "").trim() : label;
+  return (
+    <>
+      {base}{" "}
+      <span className="font-normal text-[var(--steel)]">{optionalLabel}</span>
+    </>
+  );
+}
+
+export function RequestAccessForm({
+  copy,
+  optionalLabel,
+  backToLogin,
+  goToHome,
+}: {
+  copy: Dict["requestAccess"];
+  optionalLabel: string;
+  backToLogin: string;
+  goToHome: string;
+}) {
   const [state, action, pending] = useActionState(requestAccess, initial);
   const businessId = useId();
   const nameId = useId();
@@ -15,54 +37,146 @@ export function RequestAccessForm({ copy }: { copy: Dict["requestAccess"] }) {
   const websiteId = useId();
   const messageId = useId();
 
+  if (state.status === "sent") {
+    return (
+      <>
+        <div className="auth-card-body">
+          <div className="auth-success-box" role="status">
+            <div className="auth-success-icon" aria-hidden="true">
+              <CheckCircle size={22} />
+            </div>
+            <div className="auth-kicker">
+              <span className="auth-kicker-dot" aria-hidden="true" />
+              <span>Raphel</span>
+            </div>
+            <h1 className="auth-title">{copy.title}</h1>
+            <p className="auth-lead">{copy.sent}</p>
+            <Link href="/" className="btn btn-ghost btn-full">
+              {goToHome}
+            </Link>
+          </div>
+        </div>
+        <div className="auth-card-foot">
+          <Link href="/login">{backToLogin}</Link>
+        </div>
+      </>
+    );
+  }
+
   return (
-    <main className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
-      <form action={action} className="card" style={{ width: "100%", maxWidth: 420, padding: "26px 22px" }}>
-        <div className="kicker">Raphel</div>
-        <h1 className="h-md" style={{ margin: "6px 0 18px" }}>{copy.title}</h1>
-        {state.status === "sent" && (
-          <p style={{ background: "rgba(40,140,60,0.08)", border: "1px solid var(--line-strong)", padding: "9px 11px", borderRadius: 0, fontSize: "0.84rem", marginBottom: 14 }}>
-            {copy.sent}
-          </p>
-        )}
+    <form action={action}>
+      <div className="auth-card-body">
+        <div className="auth-kicker">
+          <span className="auth-kicker-dot" aria-hidden="true" />
+          <span>Raphel</span>
+        </div>
+        <h1 className="auth-title">{copy.title}</h1>
+
         {state.status === "error" && (
-          <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text)", padding: "9px 11px", borderRadius: 0, fontSize: "0.84rem", marginBottom: 14 }}>
-            {state.message}
-          </p>
+          <div role="alert" className="auth-alert is-error mt-4">
+            <AlertCircle size={16} />
+            <span>{state.message}</span>
+          </div>
         )}
-        <div className="form-group" style={{ marginBottom: 10 }}>
-          <label className="form-label" htmlFor={businessId}>{copy.business}</label>
-          <input id={businessId} name="business" placeholder={copy.business} required className="input" />
+
+        <div className="auth-form mt-4">
+          <div className="form-group">
+            <label className="form-label" htmlFor={businessId}>{copy.business}</label>
+            <input
+              id={businessId}
+              name="business"
+              required
+              className="input"
+              autoComplete="organization"
+              autoFocus
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor={nameId}>{copy.name}</label>
+            <input
+              id={nameId}
+              name="name"
+              required
+              className="input"
+              autoComplete="name"
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor={emailId}>{copy.email}</label>
+            <input
+              id={emailId}
+              name="email"
+              type="email"
+              required
+              className="input"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="email"
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor={phoneId}>{copy.phone}</label>
+            <input
+              id={phoneId}
+              name="phone"
+              type="tel"
+              placeholder={copy.phoneHint}
+              required
+              className="input"
+              inputMode="tel"
+              autoComplete="tel"
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor={websiteId}>
+              <OptionalFieldLabel label={copy.website} optionalLabel={optionalLabel} />
+            </label>
+            <input
+              id={websiteId}
+              name="website"
+              type="url"
+              placeholder="https://"
+              className="input"
+              inputMode="url"
+              autoComplete="url"
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor={messageId}>
+              <OptionalFieldLabel label={copy.message} optionalLabel={optionalLabel} />
+            </label>
+            <textarea id={messageId} name="message" className="input" rows={3} />
+          </div>
+
+          {/* Honeypot: hidden from users, bots fill it. */}
+          <input
+            name="company_site"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="auth-honeypot"
+          />
+
+          <SubmitButton
+            className="btn btn-accent btn-full"
+            pendingLabel={copy.pending}
+            disabled={pending}
+          >
+            {copy.submit}
+          </SubmitButton>
         </div>
-        <div className="form-group" style={{ marginBottom: 10 }}>
-          <label className="form-label" htmlFor={nameId}>{copy.name}</label>
-          <input id={nameId} name="name" placeholder={copy.name} required className="input" />
-        </div>
-        <div className="form-group" style={{ marginBottom: 10 }}>
-          <label className="form-label" htmlFor={emailId}>{copy.email}</label>
-          <input id={emailId} name="email" type="email" placeholder={copy.email} required className="input" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" />
-        </div>
-        <div className="form-group" style={{ marginBottom: 10 }}>
-          <label className="form-label" htmlFor={phoneId}>{copy.phone}</label>
-          <input id={phoneId} name="phone" placeholder={copy.phoneHint} required className="input" inputMode="tel" autoComplete="tel" />
-        </div>
-        <div className="form-group" style={{ marginBottom: 10 }}>
-          <label className="form-label" htmlFor={websiteId}>{copy.website}</label>
-          <input id={websiteId} name="website" className="input" />
-        </div>
-        <div className="form-group" style={{ marginBottom: 18 }}>
-          <label className="form-label" htmlFor={messageId}>{copy.message}</label>
-          <textarea id={messageId} name="message" className="input" style={{ minHeight: 72 }} />
-        </div>
-        {/* Honeypot: hidden from users, bots fill it. */}
-        <input name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1 }} />
-        <button type="submit" className="btn btn-accent" style={{ width: "100%" }} disabled={pending}>
-          {pending ? copy.pending : copy.submit}
-        </button>
-        <div style={{ marginTop: 14 }}>
-          <Link href="/login" className="mono text-steel" style={{ fontSize: "0.75rem", textDecoration: "none" }}>{copy.haveAccount}</Link>
-        </div>
-      </form>
-    </main>
+      </div>
+
+      <div className="auth-card-foot">
+        <Link href="/login">{copy.haveAccount}</Link>
+      </div>
+    </form>
   );
 }

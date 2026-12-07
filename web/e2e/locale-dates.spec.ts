@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
+import { waitForHydration } from "./helpers/hydration";
 import { setLang, setTheme, type Theme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { OBRA, follow, openTestPartida, startsWith } from "./helpers/partida";
@@ -32,9 +33,17 @@ for (const lang of langs) {
       const name = `${info.project.name}-${lang}-${theme}`;
 
       await page.goto("/app/notifications");
+      await page.waitForLoadState("networkidle");
       const filters = page.getByRole("button", { name: t.notifications.filters.sheetTitle });
-      if (await filters.isVisible()) await filters.click();
       const from = page.getByLabel(t.notifications.filters.fromLabel);
+      if (await filters.isVisible()) {
+        // One tap once the toggle is hydrated must open it; a second tap is
+        // never needed, so a lost first tap fails here as the bug it is.
+        await waitForHydration(filters);
+        await expect(filters).toBeEnabled();
+        await filters.click();
+        await expect(filters).toHaveAttribute("aria-expanded", "true");
+      }
       await expect(from).toBeVisible();
       if (lang === "es") {
         await expect(from).toHaveAttribute("placeholder", DATE_PLACEHOLDER);
@@ -70,15 +79,10 @@ for (const lang of langs) {
       const openRequest = page.getByRole("button", { name: t.changes.new });
       const sheet = page.getByRole("dialog", { name: t.changes.new });
       await expect(openRequest).toBeVisible();
+      // One tap once the trigger is hydrated must open the sheet; no retry,
+      // so a lost first tap fails here as the bug it is.
+      await waitForHydration(openRequest);
       await openRequest.click();
-      // A click before hydration focuses the label and leaves the sheet closed.
-      // One reload gets a fresh document; a second miss is a real failure.
-      const opened = await sheet.waitFor({ state: "visible", timeout: 4000 }).then(() => true, () => false);
-      if (!opened) {
-        await page.reload();
-        await page.waitForLoadState("networkidle");
-        await openRequest.click();
-      }
       await expect(sheet).toBeVisible();
       const requestWhen = sheet.getByLabel(t.changes.fieldReminder);
       await expect(requestWhen).toBeVisible();

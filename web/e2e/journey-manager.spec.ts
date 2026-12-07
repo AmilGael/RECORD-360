@@ -9,6 +9,7 @@ import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries } from "../src/i18n/dictionaries";
 import { BLOQUE, OBRA, fillReminder, sdLocalInput, startsWith } from "./helpers/partida";
 import { assertNoHorizontalOverflow, assertServerClean, collectServerErrors } from "./helpers/watch";
+import { pickRadio } from "./helpers/radio";
 
 // Q10 office journey, Spanish, day. The plano is generated over 5 MB. Local
 // storage has no presign, so the bytes take the server-action fallback.
@@ -90,8 +91,10 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
 
   await loginAs(page, "admin");
   const obraPath = await openObra(page, "planos");
-  await page.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
   await page.getByRole("button", { name: t.planos.upload }).click();
+  const uploadSheet = page.getByRole("dialog", { name: t.planos.upload });
+  await uploadSheet.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
+  await uploadSheet.getByRole("button", { name: t.planos.upload }).click();
   const card = page.getByRole("button", { name: new RegExp(planoName.replace(".", "\\.")) });
   await expect(card).toBeVisible({ timeout: 90_000 });
   const thumb = card.locator("img");
@@ -106,10 +109,12 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   await page.getByRole("button", { name: t.changes.new }).click();
   const requestSheet = page.getByRole("dialog", { name: t.changes.new });
   await expect(requestSheet).toBeVisible();
-  await requestSheet.getByRole("radio", { name: t.requests.kindAlert }).check();
-  await requestSheet.getByRole("radio", { name: t.requests.severityCritical }).check();
+  await pickRadio(requestSheet, t.requests.kindAlert);
+  await pickRadio(requestSheet, t.requests.severityCritical);
   await requestSheet.getByPlaceholder(t.changes.fieldTitle).fill(title);
-  await requestSheet.locator('select[name="segmentIds"]').selectOption({ label: BLOQUE });
+  await requestSheet.getByRole("combobox", { name: t.changes.fieldPartidas }).click();
+  await requestSheet.getByRole("option", { name: BLOQUE }).click();
+  await requestSheet.getByRole("combobox", { name: t.changes.fieldPartidas }).click();
   await fillReminder(requestSheet, sdLocalInput(2));
   await expect(requestSheet.getByText(t.gps.ready)).toBeVisible({ timeout: 15_000 });
   const submit = requestSheet.getByRole("button", { name: t.changes.new });
@@ -139,12 +144,13 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   await expect(page.getByRole("heading", { name: t.project.analitica.weeklyTitle })).toBeVisible();
   await expect(page.getByRole("heading", { name: t.project.analitica.statusTitle })).toBeVisible();
   await expect(page.getByRole("heading", { name: t.project.analitica.authorsTitle })).toBeVisible();
-  const charts = page.locator("section.analitica-chart");
+  const charts = page.locator("section.analitica-chart-card");
   await expect(charts).toHaveCount(3);
   for (let i = 0; i < 3; i++) {
     const chart = charts.nth(i);
     await expect(chart.getByRole("img")).toBeVisible();
-    await chart.getByText(t.project.analitica.viewData, { exact: true }).click();
+    // The analítica page labels each data disclosure "Ver tabla de datos".
+    await chart.getByText(t.ui.viewDataTable, { exact: true }).click();
     await expect(chart.locator("table tbody tr").first()).toBeVisible();
   }
   const alerts = page.locator("section.analitica-alerts");
@@ -158,11 +164,13 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   await expect(page).toHaveURL(/\/cambios\//, { timeout: 20_000 });
   await expect(page.getByText(title, { exact: true })).toBeVisible();
   const reject = page.locator("form").filter({ has: page.getByRole("button", { name: t.changes.reject, exact: true }) });
-  await reject.getByLabel(t.changes.resolutionNote).fill(`Q10 cierre ${stamp}`);
+  // The resolve form labels its note "Nota de resolución" (t.ui).
+  await reject.getByLabel(t.ui.resolutionNoteLabel).fill(`Q10 cierre ${stamp}`);
   const resolved = page.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
   await reject.getByRole("button", { name: t.changes.reject, exact: true }).click();
   expect((await resolved).status()).toBeLessThan(500);
-  await expect(page.getByText(t.changes.states.REJECTED, { exact: true })).toBeVisible();
+  // The status badge; the request's step list repeats the state below it.
+  await expect(page.getByText(t.changes.states.REJECTED, { exact: true }).first()).toBeVisible();
 
   await page.goto(`${obraPath}/analitica`);
   await page.waitForLoadState("networkidle");

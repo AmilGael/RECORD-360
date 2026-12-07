@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
+import { Search, X } from "@/components/icons";
 import { ProjectSearchResultsPanel, type SearchResultsView } from "@/components/project-search-results";
 
 type T = {
@@ -14,6 +15,7 @@ type T = {
   searchInRegistros: string;
   searchInDocumentos: string;
   searchInCambios: string;
+  clearSearch?: string;
 };
 
 /**
@@ -31,6 +33,7 @@ export function ObraSearch({
   initialResults: SearchResultsView | null;
   t: T;
 }) {
+  const inputId = useId();
   const [q, setQ] = useState(initialQuery);
   const [results, setResults] = useState<SearchResultsView | null>(initialResults);
   const [loading, setLoading] = useState(false);
@@ -90,23 +93,37 @@ export function ObraSearch({
   };
 
   return (
-    <>
-      <form action={`/app/projects/${projectId}`} style={{ display: "flex", gap: 8, marginTop: 16, alignItems: "end" }}>
-        <label className="form-group" style={{ flex: 1, margin: 0 }}>
-          <span className="form-label">{t.searchObra}</span>
-          <input
-            name="q"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t.searchObra}
-            className="search-input"
-          />
-        </label>
-        <SubmitButton className="btn btn-ghost" style={{ fontSize: "0.78rem" }}>{t.filter}</SubmitButton>
+    <section className="mt-5">
+      <form action={`/app/projects/${projectId}`} className="flex flex-wrap items-end gap-2">
+        <div className="form-group flex-1 min-w-[220px] m-0">
+          <label className="form-label" htmlFor={inputId}>{t.searchObra}</label>
+          <div className="search-wrap m-0">
+            <Search size={14} className="icon" />
+            <input
+              id={inputId}
+              name="q"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t.searchObra}
+              className="search-input"
+            />
+            {q && (
+              <button
+                type="button"
+                className="search-clear"
+                aria-label={t.clearSearch ?? t.searchObra}
+                onClick={() => setQ("")}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+        <SubmitButton className="btn btn-ghost">{t.filter}</SubmitButton>
       </form>
-      {loading && <p className="mono text-steel" style={{ fontSize: "0.78rem", margin: "8px 0 0" }}>{t.searchLoading}</p>}
-      {failed && <p role="alert" className="form-error" style={{ marginTop: 8 }}>{t.searchError}</p>}
+      {loading && <p role="status" className="mono text-steel text-xs mt-2 mb-0">{t.searchLoading}</p>}
+      {failed && <p role="alert" className="form-error mt-2 mb-0">{t.searchError}</p>}
       {results && <ProjectSearchResultsPanel projectId={projectId} results={results} t={panelT} />}
-    </>
+    </section>
   );
 }

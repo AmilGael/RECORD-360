@@ -14,7 +14,7 @@ const render = (lang: "es" | "en") =>
       clientCapturedAt: null, hash: HASH, idempotencyKey: null, attachments: [], location: null,
       replyTo: { id: "r0", text: "Vaciado", hash: TARGET },
     } as never,
-    t: { ...dictionaries[lang].record, categories: dictionaries[lang].composer.categories, sealWord: dictionaries[lang].signatures.sealLabel },
+    t: { ...dictionaries[lang].record, categories: dictionaries[lang].composer.categories, sealWord: dictionaries[lang].signatures.sealLabel, media: { close: dictionaries[lang].sheet.close, prev: dictionaries[lang].pager.newer, next: dictionaries[lang].pager.older, open: dictionaries[lang].ui.openOriginal, download: dictionaries[lang].ui.lightboxDownload, zoomIn: dictionaries[lang].ui.lightboxZoomIn, zoomOut: dictionaries[lang].ui.lightboxZoomOut } },
     lang,
   }));
 

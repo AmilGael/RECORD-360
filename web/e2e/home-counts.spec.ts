@@ -54,15 +54,16 @@ for (const lang of ["es", "en"] as const) {
         await prisma.partida.create({ data: { projectId: late.id, name: "Lista", dueDate, completedAt: old } });
 
         await page.goto("/login");
-        await page.getByPlaceholder(t.login.email).fill(user.email);
-        await page.getByPlaceholder(t.login.password).fill(password);
+        await page.getByLabel(t.login.email, { exact: true }).fill(user.email);
+        await page.getByLabel(t.login.password, { exact: true }).fill(password);
         await page.getByRole("button", { name: t.login.submit }).click();
         await page.waitForURL((url) => url.pathname.startsWith("/app"));
         await page.goto("/app");
         await page.waitForLoadState("networkidle");
 
-        const main = page.locator(".dash-header .counter");
-        await expect(main).toHaveText(new RegExp(`^04\\s*${D.tabActive.toLowerCase()} · 0 ${D.tabArchived.toLowerCase()}$`));
+        // The page head counts the obras once; no archived obras, so no archived part.
+        const main = page.locator(".page-head .page-count-pill");
+        await expect(main).toHaveText(new RegExp(`^4 ${D.tabActive.toLowerCase()}$`));
         await expect(page.locator(".dash-metric-card")).toHaveCount(0);
         await expect(page.locator(".sidebar-stat")).toHaveCount(0);
 
@@ -76,7 +77,8 @@ for (const lang of ["es", "en"] as const) {
         await page.screenshot({ animations: "disabled", fullPage: true, path: `e2e/artifacts/r-07/home-${lang}-${theme}-${width}.png` });
 
         // The table view is still one click away.
-        await page.getByRole("link", { name: D.openTable }).click();
+        // It is the Tabla segment of the Vista switch, beside Tarjetas.
+        await page.getByRole("navigation", { name: t.ui.viewSwitch, exact: true }).getByRole("link", { name: t.ui.tableView, exact: true }).click();
         await expect(page).toHaveURL(/\/app\?view=activas/);
         await expect(page.getByRole("heading", { level: 1, name: D.tableTitleActive })).toBeVisible();
       } finally {

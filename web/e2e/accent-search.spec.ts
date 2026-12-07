@@ -56,8 +56,10 @@ for (const lang of langs) {
       const dir = path.join("e2e", "artifacts", "accent");
       const pdfPath = path.join(dir, `Planta Eléctrica ${info.project.name}.pdf`);
       await writeTinyPdf(pdfPath);
-      await page.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
       await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
+      const uploadSheet = page.getByRole("dialog", { name: t.planos.uploadByKind.PLANO });
+      await uploadSheet.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
+      await uploadSheet.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
       await expect(page.getByRole("button", { name: /Planta Eléctrica/ }).first()).toBeVisible({ timeout: 60_000 });
       await page.getByRole("searchbox", { name: t.planos.search }).fill("electrica");
     }

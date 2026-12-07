@@ -1,15 +1,14 @@
 import { PrismaClient } from "@prisma/client";
-import { generateRegistrationCode } from "../src/lib/project/registration-code";
 import { dictionaries } from "../src/i18n/dictionaries";
-import { credentialsFor, loginAs } from "./helpers/auth";
 import { test, expect } from "./helpers/guards";
+import { createOwnCompany } from "./helpers/own-company";
 import { setLang, setTheme } from "./helpers/prefs";
 import { assertNoHorizontalOverflow } from "./helpers/watch";
 import { escapeRe } from "./helpers/partida";
 import { assertLocalDatabase } from "./setup/carga-load";
 
-// R-05: "Requiere acción" and "Actividad". Uses its own user so the demo
-// inbox and the other specs running beside it never move its counts.
+// R-05: "Requiere acción" and "Actividad". Uses its own company and user so
+// the demo inbox and the other specs running beside it never move its counts.
 
 const prisma = new PrismaClient();
 test.afterAll(() => prisma.$disconnect());
@@ -26,16 +25,14 @@ for (const lang of ["es", "en"] as const) {
       await setLang(page, lang);
       await setTheme(page, theme);
 
-      const admin = await prisma.user.findUniqueOrThrow({ where: { email: credentialsFor("admin").email } });
+      // Its own company and admin: the other variants of this spec run beside
+      // it, and a shared inbox would move its counts.
+      const own = await createOwnCompany(prisma, `lanes-${lang}-${theme}-${width}-${Date.now()}`);
+      const admin = own.user;
       const mine = { userId: admin.id, companyId: admin.companyId };
-      const project = await prisma.project.create({
-        data: { companyId: admin.companyId, name: `Lanes ${lang} ${theme} ${width} ${Date.now()}`, registrationCode: generateRegistrationCode() },
-      });
-      const segment = await prisma.segment.create({ data: { projectId: project.id, name: "Oficina de Mantenimiento" } });
-      // The admin's other rows are set aside for the run and restored after it.
-      const parked = (await prisma.notification.findMany({ where: { userId: admin.id, doneAt: null }, select: { id: true } })).map((n) => n.id);
-      await prisma.notification.updateMany({ where: { id: { in: parked } }, data: { doneAt: new Date() } });
+      const project = own.project;
       try {
+        const segment = await prisma.segment.create({ data: { projectId: project.id, name: "Oficina de Mantenimiento" } });
         const cr = await prisma.changeRequest.create({
           data: { projectId: project.id, code: "SC-2", title: "Se debe rehacer la orden", severity: "CRITICAL", authorId: admin.id },
         });
@@ -53,7 +50,7 @@ for (const lang of ["es", "en"] as const) {
           ],
         });
 
-        await loginAs(page, "admin");
+        await own.login(page, lang);
         await page.goto("/app/notifications");
         await page.waitForLoadState("networkidle");
         const lanes = page.getByRole("navigation", { name: N.lanesLabel });
@@ -68,11 +65,15 @@ for (const lang of ["es", "en"] as const) {
 
         // The sidebar badge counts this lane only: 2, not 6.
         const openMenu = page.getByRole("button", { name: t.sidebar.openMenu });
-        if (await openMenu.isVisible()) await openMenu.click();
+        const drawerOpened = await openMenu.isVisible();
+        if (drawerOpened) await openMenu.click();
         const navLink = page.getByRole("link", { name: new RegExp(`^${escapeRe(t.nav.notifications)}`) });
         await expect(navLink.locator(".sidebar-pill")).toHaveText("2");
-        const closeMenu = page.getByRole("button", { name: t.sidebar.closeMenu });
-        if (await closeMenu.isVisible()) await closeMenu.click();
+        // The open drawer is modal and covers the toggle: its own button closes it.
+        if (drawerOpened) {
+          await page.locator("#app-drawer").getByRole("button", { name: t.sheet.close, exact: true }).click();
+          await expect(page.locator("#app-drawer")).not.toHaveClass(/is-open/);
+        }
         await assertNoHorizontalOverflow(page, "action lane");
         await page.screenshot({ animations: "disabled", fullPage: true, path: `e2e/artifacts/r-05/action-${lang}-${theme}-${width}.png` });
 
@@ -104,12 +105,7 @@ for (const lang of ["es", "en"] as const) {
         await page.getByRole("button", { name: `${N.done}: ${rollup}` }).click();
         await expect.poll(() => prisma.notification.count({ where: { userId: admin.id, projectId: project.id, doneAt: { not: null } } })).toBe(5);
       } finally {
-        await prisma.notification.deleteMany({ where: { projectId: project.id } });
-        await prisma.notification.updateMany({ where: { id: { in: parked } }, data: { doneAt: null } });
-        await prisma.partida.deleteMany({ where: { projectId: project.id } });
-        await prisma.segment.deleteMany({ where: { projectId: project.id } });
-        await prisma.changeRequest.deleteMany({ where: { projectId: project.id } });
-        await prisma.project.delete({ where: { id: project.id } });
+        await own.remove();
       }
     });
   }

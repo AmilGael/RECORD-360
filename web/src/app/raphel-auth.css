@@ -1,0 +1,525 @@
+/*
+  Raphel Auth & Public Operational Screens — Cuaderno Ejecutivo
+  Scoped strictly under `.raphel-auth` so the public landing page (`/`)
+  in `globals.css` stays 100% untouched.
+*/
+
+.raphel-auth {
+  --paper: #EFECE5;
+  --paper-2: #F7F5F0;
+  --paper-3: #E6E0D4;
+  --surface-overlay: #FDFBF7;
+  --ink: #19140F;
+  --ink-soft: #4A433A;
+  --steel: #5A5348;
+  --accent: #E14A1F;
+  --accent-deep: #B83814;
+  --on-accent: #19140F;
+  --on-accent-deep: #ffffff;
+  --accent-text: #922a0c;
+  --state-active: #1f573c;
+  --state-active-bg: rgba(31, 87, 60, 0.11);
+  --state-blocked: #8c3322;
+  --state-blocked-bg: rgba(140, 51, 34, 0.10);
+  --brass: #654e0d;
+  --brass-bg: rgba(176, 138, 46, 0.14);
+  --line: rgba(25, 20, 15, 0.11);
+  --line-strong: rgba(25, 20, 15, 0.22);
+  --grid: rgba(25, 20, 15, 0.035);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-card: 0 1px 2px rgba(25, 20, 15, 0.05), 0 18px 40px -16px rgba(25, 20, 15, 0.14);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 16px 16px;
+  background-attachment: fixed;
+  color: var(--ink);
+  color-scheme: light;
+}
+
+body[data-theme="dark"] .raphel-auth {
+  --paper: #141210;
+  --paper-2: #1C1916;
+  --paper-3: #25211D;
+  --surface-overlay: #221E1B;
+  --ink: #F2E9DC;
+  --ink-soft: #CFC3B3;
+  --steel: #A89C8C;
+  --accent: #FF6F43;
+  --accent-deep: #E85A2C;
+  --on-accent: #141210;
+  --on-accent-deep: #141210;
+  --accent-text: #FF835C;
+  --state-active: #5BBD8D;
+  --state-active-bg: rgba(91, 189, 141, 0.12);
+  --state-blocked: #E06A54;
+  --state-blocked-bg: rgba(224, 106, 84, 0.10);
+  --brass: #C9A347;
+  --brass-bg: rgba(201, 163, 71, 0.15);
+  --line: rgba(242, 233, 220, 0.09);
+  --line-strong: rgba(242, 233, 220, 0.19);
+  --grid: rgba(242, 233, 220, 0.025);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 24px 56px -18px rgba(0, 0, 0, 0.58);
+  color-scheme: dark;
+}
+
+body:has(.raphel-auth) { background-color: #EFECE5; }
+body[data-theme="dark"]:has(.raphel-auth) { background-color: #141210; }
+
+.raphel-auth .auth-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
+  backdrop-filter: blur(12px);
+  padding-top: var(--safe-t);
+}
+
+.raphel-auth .auth-bar-inner {
+  max-width: 1120px;
+  height: 58px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.raphel-auth .brand b {
+  font-stretch: 100%;
+  text-transform: none;
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: -0.025em;
+}
+
+.raphel-auth .brand .tag {
+  border-radius: 6px;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  border-color: var(--line-strong);
+}
+
+.raphel-auth .auth-main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 36px 20px calc(48px + var(--safe-b));
+}
+
+.raphel-auth .auth-card {
+  width: 100%;
+  max-width: 430px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  animation: auth-enter 280ms var(--ease) both;
+}
+
+.raphel-auth .auth-card.is-wide {
+  max-width: 480px;
+}
+
+@keyframes auth-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.raphel-auth .auth-card-body {
+  padding: 28px 26px 24px;
+}
+
+.raphel-auth .auth-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--steel);
+  margin: 0 0 8px;
+}
+
+.raphel-auth .auth-kicker-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.raphel-auth .auth-title {
+  margin: 0 0 6px;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  text-transform: none;
+  font-stretch: 100%;
+  color: var(--ink);
+}
+
+.raphel-auth .auth-lead {
+  margin: 0 0 22px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.raphel-auth .auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.raphel-auth .auth-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.raphel-auth .btn {
+  clip-path: none;
+  border-radius: var(--radius-sm);
+  font-stretch: 100%;
+  text-transform: none;
+  letter-spacing: -0.005em;
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-height: 42px;
+  padding: 0.6rem 1.15rem;
+}
+
+.raphel-auth .btn-accent {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.raphel-auth .btn-accent:hover {
+  background: var(--accent-deep);
+  color: var(--on-accent-deep);
+}
+
+.raphel-auth .btn-ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+.raphel-auth .btn-ink:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.raphel-auth .btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.raphel-auth .btn-ghost:hover {
+  background: var(--paper-3);
+  border-color: var(--ink-soft);
+}
+
+.raphel-auth .btn-full {
+  width: 100%;
+}
+
+.raphel-auth .input {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+  font-size: 0.92rem;
+}
+
+.raphel-auth textarea.input {
+  resize: vertical;
+  min-height: 84px;
+}
+
+.raphel-auth .input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.raphel-auth .auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.raphel-auth .auth-password-wrap .input {
+  padding-right: 44px;
+}
+
+.raphel-auth .auth-password-toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--steel);
+  cursor: pointer;
+  transition: color 150ms var(--ease), background 150ms var(--ease);
+}
+
+.raphel-auth .auth-password-toggle:hover {
+  color: var(--ink);
+  background: var(--paper-3);
+}
+
+.raphel-auth .auth-password-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.raphel-auth .auth-password-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 2px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  color: var(--steel);
+}
+
+.raphel-auth .auth-hint-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.raphel-auth .auth-hint-item.is-ok { color: var(--state-active); }
+.raphel-auth .auth-hint-item.is-bad { color: var(--state-blocked); }
+
+.raphel-auth .auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  margin-bottom: 16px;
+  animation: auth-enter 180ms var(--ease) both;
+}
+
+.raphel-auth .auth-alert > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.raphel-auth .auth-alert.is-error {
+  background: var(--state-blocked-bg);
+  border: 1px solid color-mix(in srgb, var(--state-blocked) 45%, transparent);
+  color: var(--state-blocked);
+}
+
+.raphel-auth .auth-alert.is-success {
+  background: var(--state-active-bg);
+  border: 1px solid color-mix(in srgb, var(--state-active) 40%, transparent);
+  color: var(--state-active);
+}
+
+.raphel-auth .auth-inline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.raphel-auth .auth-link {
+  color: var(--accent-text);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  transition: opacity 150ms var(--ease);
+}
+
+.raphel-auth .auth-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.raphel-auth .login-foot,
+.raphel-auth .auth-card-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 26px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 45%, var(--paper-2));
+  font-size: 0.75rem;
+}
+
+.raphel-auth .login-foot a,
+.raphel-auth .auth-card-foot a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color 150ms var(--ease);
+}
+
+.raphel-auth .login-foot a:hover,
+.raphel-auth .auth-card-foot a:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.raphel-auth .auth-success-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.raphel-auth .auth-success-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--state-active-bg);
+  color: var(--state-active);
+  border: 1px solid color-mix(in srgb, var(--state-active) 35%, transparent);
+}
+
+/* Certificate / Verify screen */
+.raphel-auth .verify-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.raphel-auth .verify-badge.is-valid {
+  background: var(--state-active-bg);
+  color: var(--state-active);
+  border: 1px solid color-mix(in srgb, var(--state-active) 35%, transparent);
+}
+
+.raphel-auth .verify-badge.is-invalid {
+  background: var(--state-blocked-bg);
+  color: var(--state-blocked);
+  border: 1px solid color-mix(in srgb, var(--state-blocked) 40%, transparent);
+}
+
+.raphel-auth .verify-dl {
+  margin: 16px 0 0;
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.raphel-auth .verify-dl-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.raphel-auth .verify-dl dt {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--steel);
+}
+
+.raphel-auth .verify-dl dd {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.raphel-auth .verify-qr-plate {
+  display: inline-flex;
+  padding: 12px;
+  background: #ffffff;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  margin: 18px 0 12px;
+}
+
+.raphel-auth .verify-qr-plate img {
+  display: block;
+  width: 156px;
+  height: 156px;
+}
+
+.raphel-auth .verify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Offline screen */
+.raphel-auth .offline-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brass-bg);
+  color: var(--brass);
+  border: 1px solid color-mix(in srgb, var(--brass) 35%, transparent);
+  margin-bottom: 14px;
+}
+
+@media (max-width: 480px) {
+  .raphel-auth .auth-bar-inner { padding: 0 16px; }
+  .raphel-auth .auth-card-body { padding: 22px 18px 20px; }
+  .raphel-auth .login-foot,
+  .raphel-auth .auth-card-foot { padding: 12px 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raphel-auth .auth-card,
+  .raphel-auth .auth-alert { animation: none; }
+}
+
+/* Touch targets: on coarse pointers buttons, fields and the password toggle reach 44px. */
+@media (pointer: coarse) {
+  .raphel-auth .btn,
+  .raphel-auth .input { min-height: 44px; }
+  .raphel-auth .auth-password-wrap .input { padding-right: 52px; }
+  .raphel-auth .auth-password-toggle { right: 2px; width: 44px; height: 44px; }
+}

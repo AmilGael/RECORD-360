@@ -1,14 +1,36 @@
+import Link from "next/link";
 import { getDict } from "@/i18n/server";
+import { AuthShell } from "@/components/auth-shell";
+import { OfflineRetry } from "@/components/offline-retry";
+import { WifiOff } from "@/components/icons";
 
 // Shown by the service worker when a navigation is requested with no network.
 export default async function OfflinePage() {
-  const { t } = await getDict();
+  const { lang, t } = await getDict();
+
   return (
-    <main className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 28 }}>
-      <div style={{ maxWidth: 420, textAlign: "center" }}>
-        <h1 className="h-lg" style={{ fontSize: "clamp(1.6rem, 4vw, 2.2rem)", marginBottom: 10 }}>{t.offline.title}</h1>
-        <p className="text-steel">{t.offline.body}</p>
+    <AuthShell lang={lang} blackBox={t.common.blackBox}>
+      <div className="auth-card-body">
+        <div className="offline-icon" aria-hidden="true">
+          <WifiOff size={22} />
+        </div>
+        <div className="auth-kicker">
+          <span className="auth-kicker-dot" aria-hidden="true" />
+          <span>Raphel</span>
+        </div>
+        <h1 className="auth-title">{t.offline.title}</h1>
+        <p className="auth-lead">{t.offline.body}</p>
+
+        <OfflineRetry
+          retryLabel={t.ui.retryConnection}
+          backToAppLabel={t.ui.backToApp}
+          onlineRestoredLabel={t.ui.onlineRestored}
+        />
       </div>
-    </main>
+
+      <div className="auth-card-foot">
+        <Link href="/">{t.ui.goToHome}</Link>
+      </div>
+    </AuthShell>
   );
 }

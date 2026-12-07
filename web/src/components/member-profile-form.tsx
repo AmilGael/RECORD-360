@@ -1,31 +1,47 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
+
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { updateUserProfileForm } from "@/app/actions/profile";
-import { SubmitButton } from "@/components/submit-button";
 import { FileField } from "@/components/file-field";
 import { Pencil } from "@/components/icons";
+import { Sheet } from "@/components/sheet";
+import { SubmitButton } from "@/components/submit-button";
+import { useToast } from "@/components/ui/toast";
 
 type T = {
-  editProfile: string; phone: string; phoneHint: string; photo: string; signature: string; saveProfile: string;
-  photoHint: string; signatureHint: string; invalidFormat: string; fileTooLarge: string;
-  currentSignature: string; newSignaturePreview: string; currentPhoto: string; newPhotoPreview: string;
+  editProfile: string;
+  phone: string;
+  phoneHint: string;
+  photo: string;
+  signature: string;
+  saveProfile: string;
+  photoHint: string;
+  signatureHint: string;
+  invalidFormat: string;
+  fileTooLarge: string;
+  currentSignature: string;
+  newSignaturePreview: string;
+  currentPhoto: string;
+  newPhotoPreview: string;
   chooseFile: string;
+  close?: string;
+  savedChanges?: string;
 };
 
-type Result = { ok: true } | { ok: false; error: string };
+type Result =
+  | { ok: true; seq: number }
+  | { ok: false; error: string; seq: number };
 
 // Mirrors uploadBrandedImage's server-side limit (lib/storage/image-upload.ts).
-// Kept in sync manually — there is no shared runtime constant importable from
-// a client component; if the server limit changes, update this too.
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const SIGNATURE_TYPES = new Set(["image/png"]);
 
-/** The server wrapper returns the viewer's sentence. The throwing action stays for tests. */
-async function submitProfile(_prev: Result | null, formData: FormData): Promise<Result> {
+async function submitProfile(prev: Result | null, formData: FormData): Promise<Result> {
   const result = await updateUserProfileForm(null, formData);
-  if (result?.error) return { ok: false, error: result.error };
-  return { ok: true };
+  const seq = (prev?.seq ?? 0) + 1;
+  if (result?.error) return { ok: false, error: result.error, seq };
+  return { ok: true, seq };
 }
 
 function validateFile(file: File, kind: "photo" | "signature", t: T): string | null {
@@ -36,33 +52,52 @@ function validateFile(file: File, kind: "photo" | "signature", t: T): string | n
 }
 
 function FilePreviewField({
-  name, accept, hint, label, kind, currentUrl, currentLabel, previewLabel, t, onValidate,
+  name,
+  accept,
+  hint,
+  label,
+  kind,
+  currentUrl,
+  currentLabel,
+  previewLabel,
+  t,
+  onValidate,
 }: {
-  name: string; accept: string; hint: string; label: string; kind: "photo" | "signature";
-  currentUrl: string | null; currentLabel: string; previewLabel: string; t: T;
+  name: string;
+  accept: string;
+  hint: string;
+  label: string;
+  kind: "photo" | "signature";
+  currentUrl: string | null;
+  currentLabel: string;
+  previewLabel: string;
+  t: T;
   onValidate: (error: string | null) => void;
 }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
-  // Release the object URL when replaced or when the field unmounts (e.g. the
-  // <details> is collapsed) — otherwise each selection leaks a blob URL.
   useEffect(() => {
-    return () => { if (previewUrl) URL.revokeObjectURL(previewUrl); };
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
   }, [previewUrl]);
 
   function onChange(e: React.ChangeEvent<HTMLInputElement>) {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     const file = e.target.files?.[0];
-    if (!file) { setPreviewUrl(null); setLocalError(null); onValidate(null); return; }
-    // Client-side validation mirrors the server's rule (same type + size
-    // limits as uploadBrandedImage) so a bad file never leaves the device.
+    if (!file) {
+      setPreviewUrl(null);
+      setLocalError(null);
+      onValidate(null);
+      return;
+    }
     const err = validateFile(file, kind, t);
     if (err) {
       setPreviewUrl(null);
       setLocalError(err);
       onValidate(err);
-      e.target.value = ""; // reject the selection
+      e.target.value = "";
       return;
     }
     setLocalError(null);
@@ -71,29 +106,49 @@ function FilePreviewField({
   }
 
   return (
-    <div className="form-label">
-      {label}
-      <span style={{ display: "block", marginTop: 4 }}>
-        <FileField name={name} accept={accept} onChange={onChange} label={t.chooseFile} aria-label={label} />
-      </span>
-      <span className="mono text-steel" style={{ display: "block", fontSize: "0.75rem", marginTop: 2 }}>{hint}</span>
+    <div className="form-group m-0">
+      <span className="form-label block">{label}</span>
+      <div className="mt-1.5">
+        <FileField
+          name={name}
+          accept={accept}
+          onChange={onChange}
+          label={t.chooseFile}
+          aria-label={label}
+        />
+      </div>
+      <p className="mono text-[0.75rem] text-[var(--steel)] mt-1.5 mb-0">{hint}</p>
       {localError && (
-        <span role="alert" className="mono" style={{ display: "block", fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", marginTop: 3 }}>{localError}</span>
+        <p role="alert" className="form-error mt-1.5 mb-0">
+          {localError}
+        </p>
       )}
       {(currentUrl || previewUrl) && (
-        <div style={{ display: "flex", gap: 10, marginTop: 6, alignItems: "flex-start" }}>
+        <div className="flex items-start gap-3 mt-2.5 flex-wrap">
           {currentUrl && !previewUrl && (
-            <div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={currentUrl} alt={currentLabel} style={{ width: 56, height: 56, objectFit: "contain", background: "#fff", border: "1px solid var(--line-strong)", borderRadius: "var(--radius-sm)" }} />
-              <div className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 2 }}>{currentLabel}</div>
+            <div className="flex flex-col items-start gap-1">
+              <div className="seal-preview-plate">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={currentUrl}
+                  alt={currentLabel}
+                  className={kind === "photo" ? "w-16 h-16 object-cover rounded-[var(--radius-sm)]" : "max-h-16 max-w-44 object-contain"}
+                />
+              </div>
+              <span className="mono text-[0.75rem] text-[var(--steel)]">{currentLabel}</span>
             </div>
           )}
           {previewUrl && (
-            <div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={previewUrl} alt={previewLabel} style={{ width: 56, height: 56, objectFit: "contain", background: "#fff", border: "1px solid var(--accent)", borderRadius: "var(--radius-sm)" }} />
-              <div className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 2 }}>{previewLabel}</div>
+            <div className="flex flex-col items-start gap-1">
+              <div className="seal-preview-plate border-[var(--accent)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={previewUrl}
+                  alt={previewLabel}
+                  className={kind === "photo" ? "w-16 h-16 object-cover rounded-[var(--radius-sm)]" : "max-h-16 max-w-44 object-contain"}
+                />
+              </div>
+              <span className="mono text-[0.75rem] text-[var(--steel)]">{previewLabel}</span>
             </div>
           )}
         </div>
@@ -103,37 +158,121 @@ function FilePreviewField({
 }
 
 export function MemberProfileForm({
-  userId, phone, photoUrl, signatureUrl, t,
+  userId,
+  memberName,
+  phone,
+  photoUrl,
+  signatureUrl,
+  t,
 }: {
-  userId: string; phone: string | null; photoUrl: string | null; signatureUrl: string | null; t: T;
+  userId: string;
+  memberName?: string;
+  phone: string | null;
+  photoUrl: string | null;
+  signatureUrl: string | null;
+  t: T;
 }) {
+  const [open, setOpen] = useState(false);
   const [state, formAction] = useActionState<Result | null, FormData>(submitProfile, null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [signatureError, setSignatureError] = useState<string | null>(null);
+  const handledSeq = useRef(0);
+  const { toast } = useToast();
+
+  // The error of an earlier attempt belongs to that attempt: reopening starts clean.
+  const [staleSeq, setStaleSeq] = useState(0);
+  const showError = state !== null && !state.ok && state.seq !== staleSeq;
   const blocked = Boolean(photoError || signatureError);
+  const close = useCallback(() => {
+    setOpen(false);
+    setPhotoError(null);
+    setSignatureError(null);
+  }, []);
+
+  useEffect(() => {
+    if (!state?.ok || state.seq === handledSeq.current) return;
+    handledSeq.current = state.seq;
+    toast({ message: t.savedChanges ?? t.saveProfile, variant: "success" });
+    setOpen(false);
+  }, [state, t.savedChanges, t.saveProfile, toast]);
 
   return (
-    <details className="inline-edit">
-      <summary><Pencil size={11} /> {t.editProfile}</summary>
-      <form action={formAction} style={{ display: "grid", gap: 8, marginTop: 8 }}>
-        <input type="hidden" name="userId" value={userId} />
-        <label className="form-label">
-          {t.phone}
-          <input name="phone" defaultValue={phone ?? ""} maxLength={30} placeholder={t.phoneHint} inputMode="tel" autoComplete="tel" className="input" style={{ marginTop: 4 }} />
-        </label>
-        <FilePreviewField
-          name="photo" accept="image/jpeg,image/png,image/webp" hint={t.photoHint} label={t.photo} kind="photo"
-          currentUrl={photoUrl} currentLabel={t.currentPhoto} previewLabel={t.newPhotoPreview} t={t} onValidate={setPhotoError}
-        />
-        <FilePreviewField
-          name="signature" accept="image/png" hint={t.signatureHint} label={t.signature} kind="signature"
-          currentUrl={signatureUrl} currentLabel={t.currentSignature} previewLabel={t.newSignaturePreview} t={t} onValidate={setSignatureError}
-        />
-        {state && !state.ok && (
-          <p role="alert" className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", margin: 0 }}>{state.error}</p>
-        )}
-        <SubmitButton className="btn btn-ghost" style={{ justifySelf: "start" }} disabled={blocked}>{t.saveProfile}</SubmitButton>
-      </form>
-    </details>
+    <>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        onClick={() => {
+          setStaleSeq(state?.seq ?? 0);
+          setOpen(true);
+        }}
+      >
+        <Pencil size={13} />
+        <span>{t.editProfile}</span>
+      </button>
+
+      <Sheet
+        open={open}
+        onClose={close}
+        title={t.editProfile}
+        subtitle={memberName}
+        closeLabel={t.close ?? "×"}
+      >
+        <form action={formAction} className="flex flex-col gap-4">
+          <input type="hidden" name="userId" value={userId} />
+
+          <div className="form-group m-0">
+            <label className="form-label" htmlFor={`member-phone-${userId}`}>
+              {t.phone}
+            </label>
+            <input
+              id={`member-phone-${userId}`}
+              name="phone"
+              defaultValue={phone ?? ""}
+              maxLength={30}
+              placeholder={t.phoneHint}
+              inputMode="tel"
+              autoComplete="tel"
+              className="input w-full mt-1"
+            />
+          </div>
+
+          <FilePreviewField
+            name="photo"
+            accept="image/jpeg,image/png,image/webp"
+            hint={t.photoHint}
+            label={t.photo}
+            kind="photo"
+            currentUrl={photoUrl}
+            currentLabel={t.currentPhoto}
+            previewLabel={t.newPhotoPreview}
+            t={t}
+            onValidate={setPhotoError}
+          />
+
+          <FilePreviewField
+            name="signature"
+            accept="image/png"
+            hint={t.signatureHint}
+            label={t.signature}
+            kind="signature"
+            currentUrl={signatureUrl}
+            currentLabel={t.currentSignature}
+            previewLabel={t.newSignaturePreview}
+            t={t}
+            onValidate={setSignatureError}
+          />
+
+          {showError && state && !state.ok && (
+            <p role="alert" className="form-error m-0">
+              {state.error}
+            </p>
+          )}
+
+          <SubmitButton className="btn btn-accent w-full mt-1" disabled={blocked}>
+            {t.saveProfile}
+          </SubmitButton>
+        </form>
+      </Sheet>
+    </>
   );
 }

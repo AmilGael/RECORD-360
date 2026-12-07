@@ -20,12 +20,13 @@ export default async function SolicitudesPage({ params }: { params: Promise<{ id
   const changeRows = await loadChangeRequestRows({ projectId: id }, sessionUser.companyId);
 
   return (
-    <div style={{ marginTop: 16 }}>
+    <div className="tab-stage">
       <CambiosList
         projectId={project.id}
         rows={changeRows}
         partidas={project.segments.map((s) => ({ id: s.id, name: s.name }))}
         lang={lang}
+        nowMs={Date.now()}
         t={requestListLabels(t)}
       />
     </div>

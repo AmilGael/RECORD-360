@@ -1,12 +1,23 @@
 "use client";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createDocument, registerDocument, type DocResult } from "@/app/actions/documents";
 import { FileField } from "@/components/file-field";
 import { Upload } from "@/components/icons";
+import { useToast } from "@/components/ui/toast";
 import type { DocumentKind } from "@prisma/client";
 import { putViaPresign, thumbFile } from "@/lib/thumbs/presign-put";
 
-type T = { upload: string; file: string; choose: string; fileRequired: string; title: string; error: string };
+type T = {
+  upload: string;
+  file: string;
+  choose: string;
+  fileRequired: string;
+  title: string;
+  error: string;
+  hint?: string;
+  success?: string;
+};
 
 type PresignResponse =
   | { direct: false; error?: string }
@@ -27,8 +38,26 @@ function hex(buf: ArrayBuffer): string {
  * under the platform ceiling. Thumbnails are generated in the browser first;
  * a failed miniature never blocks the file.
  */
-export function PlanosUpload({ projectId, segmentId, kind = "PLANO", t }: { projectId: string; segmentId?: string | null; kind?: DocumentKind; t: T }) {
+export function PlanosUpload({
+  projectId,
+  segmentId,
+  kind = "PLANO",
+  t,
+  embedded = false,
+  onSuccess,
+}: {
+  projectId: string;
+  segmentId?: string | null;
+  kind?: DocumentKind;
+  t: T;
+  /** True when rendered inside a Sheet (omits nested card framing). */
+  embedded?: boolean;
+  onSuccess?: () => void;
+}) {
+  const router = useRouter();
+  const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
+  const titleId = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -109,8 +138,14 @@ export function PlanosUpload({ projectId, segmentId, kind = "PLANO", t }: { proj
         if (thumb) fd.set("thumb", thumbFile(thumb));
         result = await createDocument(null, fd);
       }
-      if (result.ok) form.reset();
-      else setError(result.error || t.error);
+      if (result.ok) {
+        form.reset();
+        toast({ message: t.success ?? t.upload, variant: "success" });
+        router.refresh();
+        onSuccess?.();
+      } else {
+        setError(result.error || t.error);
+      }
     } catch {
       setError(t.error);
     } finally {
@@ -119,24 +154,53 @@ export function PlanosUpload({ projectId, segmentId, kind = "PLANO", t }: { proj
   }
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} className="card" style={{ padding: 16, marginBottom: 20 }}>
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      className={embedded ? "flex flex-col gap-4" : "card p-4 mb-5 flex flex-col gap-3.5"}
+    >
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="kind" value={kind} />
       {segmentId && <input type="hidden" name="segmentId" value={segmentId} />}
-      <label className="planos-label">
-        {t.title}
-        <input name="title" className="input" />
-      </label>
+
       {error && (
-        <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text, var(--accent-deep))", padding: "8px 11px", borderRadius: "var(--radius-sm)", fontSize: "0.84rem", marginBottom: 10 }}>
+        <p role="alert" className="form-error m-0">
           {error}
         </p>
       )}
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <FileField name="file" required requiredMessage={t.fileRequired} accept="application/pdf,image/jpeg,image/png,image/webp" disabled={pending} aria-label={t.file} label={t.choose} />
-        <button type="submit" className="btn btn-accent" style={{ marginLeft: "auto" }} disabled={pending} aria-busy={pending}>
-          <Upload size={12} style={{ verticalAlign: -1, marginRight: 5 }} />
-          {t.upload}
+
+      <div className="form-group">
+        <label htmlFor={titleId} className="form-label">
+          {t.title}
+        </label>
+        <input id={titleId} name="title" className="input w-full" disabled={pending} />
+      </div>
+
+      <div className="rounded-[var(--radius)] border border-dashed border-[var(--line-strong)] bg-[var(--paper)] p-4 flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <FileField
+            name="file"
+            required
+            requiredMessage={t.fileRequired}
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            disabled={pending}
+            aria-label={t.file}
+            label={t.choose}
+          />
+        </div>
+        {t.hint && <p className="text-xs text-[var(--steel)] m-0">{t.hint}</p>}
+      </div>
+
+      {pending && (
+        <div className="progress-track h-1.5 overflow-hidden" role="progressbar" aria-label={t.upload}>
+          <div className="progress-fill pulse-band h-full w-2/3" />
+        </div>
+      )}
+
+      <div className="flex items-center justify-end gap-2.5 pt-1">
+        <button type="submit" className="btn btn-accent" disabled={pending} aria-busy={pending}>
+          <Upload size={14} />
+          <span>{t.upload}</span>
         </button>
       </div>
     </form>

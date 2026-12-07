@@ -47,8 +47,8 @@ for (const lang of ["es", "en"] as const) {
         await add(done.id, "Entregada", old);
 
         await page.goto("/login");
-        await page.getByPlaceholder(t.login.email).fill(user.email);
-        await page.getByPlaceholder(t.login.password).fill(password);
+        await page.getByLabel(t.login.email, { exact: true }).fill(user.email);
+        await page.getByLabel(t.login.password, { exact: true }).fill(password);
         await page.getByRole("button", { name: t.login.submit }).click();
         await page.waitForURL((url) => url.pathname.startsWith("/app"));
 
@@ -63,7 +63,7 @@ for (const lang of ["es", "en"] as const) {
 
         await page.goto(`/app/projects/${project.id}/analitica`);
         await page.waitForLoadState("networkidle");
-        const plate = (name: string) => page.locator(".analitica-bloque").filter({ hasText: name });
+        const plate = (name: string) => page.locator(".analitica-bloque-card").filter({ hasText: name });
         await expect(plate("Mixto").locator(".aging-mark")).toHaveText(t.project.aging14);
         await expect(plate("Terminado").locator(".aging-mark")).toHaveCount(0);
         await assertNoHorizontalOverflow(page, "analitica");

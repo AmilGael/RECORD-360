@@ -1,18 +1,75 @@
 import { mkdir } from "node:fs/promises";
+import bcrypt from "bcryptjs";
+import { PrismaClient } from "@prisma/client";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers/guards";
-import { loginAs, signOut } from "./helpers/auth";
+import { signOut } from "./helpers/auth";
+import { createOwnCompany } from "./helpers/own-company";
 import { setLang, setTheme, type Theme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import {
   PARTIDA,
   fillAndSubmit,
-  openTestPartida,
   resolvePendingRow,
   sdLocalInput,
   sealedCard,
   escapeRe,
 } from "./helpers/partida";
+import { assertLocalDatabase } from "./setup/carga-load";
+
+// The section counts are exact, so every test owns its inbox: a throwaway
+// company with an admin, a resident assigned to its obra, and a partida named
+// like the shared e2e one. The demo resident's inbox also receives the
+// reminders other specs resolve, which would move these counts mid-test.
+
+const prisma = new PrismaClient();
+test.afterAll(() => prisma.$disconnect());
+
+type Inbox = Awaited<ReturnType<typeof createInbox>>;
+
+// Each test's inbox is removed after it, pass or fail.
+const created: Inbox[] = [];
+test.afterEach(async () => {
+  while (created.length) await created.pop()!.remove();
+});
+
+async function ownInbox(stamp: string): Promise<Inbox> {
+  const inbox = await createInbox(`${stamp}-${Date.now()}`);
+  created.push(inbox);
+  return inbox;
+}
+
+async function createInbox(stamp: string) {
+  assertLocalDatabase();
+  const own = await createOwnCompany(prisma, stamp);
+  const residentPassword = "inbox-resident-e2e-1234";
+  const resident = await prisma.user.create({
+    data: {
+      companyId: own.company.id, email: `inbox-res-${stamp}@e2e.local`, name: "Residente E2E", role: "RESIDENT",
+      emailVerifiedAt: new Date(), passwordHash: await bcrypt.hash(residentPassword, 4),
+    },
+  });
+  await prisma.projectAssignment.create({ data: { projectId: own.project.id, userId: resident.id, role: "RESIDENT" } });
+  const segment = await prisma.segment.create({ data: { projectId: own.project.id, name: "Sala" } });
+  const partida = await prisma.partida.create({ data: { projectId: own.project.id, segmentId: segment.id, name: PARTIDA } });
+
+  async function loginResident(page: Page, lang: Lang) {
+    const t = dictionaries[lang];
+    await page.goto("/login");
+    await page.getByLabel(t.login.email, { exact: true }).fill(resident.email);
+    await page.getByLabel(t.login.password, { exact: true }).fill(residentPassword);
+    await page.getByRole("button", { name: t.login.submit }).click();
+    await page.waitForURL((url) => url.pathname.startsWith("/app"));
+  }
+
+  async function remove() {
+    await prisma.notification.deleteMany({ where: { userId: resident.id } });
+    await prisma.user.delete({ where: { id: resident.id } });
+    await own.remove();
+  }
+
+  return { own, resident, partida, loginResident, remove };
+}
 
 const langs: Lang[] = ["es", "en"];
 const themes: Theme[] = ["dark", "light"];
@@ -39,29 +96,18 @@ async function settle(page: Page) {
   await page.waitForLoadState("networkidle");
 }
 
-async function markAllRead(page: Page, t: (typeof dictionaries)["es"]) {
-  await page.goto("/app/notifications?lane=activity");
-  await settle(page);
-  const markAll = page.getByRole("button", { name: t.notifications.markAllRead });
-  if ((await markAll.count()) === 0) return;
-  const posted = page.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
-  await markAll.click();
-  expect((await posted).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: sectionName(t.notifications.unreadSection, 0) })).toBeVisible();
-}
-
 async function seedResidentReminders(
   page: Page,
   t: (typeof dictionaries)["es"],
+  lang: Lang,
+  inbox: Inbox,
   stamp: string,
   count: number,
 ) {
-  await loginAs(page, "resident");
-  await markAllRead(page, t);
-  await signOut(page);
-
-  await loginAs(page, "admin");
-  await openTestPartida(page, t);
+  await inbox.own.login(page, lang);
+  await page.goto(`/app/partidas/${inbox.partida.id}`);
+  await settle(page);
+  await expect(page.getByRole("heading", { level: 1, name: PARTIDA })).toBeVisible();
   const texts = Array.from({ length: count }, (_, i) => `Q6 aviso ${i + 1} ${stamp}`);
   for (const [i, text] of texts.entries()) {
     await fillAndSubmit(page, t, text, sdLocalInput(2 + i));
@@ -70,11 +116,11 @@ async function seedResidentReminders(
   await page.goto("/app/pending?kind=reminder");
   await settle(page);
   for (const text of texts) {
-    await resolvePendingRow(page, t, page.locator(".row").filter({ hasText: text }));
+    await resolvePendingRow(page, t, page.locator(".inbox-row").filter({ hasText: text }));
   }
 
   await signOut(page);
-  await loginAs(page, "resident");
+  await inbox.loginResident(page, lang);
   await page.goto("/app/notifications?type=reminder.resolved");
   await settle(page);
 }
@@ -102,7 +148,8 @@ for (const lang of langs) {
       const shot = (name: string) =>
         `e2e/artifacts/notifications-sections/${lang}-${theme}-${info.project.name}-${name}.png`;
 
-      await seedResidentReminders(page, t, `${info.project.name} ${lang} ${theme} ${Date.now()}`, 2);
+      const inbox = await ownInbox(`ns-open-${info.project.name}-${lang}-${theme}`);
+      await seedResidentReminders(page, t, lang, inbox, `${info.project.name} ${lang} ${theme} ${Date.now()}`, 2);
 
       const unreadTwo = page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 2) });
       await expect(unreadTwo).toBeVisible({ timeout: 30_000 });
@@ -144,7 +191,8 @@ for (const lang of langs) {
     await setLang(page, lang);
     await setTheme(page, "dark");
 
-    await seedResidentReminders(page, t, `volver ${info.project.name} ${lang} ${Date.now()}`, 1);
+    const inbox = await ownInbox(`ns-volver-${info.project.name}-${lang}`);
+    await seedResidentReminders(page, t, lang, inbox, `volver ${info.project.name} ${lang} ${Date.now()}`, 1);
 
     const unread = page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 1) });
     await expect(unread).toBeVisible({ timeout: 30_000 });
@@ -176,7 +224,8 @@ for (const lang of langs) {
     await setLang(page, lang);
     await setTheme(page, "dark");
 
-    await seedResidentReminders(page, t, `middle ${info.project.name} ${lang} ${Date.now()}`, 1);
+    const inbox = await ownInbox(`ns-middle-${info.project.name}-${lang}`);
+    await seedResidentReminders(page, t, lang, inbox, `middle ${info.project.name} ${lang} ${Date.now()}`, 1);
 
     const unread = page.getByRole("region", { name: sectionName(t.notifications.unreadSection, 1) });
     await expect(unread).toBeVisible({ timeout: 30_000 });

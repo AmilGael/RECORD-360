@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { setDocumentThumbnail } from "@/app/actions/documents";
+import { RotateCw } from "@/components/icons";
 import { putViaPresign, thumbFile } from "@/lib/thumbs/presign-put";
 
 export type BackfillDoc = { id: string; url: string; fileName: string | null };
@@ -72,14 +73,17 @@ export function PlanosBackfill({ docs, t }: { docs: BackfillDoc[]; t: T }) {
   }
 
   return (
-    <div style={{ marginBottom: 14 }}>
-      <button type="button" className="btn btn-ghost planos-backfill" onClick={run} disabled={running}>
-        {running
-          ? fill(t.backfillProgress, { done, total: docs.length })
-          : fill(t.backfill, { count: docs.length })}
+    <div className="flex flex-wrap items-center gap-2.5">
+      <button type="button" className="btn btn-ghost btn-sm planos-backfill" onClick={run} disabled={running}>
+        <RotateCw size={13} />
+        <span>
+          {running
+            ? fill(t.backfillProgress, { done, total: docs.length })
+            : fill(t.backfill, { count: docs.length })}
+        </span>
       </button>
       {finished && (
-        <p className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 6 }} role="status">
+        <p className="mono text-steel text-xs m-0" role="status">
           {fill(t.backfillDone, { ok, fail })}
         </p>
       )}
