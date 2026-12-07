@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { isIdempotencyConflict } from "@/lib/registro/retry";
 import { appendRegistro } from "@/lib/registro/append";
 import { parseCategory, parseLocation, parseOfflineReminderDueAt } from "@/lib/registro/validate";
 import { prepareAttachments } from "@/lib/registro/upload";
@@ -31,7 +32,8 @@ function rejected(code: SyncErrorCode, status: number) {
 export async function POST(request: Request) {
   try {
     const user = await requireFreshSession();
-    const form = await request.formData();
+    const form = await request.formData().catch(() => null);
+    if (!form) return rejected("generic", 400);
     const partidaId = String(form.get("partidaId") ?? "");
     const idempotencyKey = String(form.get("idempotencyKey") ?? "").trim();
     if (!idempotencyKey) return rejected("generic", 400);
@@ -43,7 +45,8 @@ export async function POST(request: Request) {
 
     // Idempotency lookup SCOPED to the access-checked partida.
     // NEVER look up by idempotencyKey alone — that would allow cross-tenant replay (IDOR-via-dedup).
-    const existing = await prisma.registro.findFirst({ where: { partidaId, idempotencyKey }, select: { id: true } });
+    const findExisting = () => prisma.registro.findFirst({ where: { partidaId, idempotencyKey }, select: { id: true } });
+    const existing = await findExisting();
     if (existing) return Response.json({ id: existing.id, deduped: true }, { status: 200 });
 
     const text = (String(form.get("text") ?? "").trim()) || null;
@@ -53,7 +56,6 @@ export async function POST(request: Request) {
     const gpsLng = lngRaw ? Number(lngRaw) : null;
 
     const files = form.getAll("photos").filter((f): f is File => f instanceof File);
-    const attachments = await prepareAttachments(files, storage);
 
     const locationLabel = parseLocation(form.get("location"));
     let locationId: string | null = null;
@@ -85,24 +87,40 @@ export async function POST(request: Request) {
     // due by the time the queued item reaches the server.
     const reminderDueAt = parseOfflineReminderDueAt(form.get("reminderDueAt"), clientCapturedAt);
 
-    const rec = await appendRegistro({
-      partidaId, authorId: user.id, category, text, progressPct: null,
-      gpsLat, gpsLng, locationId, attachments, correctionOfId, replyToId, reminderDueAt,
-      idempotencyKey, clientCapturedAt,
-    });
+    const attachments = await prepareAttachments(files, storage);
+    let id: string;
+    try {
+      const record = await appendRegistro({
+        partidaId, authorId: user.id, category, text, progressPct: null,
+        gpsLat, gpsLng, locationId, attachments, correctionOfId, replyToId, reminderDueAt,
+        idempotencyKey, clientCapturedAt,
+      });
+      id = record.id;
+    } catch (error) {
+      if (!isIdempotencyConflict(error)) throw error;
+      // This transaction rolled back. Delete only the objects this request
+      // wrote. The winner's independently uploaded objects stay attached.
+      const cleanup = await Promise.allSettled(attachments.map(({ key }) => storage.remove(key)));
+      for (const result of cleanup) {
+        if (result.status === "rejected") console.error("[offline replay attachment cleanup]", result.reason);
+      }
+      const winner = await findExisting();
+      if (!winner) throw error;
+      return Response.json({ id: winner.id, deduped: true }, { status: 200 });
+    }
     revalidatePath(`/app/projects/${partida.projectId}`);
     revalidatePath(`/app/partidas/${partidaId}`);
     revalidatePath("/app");
-    return Response.json({ id: rec.id }, { status: 200 });
+    return Response.json({ id }, { status: 200 });
   } catch (e) {
     if (e instanceof Error && e.message === "Unauthorized") return rejected("session_expired", 401);
     if (e instanceof Error && e.message === "Forbidden") return rejected("forbidden", 403);
     if (e instanceof UserError) {
       const code = USER_ERROR_CODES[e.key] ?? "generic";
       if (code === "generic") console.error("[offline registro]", e);
-      return rejected(code, 400);
+      return rejected(code, code === "file_save" ? 503 : 400);
     }
     console.error("[offline registro]", e);
-    return rejected("generic", 400);
+    return rejected("generic", 500);
   }
 }

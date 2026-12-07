@@ -2,12 +2,14 @@
 import { useActionState, useEffect, useState } from "react";
 import { updateUserProfileForm } from "@/app/actions/profile";
 import { SubmitButton } from "@/components/submit-button";
+import { FileField } from "@/components/file-field";
 import { Pencil } from "@/components/icons";
 
 type T = {
-  editProfile: string; phone: string; photo: string; signature: string; saveProfile: string;
+  editProfile: string; phone: string; phoneHint: string; photo: string; signature: string; saveProfile: string;
   photoHint: string; signatureHint: string; invalidFormat: string; fileTooLarge: string;
   currentSignature: string; newSignaturePreview: string; currentPhoto: string; newPhotoPreview: string;
+  chooseFile: string;
 };
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -69,12 +71,14 @@ function FilePreviewField({
   }
 
   return (
-    <label className="form-label">
+    <div className="form-label">
       {label}
-      <input name={name} type="file" accept={accept} onChange={onChange} style={{ display: "block", marginTop: 4 }} />
-      <span className="mono text-steel" style={{ display: "block", fontSize: "0.62rem", marginTop: 2 }}>{hint}</span>
+      <span style={{ display: "block", marginTop: 4 }}>
+        <FileField name={name} accept={accept} onChange={onChange} label={t.chooseFile} aria-label={label} />
+      </span>
+      <span className="mono text-steel" style={{ display: "block", fontSize: "0.75rem", marginTop: 2 }}>{hint}</span>
       {localError && (
-        <span role="alert" className="mono" style={{ display: "block", fontSize: "0.68rem", color: "var(--accent-text, var(--accent-deep))", marginTop: 3 }}>{localError}</span>
+        <span role="alert" className="mono" style={{ display: "block", fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", marginTop: 3 }}>{localError}</span>
       )}
       {(currentUrl || previewUrl) && (
         <div style={{ display: "flex", gap: 10, marginTop: 6, alignItems: "flex-start" }}>
@@ -82,19 +86,19 @@ function FilePreviewField({
             <div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={currentUrl} alt={currentLabel} style={{ width: 56, height: 56, objectFit: "contain", background: "#fff", border: "1px solid var(--line-strong)", borderRadius: "var(--radius-sm)" }} />
-              <div className="mono text-steel" style={{ fontSize: "0.58rem", marginTop: 2 }}>{currentLabel}</div>
+              <div className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 2 }}>{currentLabel}</div>
             </div>
           )}
           {previewUrl && (
             <div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={previewUrl} alt={previewLabel} style={{ width: 56, height: 56, objectFit: "contain", background: "#fff", border: "1px solid var(--accent)", borderRadius: "var(--radius-sm)" }} />
-              <div className="mono text-steel" style={{ fontSize: "0.58rem", marginTop: 2 }}>{previewLabel}</div>
+              <div className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 2 }}>{previewLabel}</div>
             </div>
           )}
         </div>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -115,7 +119,7 @@ export function MemberProfileForm({
         <input type="hidden" name="userId" value={userId} />
         <label className="form-label">
           {t.phone}
-          <input name="phone" defaultValue={phone ?? ""} maxLength={30} className="input" style={{ marginTop: 4 }} />
+          <input name="phone" defaultValue={phone ?? ""} maxLength={30} placeholder={t.phoneHint} inputMode="tel" autoComplete="tel" className="input" style={{ marginTop: 4 }} />
         </label>
         <FilePreviewField
           name="photo" accept="image/jpeg,image/png,image/webp" hint={t.photoHint} label={t.photo} kind="photo"
@@ -126,7 +130,7 @@ export function MemberProfileForm({
           currentUrl={signatureUrl} currentLabel={t.currentSignature} previewLabel={t.newSignaturePreview} t={t} onValidate={setSignatureError}
         />
         {state && !state.ok && (
-          <p role="alert" className="mono" style={{ fontSize: "0.74rem", color: "var(--accent-text, var(--accent-deep))", margin: 0 }}>{state.error}</p>
+          <p role="alert" className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", margin: 0 }}>{state.error}</p>
         )}
         <SubmitButton className="btn btn-ghost" style={{ justifySelf: "start" }} disabled={blocked}>{t.saveProfile}</SubmitButton>
       </form>

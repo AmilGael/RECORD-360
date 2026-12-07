@@ -59,20 +59,20 @@ describe("assembleReportData — scope", () => {
     expect(d!.project.registrationCode).toMatch(/^RPH-/);
     expect(d!.registros.map((r) => r.text)).toEqual(expect.arrayContaining(["Vaciado inicial", "Curado", "Muro enero"]));
     expect(d!.partidas.length).toBe(2);
-    expect(d!.scopeLabel).toContain("Obra");
+    expect(d!.scope).toEqual({ type: "project", name: null });
   });
   it("segment scope only includes that bloque's registros", async () => {
     const d = await assembleReportData(mgr(), { type: "segment", id: segmentAId }, null, null);
     expect(d).not.toBeNull();
     expect(d!.registros.map((r) => r.text)).toEqual(expect.arrayContaining(["Vaciado inicial", "Curado"]));
     expect(d!.registros.map((r) => r.text)).not.toContain("Muro enero");
-    expect(d!.scopeLabel).toContain("Bloque A");
+    expect(d!.scope).toEqual({ type: "segment", name: "Bloque A" });
   });
   it("partida scope narrows to one partida", async () => {
     const d = await assembleReportData(mgr(), { type: "partida", id: partidaB1Id }, null, null);
     expect(d).not.toBeNull();
     expect(d!.registros.map((r) => r.text)).toEqual(["Muro enero"]);
-    expect(d!.scopeLabel).toContain("Muros B1");
+    expect(d!.scope).toEqual({ type: "partida", name: "Muros B1" });
   });
 });
 

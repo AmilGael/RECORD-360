@@ -8,3 +8,16 @@ export function activityAging(iso: string | null | undefined, now = Date.now()):
   if (age >= 7 * DAY) return "7";
   return null;
 }
+
+/**
+ * The same mark for a bloque. A closed bloque, or one with every partida
+ * concluded, has nothing left to be late with.
+ */
+export function bloqueAging(
+  iso: string | null | undefined,
+  bloque: { closed: boolean; partidas: { completed?: boolean }[] },
+  now = Date.now(),
+): "7" | "14" | null {
+  if (bloque.closed || (bloque.partidas.length > 0 && bloque.partidas.every((p) => p.completed))) return null;
+  return activityAging(iso, now);
+}

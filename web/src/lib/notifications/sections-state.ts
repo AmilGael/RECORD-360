@@ -9,6 +9,10 @@ export type NotificationListItem = {
   severity: NotificationSeverity | null;
   createdAt: Date | string;
   readAt: Date | string | null;
+  /** Every notification behind this row; a rolled-up row has several. */
+  ids?: string[];
+  /** Completions of one block on one day, shown as a single row. */
+  rollup?: { block: string | null; project: string; partidas: number };
 };
 
 export type NotificationSection = {
@@ -62,17 +66,21 @@ export function belongsInReadWindow(
   return visible.length < pageSize;
 }
 
+function matchesRow(n: NotificationListItem, id: string): boolean {
+  return n.id === id || (n.ids?.includes(id) ?? false);
+}
+
 export function moveNotificationToRead(
   state: NotificationSectionsState,
   id: string,
   pageSize: number,
 ): NotificationSectionsState {
-  const idx = state.unread.items.findIndex((n) => n.id === id);
+  const idx = state.unread.items.findIndex((n) => matchesRow(n, id));
   if (idx === -1) return state;
   const source = state.unread.items[idx];
   const row: NotificationListItem = { ...source, readAt: source.readAt ?? new Date() };
-  const unreadItems = state.unread.items.filter((n) => n.id !== id);
-  let readItems = state.read.items.filter((n) => n.id !== id);
+  const unreadItems = state.unread.items.filter((n) => n.id !== source.id);
+  let readItems = state.read.items.filter((n) => n.id !== source.id);
   if (belongsInReadWindow(row, readItems, state.read.page, pageSize)) {
     readItems = insertByCreatedAtDesc(readItems, row).slice(0, pageSize);
   }
@@ -80,6 +88,22 @@ export function moveNotificationToRead(
     unread: withPageMeta({ ...state.unread, items: unreadItems, total: Math.max(0, state.unread.total - 1) }, pageSize),
     read: withPageMeta({ ...state.read, items: readItems, total: state.read.total + 1 }, pageSize),
   };
+}
+
+function coveredByOverlay(n: NotificationListItem, ids: readonly string[]): boolean {
+  return (n.ids ?? [n.id]).some((id) => ids.includes(id));
+}
+
+/** Lane pill after an optimistic read. Pins sit outside the unread list, so they are counted here. */
+export function laneUnreadAfterOverlay(
+  serverGroups: number,
+  unreadBefore: number,
+  unreadAfter: number,
+  pinned: readonly NotificationListItem[],
+  overlayIds: readonly string[],
+): number {
+  const droppedPins = pinned.filter((n) => !n.readAt && coveredByOverlay(n, overlayIds)).length;
+  return Math.max(0, serverGroups - (unreadBefore - unreadAfter) - droppedPins);
 }
 
 export function applyReadOverlay(

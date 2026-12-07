@@ -25,13 +25,16 @@ export async function assignProjectUser(formData: FormData) {
   const user = await requireManager();
   const projectId = String(formData.get("projectId"));
   const userId = String(formData.get("userId"));
-  const role = parseAssignableRole(formData.get("role"));
 
   const [project, assignee] = await Promise.all([
     prisma.project.findFirst({ where: { id: projectId, companyId: user.companyId }, select: { id: true } }),
     prisma.user.findFirst({ where: { id: userId, companyId: user.companyId, disabledAt: null }, select: { id: true, role: true, name: true } }),
   ]);
   if (!project || !assignee) throw new Error("Forbidden");
+  if (!ASSIGNABLE_ROLES.includes(assignee.role)) throw new UserError("roleInvalid");
+  // The form no longer asks for a role. A posted role still has to match the member.
+  const rawRole = formData.get("role");
+  const role = rawRole == null || String(rawRole) === "" ? assignee.role : parseAssignableRole(rawRole);
   if (assignee.role !== role) {
     const { t } = await getDict();
     const label = (r: Role) => (r in t.admin.roles ? t.admin.roles[r as keyof typeof t.admin.roles] : r);
@@ -67,4 +70,8 @@ export async function removeProjectAssignment(formData: FormData) {
   await prisma.projectAssignment.delete({ where: { id: assignment.id } });
   revalidatePath(`/app/projects/${assignment.projectId}`);
   revalidatePath("/app");
+}
+
+export async function removeProjectAssignmentForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("removeProjectAssignment", () => removeProjectAssignment(formData));
 }

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { appendRegistro } from "@/lib/registro/append";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { SEAL_WARNING_HEADER } from "@/lib/report/params";
+import { dictionaries } from "@/i18n/dictionaries";
 
 const authMock = vi.hoisted(() => vi.fn());
 
@@ -124,7 +125,10 @@ describe("GET /api/partidas/[id]/report", () => {
     });
 
     expect(res.status).toBe(409);
-    expect(res.headers.get(SEAL_WARNING_HEADER)).toBeTruthy();
+    expect(await res.text()).toBe(dictionaries.es.informes.noSealNotice);
+    const header = res.headers.get(SEAL_WARNING_HEADER);
+    expect(header).toMatch(/^[\x20-\x7e]+$/);
+    expect(header).toContain("ningun PDF");
     expect(res.headers.get("content-type")).toContain("text/plain");
   });
 });

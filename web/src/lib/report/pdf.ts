@@ -2,7 +2,10 @@
 // require() at runtime like the existing partida report route does.
 import QRCode from "qrcode";
 import type { ReportData } from "./data";
+import type { Lang } from "@/i18n/dictionaries";
 import { formatPeriodDate } from "@/lib/format/period";
+import { formatCalendarDay, formatDate } from "@/lib/format/datetime";
+import { pdfAttachmentCount, pdfCategory, pdfChangeState, pdfLabels, pdfTime, sanitizePdfText } from "./text";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PDFDocument = require("pdfkit") as typeof import("pdfkit");
 
@@ -36,17 +39,6 @@ export const PAGE_BOTTOM_RESERVED = 140;
 // below fires when less than that remains above the reserved band.
 const INFORME_FOOTER_BLOCK = 100;
 
-export function sanitizePdfText(s: string): string {
-  return s
-    .normalize("NFKD")
-    .replace(/[""]/g, '"')
-    .replace(/['']/g, "'")
-    .replace(/—/g, "-")
-    .replace(/–/g, "-")
-    .replace(/…/g, "...")
-    .replace(/[^\x00-\x7F]/g, "");
-}
-
 function collect(doc: InstanceType<typeof PDFDocument>): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -54,10 +46,6 @@ function collect(doc: InstanceType<typeof PDFDocument>): Promise<Buffer> {
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
   });
-}
-
-function fmt(d: Date): string {
-  return d.toISOString().replace("T", " ").slice(0, 19) + " UTC";
 }
 
 function rule(doc: InstanceType<typeof PDFDocument>, color = RULE, width = 0.5) {
@@ -92,18 +80,29 @@ export type InformeRender = {
   contentMd: string;
   requesterName: string;
   firmaPng: Buffer | null;
-  /** WS7: audience archetype label shown under the header (e.g. "Audiencia: Propietario"). */
+  /** WS7: audience archetype name shown under the header, already in the reader's language. */
   archetypeLabel?: string | null;
 };
 
+function coverageLine(data: ReportData, lang: Lang, isInforme: boolean): string {
+  const L = pdfLabels(lang);
+  const { type, name } = data.scope;
+  if (isInforme) return type === "partida" ? L.informePartida : type === "segment" ? L.informeBlock : L.informeSite;
+  if (type === "project") return L.wholeSite;
+  return `${type === "segment" ? L.block : L.partida}: ${sanitizePdfText(name ?? "")}`;
+}
+
 export async function buildReportPdf(opts: {
   data: ReportData;
+  /** The requesting user's language; every label and date follows it. */
+  lang: Lang;
   generatedBy: string;
   informe?: InformeRender;
   /** WS11: company seal (Company.sealKey), stamped on every page. null/undefined = no seal on file. */
   sealPng?: Buffer | null;
 }): Promise<Buffer> {
-  const { data, generatedBy, informe, sealPng = null } = opts;
+  const { data, lang, generatedBy, informe, sealPng = null } = opts;
+  const L = pdfLabels(lang);
   // bufferPages: true — WITHOUT it, pdfkit flushes each page to the output
   // stream as soon as the next page starts, and the page-number loop below
   // (which switchToPage()s back to every page after the whole document is
@@ -132,16 +131,18 @@ export async function buildReportPdf(opts: {
 
   doc.font(FONT_BOLD).fontSize(18).fillColor(PRIMARY).text(sanitizePdfText(data.project.companyName), 50, 50, { width: doc.page.width - 200 });
   doc.font(FONT_NORMAL).fontSize(11).fillColor(MUTED);
-  doc.text(`Obra: ${sanitizePdfText(data.project.name)}`);
-  doc.text(sanitizePdfText(data.scopeLabel));
+  doc.text(`${L.site}: ${sanitizePdfText(data.project.name)}`);
+  doc.text(coverageLine(data, lang, Boolean(informe)));
   doc.font(FONT_NORMAL).fontSize(10);
-  doc.text(`Codigo de Registro: ${data.project.registrationCode}`);
+  doc.text(`${L.registrationCode}: ${data.project.registrationCode}`);
   if (data.from || data.to) {
-    doc.text(`Periodo: ${data.from ? formatPeriodDate(data.from) : "inicio"} - ${data.to ? formatPeriodDate(data.to) : "hoy"}`);
+    const day = (d: Date) => sanitizePdfText(formatCalendarDay(formatPeriodDate(d), lang));
+    doc.text(`${L.period}: ${data.from ? day(data.from) : L.periodStart} - ${data.to ? day(data.to) : L.periodToday}`);
   }
-  doc.text(`Generado: ${fmt(new Date())}  ·  por ${sanitizePdfText(generatedBy)}`);
+  doc.text(`${L.generated}: ${pdfTime(new Date(), lang)}  ·  ${L.by} ${sanitizePdfText(generatedBy)}`);
+  doc.text(L.timeZone);
   if (informe?.archetypeLabel) {
-    doc.text(`Audiencia: ${sanitizePdfText(informe.archetypeLabel)}`);
+    doc.text(`${L.audience}: ${sanitizePdfText(informe.archetypeLabel)}`);
   }
   doc.moveDown(0.6);
   rule(doc, "#333333", 1.5);
@@ -156,7 +157,7 @@ export async function buildReportPdf(opts: {
         doc.moveDown(0.3); doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text(line.slice(3));
       } else if (line.startsWith("# ")) {
         doc.moveDown(0.4); doc.font(FONT_BOLD).fontSize(14).fillColor(PRIMARY).text(line.slice(2));
-      } else if (line.startsWith("- ")) {
+      } else if (/^[-–—•] /.test(line)) {
         doc.font(FONT_NORMAL).fontSize(10).fillColor(PRIMARY).text(`  •  ${line.slice(2)}`, { lineGap: 1 });
       } else {
         doc.font(FONT_NORMAL).fontSize(10).fillColor(PRIMARY).text(line, { lineGap: 1 });
@@ -171,41 +172,41 @@ export async function buildReportPdf(opts: {
     doc.moveDown(1.2);
     rule(doc);
     doc.moveDown(0.6);
-    doc.font(FONT_BOLD).fontSize(10).fillColor(PRIMARY).text(`Solicitado por: ${sanitizePdfText(informe.requesterName)}`);
+    doc.font(FONT_BOLD).fontSize(10).fillColor(PRIMARY).text(`${L.requestedBy}: ${sanitizePdfText(informe.requesterName)}`);
     if (informe.firmaPng) {
       doc.moveDown(0.3);
       doc.image(informe.firmaPng, { fit: [160, 60] });
     }
   } else {
     // ── Deterministic body: partidas summary, registros, cambios ─────────────
-    doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text("Partidas");
+    doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text(L.partidas);
     doc.moveDown(0.2);
     for (const p of data.partidas) {
       doc.font(FONT_NORMAL).fontSize(10).fillColor(PRIMARY)
         .text(`${sanitizePdfText(p.name)}${p.segmentName ? `  (${sanitizePdfText(p.segmentName)})` : ""}  ·  ${p.progressPct}%`);
     }
     doc.moveDown(0.6);
-    doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text(`Registros (${data.registros.length})`);
+    doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text(`${L.entries} (${data.registros.length})`);
     doc.moveDown(0.3);
     for (const r of data.registros) {
-      doc.font(FONT_BOLD).fontSize(10).fillColor(PRIMARY).text(`${fmt(r.serverCreatedAt)}  ·  ${sanitizePdfText(r.authorName)}  ·  ${sanitizePdfText(r.partidaName)}`);
+      doc.font(FONT_BOLD).fontSize(10).fillColor(PRIMARY).text(`${pdfTime(r.serverCreatedAt, lang)}  ·  ${sanitizePdfText(r.authorName)}  ·  ${sanitizePdfText(r.partidaName)}`);
       const meta: string[] = [];
-      if (r.category) meta.push(sanitizePdfText(r.category));
-      if (r.locationLabel) meta.push(`Ubic: ${sanitizePdfText(r.locationLabel)}`);
+      if (r.category) meta.push(pdfCategory(r.category, lang));
+      if (r.locationLabel) meta.push(`${L.location}: ${sanitizePdfText(r.locationLabel)}`);
       if (r.gpsLat !== null && r.gpsLng !== null) meta.push(`GPS: ${r.gpsLat.toFixed(6)}, ${r.gpsLng.toFixed(6)}`);
       if (meta.length) doc.font(FONT_SMALL).fontSize(9).fillColor(MUTED).text(meta.join("  ·  "));
       if (r.text) doc.font(FONT_NORMAL).fontSize(10).fillColor(PRIMARY).text(sanitizePdfText(r.text), { lineGap: 1 });
       doc.font(FONT_SMALL).fontSize(8).fillColor(MUTED)
-        .text(`HASH ${r.hash}${r.attachmentCount ? `  ·  ${r.attachmentCount} adjunto(s)` : ""}`);
+        .text(`HASH ${r.hash}${r.attachmentCount ? `  ·  ${pdfAttachmentCount(r.attachmentCount, lang)}` : ""}`);
       doc.moveDown(0.4); rule(doc); doc.moveDown(0.5);
     }
     if (data.cambios.length) {
       doc.moveDown(0.4);
-      doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text("Solicitudes de cambio");
+      doc.font(FONT_BOLD).fontSize(12).fillColor(PRIMARY).text(L.changes);
       doc.moveDown(0.3);
       for (const c of data.cambios) {
         doc.font(FONT_NORMAL).fontSize(10).fillColor(PRIMARY)
-          .text(`${c.code}  ·  ${sanitizePdfText(c.title)}  ·  ${c.status}  ·  ${fmt(c.createdAt).slice(0, 10)}`);
+          .text(`${c.code}  ·  ${sanitizePdfText(c.title)}  ·  ${pdfChangeState(c.status, lang)}  ·  ${sanitizePdfText(formatDate(c.createdAt, lang))}`);
         if (c.resolutionNote) doc.font(FONT_SMALL).fontSize(9).fillColor(MUTED).text(sanitizePdfText(c.resolutionNote));
         doc.moveDown(0.3);
       }
@@ -218,8 +219,8 @@ export async function buildReportPdf(opts: {
   // auto-paginates whenever a write would cross maxY() = height - margins.bottom
   // (A4: 841.89 - 140 = 701.89), so writing at 801.89 appended a brand-new page
   // on EVERY iteration: a 2-page report shipped as 4, the two real pages left
-  // unnumbered, and two otherwise-blank pages carrying "Pagina 1 / 2" and
-  // "Pagina 2 / 2" — plus a seal each, via the pageAdded hook.
+  // unnumbered, and two otherwise-blank pages carrying "Page 1 / 2" and
+  // "Page 2 / 2" — plus a seal each, via the pageAdded hook.
   //
   // Dropping the bottom margin for the duration of the write keeps the number on
   // the page it belongs to. lineBreak:false stops a long label from wrapping
@@ -230,7 +231,7 @@ export async function buildReportPdf(opts: {
     const reserved = doc.page.margins.bottom;
     doc.page.margins.bottom = 0;
     doc.font(FONT_SMALL).fontSize(8).fillColor(MUTED)
-      .text(`Pagina ${i + 1 - range.start} / ${range.count}`, 50, doc.page.height - 40, {
+      .text(`${L.page} ${i + 1 - range.start} / ${range.count}`, 50, doc.page.height - 40, {
         align: "center",
         width: doc.page.width - 100,
         lineBreak: false,

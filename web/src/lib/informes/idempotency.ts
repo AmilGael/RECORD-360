@@ -1,22 +1,22 @@
 import { createHash } from "node:crypto";
 import type { InformeArchetype } from "@prisma/client";
+import type { Lang } from "@/i18n/dictionaries";
 
 /**
  * Deterministic fingerprint of an informe request (M2).
  *
  * Two submissions of the same form by the same person produce the same key, so
- * the unique index on Informe.idempotencyKey collapses them into one row and
- * one paid generation. Computed server-side from validated values only — the
- * client never supplies it and so cannot forge a collision (stealing another
- * user's informe) or a miss (forcing a duplicate charge).
+ * the unique index on Informe.idempotencyKey points them at the current attempt.
+ * A retry transfers the key to a new attempt and keeps the past result in history.
+ * The server derives the key from validated inputs to prevent duplicate charges.
  *
  * requesterId is part of the key on purpose: two people legitimately asking for
  * the same report each get their own, because each is stamped with its own
  * requester and firma in the PDF.
  *
- * Deliberately NOT time-bucketed: an identical request is treated as the same
- * request forever. Regenerating a different informe only requires changing the
- * brief, the scope, the archetype or the period — any of which changes the key.
+ * An identical request keeps its key over time. Changing the brief, scope,
+ * archetype, period or report language produces a different key. Spanish keys
+ * are as they were before reports had a language.
  */
 const SEP = "\u0000";
 
@@ -29,6 +29,7 @@ export function buildInformeIdempotencyKey(input: {
   brief: string;
   from: Date | null;
   to: Date | null;
+  lang?: Lang;
 }): string {
   // NUL separator: it cannot occur in a cuid, an enum value, an ISO date or a
   // Postgres text field, so no two distinct inputs can join to the same string.
@@ -44,5 +45,8 @@ export function buildInformeIdempotencyKey(input: {
     input.to ? input.to.toISOString() : "",
     input.brief,
   ];
+  // Appended only for English: the brief cannot contain NUL, so no Spanish
+  // request can join to the same string.
+  if (input.lang === "en") parts.push("en");
   return createHash("sha256").update(parts.join(SEP)).digest("hex");
 }

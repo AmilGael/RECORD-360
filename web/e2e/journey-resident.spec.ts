@@ -10,11 +10,14 @@ import {
   OBRA,
   PARTIDA,
   escapeRe,
+  fillReminder,
   follow,
   resolvePendingRow,
   sdLocalInput,
   selectPartida,
   startsWith,
+  submitComposerWithoutLocation,
+  sealedCard,
 } from "./helpers/partida";
 import { assertNoHorizontalOverflow, assertServerClean, collectServerErrors } from "./helpers/watch";
 
@@ -49,7 +52,7 @@ function wallInstant(date: string, time: string): Date {
 function sdText(instant: Date): RegExp {
   const s = new Intl.DateTimeFormat("es", {
     timeZone: SD, year: "numeric", month: "short", day: "numeric",
-    hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset",
+    hour: "numeric", minute: "2-digit", hourCycle: "h12",
   }).format(instant);
   return new RegExp(escapeRe(s).replace(/\s/g, "\\s"));
 }
@@ -74,7 +77,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function markAllRead(page: Page) {
-  await page.goto("/app/notifications");
+  await page.goto("/app/notifications?lane=activity");
   await page.waitForLoadState("networkidle");
   const markAll = page.getByRole("button", { name: t.notifications.markAllRead });
   if ((await markAll.count()) === 0) return;
@@ -129,9 +132,9 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   const [date, time] = typed.split("T");
   await page.locator(`textarea[placeholder="${t.composer.placeholder}"]`).fill(onlineText);
   await page.locator('input[name="photos"]').setInputFiles(pngPath);
-  await page.locator('input[name="reminderDueAt"]').fill(typed);
-  await page.getByRole("button", { name: startsWith(t.composer.submit) }).click();
-  const onlineCard = page.locator(".card").filter({ hasText: onlineText }).filter({ hasText: "HASH" });
+  await fillReminder(page, typed);
+  await submitComposerWithoutLocation(page, t);
+  const onlineCard = sealedCard(page, onlineText);
   await expect(onlineCard).toBeVisible({ timeout: 45_000 });
   const photo = onlineCard.locator("img");
   await expect(photo).toBeVisible();
@@ -140,13 +143,13 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   const offlineFrom = consoleGuard.problems.length;
   await page.context().setOffline(true);
   await page.locator(`textarea[placeholder="${t.composer.placeholder}"]`).fill(offlineText);
-  await page.getByRole("button", { name: startsWith(t.composer.submit) }).click();
+  await submitComposerWithoutLocation(page, t);
   await expect(page.getByRole("status").filter({ hasText: t.composer.savedOnDevice })).toBeVisible();
   await expect(page.getByText(t.offlineCapture.pendingOne).first()).toBeVisible();
   await shot(page, "on-device");
 
   await page.context().setOffline(false);
-  const offlineCard = page.locator(".card").filter({ hasText: offlineText }).filter({ hasText: "HASH" });
+  const offlineCard = sealedCard(page, offlineText);
   await expect(offlineCard).toBeVisible({ timeout: 45_000 });
   await expect(page.getByRole("status").filter({ hasText: t.composer.savedOnDevice })).toHaveCount(0);
   await expect(page.getByText(t.offlineCapture.pendingOne)).toHaveCount(0);
@@ -162,24 +165,51 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   await expect(row).toBeVisible();
   await expect(row).toContainText(`${t.pendingWork.dueLabel}:`);
   await expect(row).toContainText(sdText(wallInstant(date, time)));
-  await expect(row).toContainText("GMT-4");
+  await expect(row).not.toContainText("GMT-4");
   await shot(page, "reminder");
   await resolvePendingRow(page, t, row);
 
   const back = page.getByRole("button", { name: t.nav.backAria });
+  const reopened = page.getByRole("dialog", { name: PARTIDA });
+  // Volver can restore the sheet after the workspace starts rendering.
+  // Close it if it appears while the next tap is waiting for actionability.
+  await page.addLocatorHandler(reopened, async () => {
+    const workspace = new URL(page.url());
+    workspace.searchParams.delete("p");
+    const opened = await reopened.elementHandle();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction((previous) =>
+      !previous.isConnected && (
+        (history.state as { sheet?: boolean } | null)?.sheet !== true ||
+        document.querySelector("#sheet-root .sheet-panel") !== null
+      ),
+    opened, { timeout: 5_000 });
+    // The dev router can restore a duplicate sheet entry on that pop. Reload
+    // the same workspace with the selection cleared before testing Volver.
+    if (await reopened.isVisible()) {
+      await page.goto(workspace.href);
+      await page.waitForLoadState("networkidle");
+    }
+  });
+  const screen = () => {
+    const url = new URL(page.url());
+    url.searchParams.delete("p");
+    return url.pathname + url.search;
+  };
   for (let i = 0; i < 3 && !onObra(page.url(), obraPath); i++) {
     await expect(back).toBeVisible();
-    const before = page.url();
+    const before = screen();
     await back.click({ timeout: 20_000 });
-    await expect.poll(() => page.url(), { timeout: 20_000 }).not.toBe(before);
+    await expect.poll(screen, { timeout: 20_000 }).not.toBe(before);
     await page.waitForLoadState("networkidle");
     expect(new URL(page.url()).pathname.startsWith("/app"), `Volver left the app at ${page.url()}`).toBe(true);
   }
+  await page.removeLocatorHandler(reopened);
   expect(onObra(page.url(), obraPath), `Volver did not reach the obra in 3 taps (${page.url()})`).toBe(true);
   await expect(page.getByRole("heading", { level: 1, name: OBRA })).toBeVisible();
   await assertNoHorizontalOverflow(page, "obra after Volver");
 
-  await page.goto("/app/notifications");
+  await page.goto("/app/notifications?lane=activity");
   await page.waitForLoadState("networkidle");
   const unread = page.getByRole("region", { name: sectionName(t.notifications.unreadSection) });
   await expect(unread).toBeVisible();
@@ -200,7 +230,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   await page.waitForLoadState("networkidle");
   const search = page.getByRole("searchbox", { name: t.planos.search });
   await search.fill("electr");
-  const plano = page.getByRole("link", { name: /Eléctrica/ }).first();
+  const plano = page.getByRole("button", { name: /Eléctrica/ }).first();
   await expect(plano).toBeVisible();
   const thumb = plano.locator("img");
   await expect(thumb).toBeVisible({ timeout: 30_000 });

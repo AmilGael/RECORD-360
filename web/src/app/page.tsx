@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDict } from "@/i18n/server";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { SealChip } from "@/components/seal-chip";
 
 /*
 LANDING SURFACE — Registro Strip (seed da5cc0ba, surface scope, Persuade)
@@ -23,16 +24,16 @@ export default async function Landing() {
         <div className="appbar-inner" style={{ maxWidth: 1180 }}>
           <Link href="/" className="brand"><b>Raphel<span className="dot" aria-hidden="true">.</span></b><span className="tag">{t.common.blackBox}</span></Link>
           <div className="lp-nav-links">
-            <a href="#caps" className="lp-anchor">{L.navCaps}</a>
             <a href="#flujo" className="lp-anchor">{L.navHow}</a>
             <LanguageSwitcher current={lang} />
             <Link href="/login" className="btn btn-ghost" style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>{L.ctaEnter}</Link>
-            <Link href="/request-access" className="btn btn-ink" style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>{L.ctaAccess} <span className="arrow">→</span></Link>
+            <Link href="/request-access" className="btn btn-outline" style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>{L.ctaAccess} <span className="arrow">→</span></Link>
           </div>
         </div>
       </header>
 
-      <main style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px" }}>
+      <main>
+        <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px" }}>
         {/* hero: claim, then the mechanism proven as a strip */}
         <section style={{ padding: "84px 0 56px" }}>
           <div className="reveal reveal-1" style={{ display: "inline-flex", alignItems: "center", gap: 12, marginBottom: 26 }}>
@@ -51,7 +52,7 @@ export default async function Landing() {
           </div>
 
           {/* the registro strip: capture → stamp → sealed, in the app's own state marks */}
-          <div className="lp-strip reveal reveal-4" role="img" aria-label={`${L.flow[0].t} → ${L.flow[1].t} → ${L.rec.verified}`}>
+          <div className="lp-strip reveal reveal-4" role="group" aria-label={`${L.flow[0].t} → ${L.flow[1].t} → ${L.rec.verified}`}>
             <span className="lp-sample" aria-hidden="true">{L.sampleTag}</span>
             <div className="lp-plate lp-plate--outline">
               <span className="lp-plate-step">01 · {L.flow[0].t}</span>
@@ -64,9 +65,9 @@ export default async function Landing() {
             <div className="lp-plate lp-plate--stamp">
               <span className="lp-plate-step">02 · {L.flow[1].t}</span>
               <dl>
-                <div><dt>{L.rec.when}</dt><dd>2026-05-31T08:42:17Z</dd></div>
-                <div><dt>{L.rec.gps}</dt><dd>18.4861°N · 69.9312°O</dd></div>
-                <div><dt>{L.rec.seal}</dt><dd className="lp-hash">0x7f3a9c…e91c</dd></div>
+                <div><dt>{L.rec.when}</dt><dd>{L.rec.whenVal}</dd></div>
+                <div><dt>{L.rec.gps}</dt><dd>{L.rec.gpsVal}</dd></div>
+                <div><dt>{L.rec.seal}</dt><dd><SealChip label={L.rec.sealVerified} hash={L.rec.hash} /></dd></div>
               </dl>
             </div>
             <span className="lp-strip-joint" aria-hidden="true">→</span>
@@ -74,40 +75,23 @@ export default async function Landing() {
               <span className="lp-plate-step">03 · {L.rec.id}</span>
               <dl>
                 <div><dt>{L.rec.partida}</dt><dd>{L.rec.partidaVal}</dd></div>
-                <div><dt>{L.rec.seal}</dt><dd className="lp-hash">0x7f3a9c…e91c</dd></div>
+                <div><dt>{L.rec.seal}</dt><dd><SealChip label={L.rec.sealVerified} hash={L.rec.hash} /></dd></div>
               </dl>
               <span className="lp-seal-mark">{L.rec.verified}</span>
             </div>
           </div>
         </section>
-      </main>
+        </div>
 
       {/* the yard at night — the world's atmosphere band (generated painting) */}
       <div className="lp-yard" role="presentation" aria-hidden="true" />
 
-      <main style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px" }}>
-        {/* capabilities */}
-        <section id="caps" style={{ padding: "70px 0", scrollMarginTop: 72 }}>
-          <div className="lp-sec-head reveal">
-            <h2 className="h-md" style={{ fontSize: "clamp(1.6rem, 3.4vw, 2.5rem)", maxWidth: "22ch" }}>{L.capsTitle}</h2>
-            <span className="lp-sec-num" aria-hidden="true">01</span>
-          </div>
-          <div className="lp-caps-grid">
-            {L.caps.map((c, i) => (
-              <div key={c.t} className="lp-cap reveal" style={{ animationDelay: `${0.1 + i * 0.08}s` }}>
-                <span className="lp-cap-num">{String(i + 1).padStart(2, "0")}</span>
-                <h3>{c.t}</h3>
-                <p>{c.b}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
+      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px" }}>
         {/* flow: the path of every entry */}
         <section id="flujo" style={{ padding: "70px 0", scrollMarginTop: 72 }}>
           <div className="lp-sec-head reveal">
             <h2 className="h-md" style={{ fontSize: "clamp(1.6rem, 3.4vw, 2.5rem)", maxWidth: "22ch" }}>{L.flowSecTitle}</h2>
-            <span className="lp-sec-num" aria-hidden="true">02</span>
+            <span className="lp-sec-num" aria-hidden="true">01</span>
           </div>
 
           <div className="lp-flow reveal">
@@ -151,12 +135,13 @@ export default async function Landing() {
           <p className="reveal reveal-2 text-soft" style={{ fontSize: "1.08rem", margin: "24px auto 36px", maxWidth: "46ch" }}>{L.ctaLead}</p>
           <Link href="/request-access" className="reveal reveal-3 btn btn-accent" style={{ fontSize: "0.95rem", padding: "0.95rem 1.8rem" }}>{L.ctaAccess} <span className="arrow">→</span></Link>
         </section>
+        </div>
       </main>
 
       <footer style={{ borderTop: "1px solid var(--line-strong)", padding: "40px 0" }}>
         <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
           <span className="brand"><b>Raphel<span className="dot" aria-hidden="true">.</span></b></span>
-          <span className="mono text-steel" style={{ fontSize: "0.72rem", letterSpacing: "0.08em" }}>{L.footerTagline} · SANTO DOMINGO · © 2026</span>
+          <span className="mono text-steel" style={{ fontSize: "0.75rem", letterSpacing: "0.08em" }}>{L.footerTagline} · SANTO DOMINGO · © 2026</span>
           <LanguageSwitcher current={lang} />
         </div>
       </footer>

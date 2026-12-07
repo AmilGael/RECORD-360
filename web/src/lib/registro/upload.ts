@@ -4,7 +4,7 @@ import type { AttachmentType } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { UserError } from "@/lib/errors/user-error";
 
-export type PreparedAttachment = { fileType: AttachmentType; url: string; sha256: string };
+export type PreparedAttachment = { key: string; fileType: AttachmentType; url: string; sha256: string };
 
 const MAX_FILES = 10;
 const MAX_TOTAL_BYTES = 55 * 1024 * 1024;
@@ -52,7 +52,7 @@ export async function prepareAttachments(files: File[], storage: Storage): Promi
     } catch {
       throw new UserError("fileSaveFailed");
     }
-    out.push({ fileType: kind, url: saved.url, sha256 });
+    out.push({ key: saved.key, fileType: kind, url: saved.url, sha256 });
   }
   return out;
 }

@@ -39,10 +39,13 @@ export class IndexedDbQueue implements OfflineQueue {
     )) as QueuedRegistro[];
   }
 
-  async update(id: string, patch: Partial<QueuedRegistro>) {
+  async update(id: string, patch: Partial<QueuedRegistro> | ((item: QueuedRegistro) => Partial<QueuedRegistro> | null)) {
     const db = await this.db();
-    const cur = (await db.get(STORE, id)) as QueuedRegistro | undefined;
-    if (cur) await db.put(STORE, { ...cur, ...patch });
+    const tx = db.transaction(STORE, "readwrite");
+    const cur = (await tx.store.get(id)) as QueuedRegistro | undefined;
+    const changes = cur && (typeof patch === "function" ? patch(cur) : patch);
+    if (changes) await tx.store.put({ ...cur, ...changes });
+    await tx.done;
   }
 
   async remove(id: string) {

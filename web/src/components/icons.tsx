@@ -37,18 +37,6 @@ export function Layers({ size = 14, className, style }: IconProps) {
   );
 }
 
-export function Branch({ size = 14, className, style }: IconProps) {
-  return (
-    <svg {...base(size)} className={className} style={style}>
-      <circle cx="6" cy="6" r="2.3" />
-      <circle cx="6" cy="18" r="2.3" />
-      <circle cx="18" cy="9" r="2.3" />
-      <path d="M6 8.3v7.4" />
-      <path d="M18 11.2c0 4.2-4 4-6 5.6" />
-    </svg>
-  );
-}
-
 export function BarChart({ size = 14, className, style }: IconProps) {
   return (
     <svg {...base(size)} className={className} style={style}>
@@ -155,6 +143,24 @@ export function Mic({ size = 14, className, style }: IconProps) {
       <line x1="12" y1="17" x2="12" y2="22" />
       {/* base */}
       <line x1="8" y1="22" x2="16" y2="22" />
+    </svg>
+  );
+}
+
+export function Camera({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <path d="M8 6l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13" r="3" />
+    </svg>
+  );
+}
+
+export function Video({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <rect x="3" y="6" width="12" height="12" rx="2" />
+      <path d="m15 10 6-3v10l-6-3" />
     </svg>
   );
 }
@@ -269,6 +275,35 @@ export function AlertCircle({ size = 14, className, style }: IconProps) {
       <circle cx="12" cy="12" r="9.5" />
       <path d="M12 7.5v5.5" />
       <circle cx="12" cy="16.5" r="0.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function More({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <circle cx="5" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="19" cy="12" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function QrCode({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3h-3zM21 14v.01M21 18v3h-3M14 21v.01" />
+    </svg>
+  );
+}
+
+export function Calendar({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <path d="M4 5.5h16v14.5H4zM4 10h16M8 3v4M16 3v4" />
     </svg>
   );
 }

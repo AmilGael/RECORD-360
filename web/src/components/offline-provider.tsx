@@ -1,34 +1,114 @@
 "use client";
-import { useEffect } from "react";
+
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IndexedDbQueue } from "@/lib/offline/queue";
-import { shouldRefreshAfterSync, syncQueue } from "@/lib/offline/sync";
-import { announceAccepted } from "@/lib/offline/capture-status";
+import { shouldRefreshAfterSync, syncNeedsAttention, syncQueue } from "@/lib/offline/sync";
+import { SYNC_PROGRESS_EVENT, announceSyncAccepted, announceSyncProgress, listenForOtherTabs } from "@/lib/offline/sync-events";
 
-let _queue: IndexedDbQueue | null = null;
-function getQueue(): IndexedDbQueue { if (!_queue) _queue = new IndexedDbQueue(); return _queue; }
+type SyncCopy = { queuedOne: string; queuedMany: string; syncNow: string; syncing: string };
 
-/** Drains the offline queue on load, reconnect, and new captures. Renders nothing. */
-export function OfflineProvider() {
+export function OfflineProvider({ t }: { t: SyncCopy }) {
   const router = useRouter();
+  const syncNow = useRef<(() => void) | null>(null);
+  const [state, setState] = useState({ count: 0, canSync: false, syncing: false, attention: false });
+
   useEffect(() => {
-    const onProgress = () => window.dispatchEvent(new Event("raphl:sync-progress"));
-    const kick = (retryBlocked = false) => {
-      void syncQueue({ queue: getQueue(), onChange: onProgress, onAccepted: announceAccepted, retryBlocked }).then((result) => {
-        onProgress();
-        if (shouldRefreshAfterSync(result)) router.refresh();
+    const queue = new IndexedDbQueue();
+    let active = true;
+    let inFlight = 0;
+    let timer: number | undefined;
+    let refreshPending = false;
+
+    async function readQueue() {
+      const items = await queue.all();
+      if (active) setState({
+        count: items.length,
+        canSync: navigator.onLine && items.some((item) => item.status !== "error"),
+        syncing: navigator.onLine && items.some((item) => item.status === "syncing"),
+        attention: items.some(syncNeedsAttention),
       });
-    };
-    // Mount follows a fresh page load (and therefore any login), so this is
-    // the one kick where retrying "blocked" (session-expired) items makes sense.
-    kick(true);
-    const onKick = () => kick();
-    window.addEventListener("online", onKick);
-    window.addEventListener("raphl:queue-changed", onKick);
+      return items;
+    }
+
+    function onProgress() {
+      void readQueue().catch(() => {});
+    }
+
+    function refreshAccepted() {
+      refreshPending = true;
+      if (navigator.onLine) {
+        refreshPending = false;
+        router.refresh();
+      }
+    }
+
+    async function kick(options: { retryBlocked?: boolean; force?: boolean } = {}) {
+      window.clearTimeout(timer);
+      inFlight++;
+      try {
+        const result = await syncQueue({ queue, onChange: announceSyncProgress, onAccepted: announceSyncAccepted, ...options });
+        if (active && inFlight === 1 && shouldRefreshAfterSync(result)) refreshAccepted();
+      } finally {
+        inFlight--;
+        if (active && inFlight === 0) {
+          const items = await readQueue();
+          const next = Math.min(...items.flatMap((item) => item.status === "pending" ? [item.nextAttemptAt ?? 0] : []));
+          if (active && inFlight === 0 && navigator.onLine && Number.isFinite(next)) {
+            // Even a just-queued item with no delay may land between passes.
+            timer = window.setTimeout(wake, Math.max(50, next - Date.now()));
+          }
+        }
+      }
+    }
+
+    function wake() {
+      onProgress();
+      if (refreshPending && navigator.onLine) refreshAccepted();
+      void kick().catch(() => {});
+    }
+
+    syncNow.current = () => { void kick({ force: true, retryBlocked: true }).catch(() => {}); };
+    // Read first so persisted rows are visible while the first sync is in flight.
+    void readQueue().catch(() => {});
+    // Mount follows app load/login. Ordinary events leave auth-blocked items alone.
+    void kick({ retryBlocked: true }).catch(() => {});
+    const stopListening = listenForOtherTabs(refreshAccepted);
+    window.addEventListener(SYNC_PROGRESS_EVENT, onProgress);
+    window.addEventListener("online", wake);
+    window.addEventListener("offline", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener("raphl:queue-changed", wake);
     return () => {
-      window.removeEventListener("online", onKick);
-      window.removeEventListener("raphl:queue-changed", onKick);
+      active = false;
+      syncNow.current = null;
+      window.clearTimeout(timer);
+      stopListening();
+      window.removeEventListener(SYNC_PROGRESS_EVENT, onProgress);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("offline", wake);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("raphl:queue-changed", wake);
     };
   }, [router]);
-  return null;
+
+  if (!state.count) return null;
+  const label = (state.count === 1 ? t.queuedOne : t.queuedMany).replace("{count}", String(state.count));
+
+  return (
+    <div className={`offline-sync-bar${state.attention ? " needs-attention" : ""}`}>
+      <div className="offline-sync-inner">
+        <span role="status">{label}</span>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={!state.canSync || state.syncing}
+          aria-busy={state.syncing}
+          onClick={() => syncNow.current?.()}
+        >
+          {state.syncing ? t.syncing : t.syncNow}
+        </button>
+      </div>
+    </div>
+  );
 }

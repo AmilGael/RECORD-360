@@ -4,12 +4,16 @@ import type { PartidaPreview } from "@/lib/partida/preview";
 import { formatRecordTime } from "@/lib/format/datetime";
 import { Pin } from "@/components/icons";
 import { BloqueLabel } from "@/components/bloque-label";
+import { LocaleDateInput } from "@/components/locale-date-input";
+import { formatDueDate, isPastDue } from "@/lib/partida/due-date";
+import { signatureCaption } from "@/lib/format/role";
 
 export type PartidaPanelShell = {
   id: string;
   name: string;
   progressPct: number;
   completedAt: string | null;
+  dueDate: string | null;
   tags: string[];
   segmentName: string | null;
   segmentClosedAt: string | null;
@@ -34,6 +38,13 @@ export type PanelCopy = {
   moveTo: string;
   ungrouped: string;
   tagsLabel: string;
+  dueDateLabel: string;
+  dueLabel: string;
+  overdue: string;
+  signatures: string;
+  noSignatures: string;
+  /** Labels for the entry category enum, the same ones the composer offers. */
+  categories: Record<string, string>;
 };
 
 type SegmentOption = { id: string; name: string };
@@ -47,6 +58,7 @@ export function PartidaPanelView({
   preview,
   canEdit,
   lang,
+  nowMs,
   t,
   formError,
   busy,
@@ -58,11 +70,14 @@ export function PartidaPanelView({
   onRename,
   onMove,
   onTags,
+  onDueDate,
 }: {
   shell: PartidaPanelShell;
   preview: PartidaPreview | null;
   canEdit: boolean;
   lang: Lang;
+  /** Server clock for overdue checks so SSR and client hydration agree across midnight. */
+  nowMs?: number;
   t: PanelCopy;
   formError: string | null;
   busy: boolean;
@@ -74,6 +89,7 @@ export function PartidaPanelView({
   onRename: (partidaId: string, name: string) => void;
   onMove: (partidaId: string, segmentId: string) => void;
   onTags: (partidaId: string, tags: string) => void;
+  onDueDate: (partidaId: string, dueDate: string) => void;
 }) {
   const name = preview?.name ?? shell.name;
   const progressPct = preview?.progressPct ?? shell.progressPct;
@@ -82,6 +98,9 @@ export function PartidaPanelView({
   const segmentName = preview?.segment?.name ?? shell.segmentName;
   const segmentClosed = Boolean(preview?.segment?.closedAt ?? shell.segmentClosedAt);
   const concluded = Boolean(completedAt);
+  // A cleared date is null on the preview, so don't fall back to the row's.
+  const dueDate = preview ? preview.dueDate : shell.dueDate;
+  const now = nowMs !== undefined ? new Date(nowMs) : undefined;
   const showEdit = canEdit;
 
   return (
@@ -92,6 +111,12 @@ export function PartidaPanelView({
             ? <span className="state-badge is-concluded">{t.concluded}</span>
             : <span className="state-badge is-active">{progressPct}%</span>}
         </div>
+        {dueDate && (
+          <p className="partida-due mono">
+            {t.dueLabel}: {formatDueDate(dueDate, lang)}
+            {!concluded && isPastDue(dueDate, now) && <span className="pending-status is-overdue">{t.overdue}</span>}
+          </p>
+        )}
         <div className="panel-progress-track" aria-hidden="true">
           <i className={`panel-progress-band${concluded ? " is-done" : ""}`} style={{ width: `${Math.min(Math.max(progressPct, 0), 100)}%` }} />
         </div>
@@ -106,7 +131,7 @@ export function PartidaPanelView({
           </p>
         )}
         {formError && (
-          <p role="alert" className="mono" style={{ fontSize: "0.74rem", color: "var(--accent-text, var(--accent-deep))", margin: "0 0 10px" }}>{formError}</p>
+          <p role="alert" className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", margin: "0 0 10px" }}>{formError}</p>
         )}
         {preview && preview.registros.length === 0 && <p className="text-steel" style={{ fontSize: "0.88rem" }}>{t.noEntries}</p>}
         {preview?.registros.map((r) => (
@@ -116,8 +141,8 @@ export function PartidaPanelView({
               <img src={r.firstImageUrl} alt="" className="panel-thumb" />
             )}
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="mono text-steel" style={{ fontSize: "0.62rem", display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 4 }}>
-                {r.category && <span>{r.category}</span>}
+              <div className="mono text-steel" style={{ fontSize: "0.75rem", display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 4 }}>
+                {r.category && <span style={{ textTransform: "uppercase" }}>{t.categories[r.category] ?? r.category}</span>}
                 {r.locationLabel && <span><Pin size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{r.locationLabel}</span>}
                 <span>{formatRecordTime(new Date(r.serverCreatedAt), lang)}</span>
                 {r.authorName && <span>{r.authorName}</span>}
@@ -159,11 +184,22 @@ export function PartidaPanelView({
                 onConclude(shell.id);
               }}
             >
-              <button type="submit" className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.72rem" }} disabled={busy}>
+              <button type="submit" className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }} disabled={busy}>
                 {t.conclude}
               </button>
             </form>
           </>
+        )}
+        {preview && (
+          <section className="panel-signatures" aria-label={t.signatures}>
+            <h3 className="kicker">{t.signatures}</h3>
+            {preview.signatures.length === 0 && <p className="text-steel">{t.noSignatures}</p>}
+            {preview.signatures.map((s) => (
+              <p key={s.id} className="panel-signature">
+                {signatureCaption(s.signerName, s.signerRole, new Date(s.signedAt), lang)}
+              </p>
+            ))}
+          </section>
         )}
         {showEdit && concluded && (
           <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 8 }}>
@@ -182,7 +218,7 @@ export function PartidaPanelView({
                   onReopen(shell.id);
                 }}
               >
-                <button type="submit" className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.72rem" }} disabled={busy}>
+                <button type="submit" className="btn btn-ghost partida-detail-action" disabled={busy}>
                   {t.reopen}
                 </button>
               </form>
@@ -191,14 +227,32 @@ export function PartidaPanelView({
         )}
         {showEdit && (
           <details className="inline-edit" style={{ display: "block", marginTop: 12 }}>
-            <summary>{t.editPartida}</summary>
+            <summary className="btn btn-ghost partida-detail-action">{t.editPartida}</summary>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 onRename(shell.id, String(new FormData(e.currentTarget).get("name") ?? ""));
               }}
             >
-              <input name="name" defaultValue={name} required className="input" key={`name-${shell.id}-${name}`} aria-label={t.rename} />
+              <label className="form-label" htmlFor={`rename-${shell.id}`}>{t.rename}</label>
+              <input id={`rename-${shell.id}`} name="name" defaultValue={name} required className="input" key={`name-${shell.id}-${name}`} />
+              <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
+            </form>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onDueDate(shell.id, String(new FormData(e.currentTarget).get("dueDate") ?? ""));
+              }}
+            >
+              <label className="form-label" htmlFor={`due-${shell.id}`}>{t.dueDateLabel}</label>
+              <LocaleDateInput
+                id={`due-${shell.id}`}
+                name="dueDate"
+                lang={lang}
+                defaultValue={dueDate ?? ""}
+                className="input"
+                key={`due-${shell.id}-${dueDate ?? ""}`}
+              />
               <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
             </form>
             <form
@@ -207,11 +261,12 @@ export function PartidaPanelView({
                 onMove(shell.id, String(new FormData(e.currentTarget).get("segmentId") ?? ""));
               }}
             >
+              <label className="form-label" htmlFor={`move-${shell.id}`}>{t.moveTo}</label>
               <select
+                id={`move-${shell.id}`}
                 name="segmentId"
                 defaultValue={preview?.segment?.id ?? ""}
                 className="input"
-                aria-label={t.moveTo}
                 key={`seg-${shell.id}-${preview?.segment?.id ?? ""}`}
               >
                 <option value="">{t.ungrouped}</option>
@@ -225,11 +280,12 @@ export function PartidaPanelView({
                 onTags(shell.id, String(new FormData(e.currentTarget).get("tags") ?? ""));
               }}
             >
+              <label className="form-label" htmlFor={`tags-${shell.id}`}>{t.tagsLabel}</label>
               <input
+                id={`tags-${shell.id}`}
                 name="tags"
                 defaultValue={tags.join(", ")}
                 className="input"
-                aria-label={t.tagsLabel}
                 key={`tags-${shell.id}-${tags.join(",")}`}
               />
               <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>

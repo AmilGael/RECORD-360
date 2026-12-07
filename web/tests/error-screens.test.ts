@@ -74,3 +74,16 @@ describe("error boundaries", () => {
     expect(out).not.toContain(SECRET);
   });
 });
+
+describe("R-25 one main landmark per error screen", () => {
+  const mains = (out: string) => out.match(/<main\b/g)?.length ?? 0;
+
+  it("the site-scope boundary and global-error bring their own main", () => {
+    expect(mains(renderToStaticMarkup(createElement(RootError, { error: boom(), reset })))).toBe(1);
+    expect(mains(renderToStaticMarkup(createElement(GlobalError, { error: boom(), reset })))).toBe(1);
+  });
+
+  it("the app-scope boundary adds none, the shell already has one", () => {
+    expect(mains(renderToStaticMarkup(createElement(AppError, { error: boom(), reset })))).toBe(0);
+  });
+});

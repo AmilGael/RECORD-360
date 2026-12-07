@@ -1,10 +1,11 @@
 "use server";
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Role, TokenPurpose } from "@prisma/client";
+import { Prisma, Role, TokenPurpose } from "@prisma/client";
 import { parseSegment } from "@/lib/registro/validate";
 import { resolveSegment } from "@/lib/project/segments";
 import { requireProjectStructureAccess } from "@/lib/authz/projects";
@@ -19,6 +20,8 @@ import { notifyEvent } from "@/lib/notifications/events";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { storage } from "@/lib/storage";
 import { uploadBrandedImage } from "@/lib/storage/image-upload";
+import { dueDateIso, parseDueDate } from "@/lib/partida/due-date";
+import { writeDueDateAudit } from "@/lib/partida/due-date-audit";
 import { UserError } from "@/lib/errors/user-error";
 import { formResult, type FormError } from "@/lib/errors/form-result";
 
@@ -87,29 +90,36 @@ export async function createPartida(formData: FormData) {
     if (segment?.closedAt) throw new UserError("blockClosedCreate");
   }
   const name = String(formData.get("name"));
+  const dueDate = parseDueDate(formData.get("dueDate"));
   const partidaId = randomUUID();
-  if (segmentId) {
-    const inserted = await prisma.$executeRaw`
-      INSERT INTO "Partida" ("id", "projectId", "name", "segmentId")
-      SELECT ${partidaId}, ${projectId}, ${name}, ${segmentId}
-      WHERE NOT EXISTS (
-        SELECT 1 FROM "Segment" s WHERE s."id" = ${segmentId} AND s."closedAt" IS NOT NULL
-      )`;
-    if (inserted === 0) throw new UserError("blockClosedCreate");
-  } else {
-    await prisma.partida.create({ data: { id: partidaId, projectId, name, segmentId } });
-  }
+  await prisma.$transaction(async (tx) => {
+    if (segmentId) {
+      const inserted = await tx.$executeRaw`
+        INSERT INTO "Partida" ("id", "projectId", "name", "segmentId", "dueDate")
+        SELECT ${partidaId}, ${projectId}, ${name}, ${segmentId}, ${dueDateIso(dueDate)}::date
+        WHERE NOT EXISTS (
+          SELECT 1 FROM "Segment" s WHERE s."id" = ${segmentId} AND s."closedAt" IS NOT NULL
+        )`;
+      if (inserted === 0) throw new UserError("blockClosedCreate");
+    } else {
+      await tx.partida.create({ data: { id: partidaId, projectId, name, segmentId, dueDate } });
+    }
+    if (dueDate) {
+      await writeDueDateAudit(tx, { companyId: user.companyId, actorId: user.id, partida: { id: partidaId, name, projectId }, from: null, to: dueDate });
+    }
+  });
   await notifyEvent({
     key: "partida.created",
     companyId: user.companyId,
     actorId: user.id,
     includeActor: true,
     projectId,
-    title: `Nueva partida: ${name}`,
+    ...messageFields("partida.created", { name }),
     link: `/app/partidas/${partidaId}`,
   });
   revalidatePath(`/app/projects/${projectId}`);
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
 }
 
 export async function createSegment(formData: FormData) {
@@ -122,14 +132,14 @@ export async function createSegment(formData: FormData) {
   // concurrent creators exactly one sees created: true, so block.created fires
   // once per actually-created block (never for a reuse, never twice).
   const { id: segmentId, created } = await resolveSegment(projectId, label);
-  if (segmentId && created) {
+  if (label && segmentId && created) {
     await notifyEvent({
       key: "block.created",
       companyId: user.companyId,
       actorId: user.id,
       includeActor: true,
       projectId,
-      title: `Nuevo bloque: ${label}`,
+      ...messageFields("block.created", { name: label }),
       link: `/app/projects/${projectId}`,
     });
   }
@@ -183,8 +193,7 @@ export async function deleteSegment(formData: FormData) {
     companyId,
     userId,
     type: "delete.permanent",
-    title: `Bloque borrado definitivamente: ${segment.name}`,
-    body: `Borrado por ${actor?.name ?? "—"}.`,
+    ...messageFields("delete.segment", { name: segment.name, actor: actor?.name ?? null }),
   })));
   revalidatePath(`/app/projects/${segment.projectId}`);
 }
@@ -200,7 +209,8 @@ export async function archiveProject(formData: FormData) {
   const project = await prisma.project.findFirst({ where: { id, companyId } });
   if (!project) throw new Error("Forbidden");
   await prisma.project.update({ where: { id }, data: { archivedAt: new Date() } });
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
   revalidatePath(`/app/projects/${id}`);
 }
 
@@ -211,7 +221,8 @@ export async function restoreProject(formData: FormData) {
   const project = await prisma.project.findFirst({ where: { id, companyId } });
   if (!project) throw new Error("Forbidden");
   await prisma.project.update({ where: { id }, data: { archivedAt: null } });
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
   revalidatePath(`/app/projects/${id}`);
 }
 
@@ -271,8 +282,7 @@ export async function purgeProject(formData: FormData) {
     companyId,
     userId,
     type: "delete.permanent",
-    title: `Obra borrada definitivamente: ${project.name}`,
-    body: `Borrada por ${actor?.name ?? "—"}.`,
+    ...messageFields("delete.project", { name: project.name, actor: actor?.name ?? null }),
   })));
   redirect("/app");
 }
@@ -286,15 +296,25 @@ export async function createUser(formData: FormData) {
   // (which is created out-of-band via scripts/create-admin.ts).
   const ASSIGNABLE_ROLES: Role[] = [Role.ADMIN, Role.MANAGER, Role.SUPERVISOR, Role.RESIDENT];
   const submitted = String(formData.get("role"));
-  if (!ASSIGNABLE_ROLES.includes(submitted as Role)) throw new Error("Invalid role");
+  if (!ASSIGNABLE_ROLES.includes(submitted as Role)) throw new UserError("roleInvalid");
 
   const email = normalizeEmail(String(formData.get("email")));
   const name = String(formData.get("name")).trim();
 
   // Inactive user: no password, not verified. They activate via the emailed link.
-  const user = await prisma.user.create({
-    data: { email, name, role: submitted as Role, companyId },
-  });
+  let user;
+  try {
+    user = await prisma.user.create({
+      data: { email, name, role: submitted as Role, companyId },
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      // Only confirm an existing account if it belongs to the caller's company.
+      const existingInCompany = await prisma.user.findFirst({ where: { email, companyId }, select: { id: true } });
+      throw new UserError(existingInCompany ? "emailTaken" : "emailUnavailable");
+    }
+    throw e;
+  }
 
   const raw = await createActivationToken(user.id);
   await mailer.send(accountActivationEmail(email, name, activationUrl(raw)));
@@ -308,7 +328,7 @@ export async function resendInvite(formData: FormData) {
   const userId = String(formData.get("userId"));
   const target = await prisma.user.findFirst({ where: { id: userId, companyId } });
   if (!target) throw new Error("Forbidden");
-  if (target.emailVerifiedAt) throw new Error("Already activated"); // only pending users
+  if (target.emailVerifiedAt) throw new UserError("alreadyActivated"); // only pending users
 
   const raw = await createActivationToken(target.id);
   await mailer.send(accountActivationEmail(target.email, target.name, activationUrl(raw)));
@@ -416,8 +436,7 @@ export async function archiveUser(formData: FormData) {
       companyId: actor.companyId,
       actorId: actor.id,
       projectId: a.projectId,
-      title: `Usuario archivado: ${target.name}`,
-      body: `${target.name} (${a.role}) fue removido de ${a.project.name} por ${actor.name}.`,
+      ...messageFields("user.archived", { name: target.name, role: a.role, project: a.project.name, actor: actor.name }),
       link: `/app/projects/${a.projectId}`,
     });
   }
@@ -476,4 +495,36 @@ export async function createPartidaForm(_prev: FormError | null, formData: FormD
 
 export async function createSegmentForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
   return formResult("createSegment", () => createSegment(formData));
+}
+
+export async function archiveProjectForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("archiveProject", () => archiveProject(formData));
+}
+
+export async function restoreProjectForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("restoreProject", () => restoreProject(formData));
+}
+
+export async function purgeProjectForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("purgeProject", () => purgeProject(formData));
+}
+
+export async function deleteSegmentForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("deleteSegment", () => deleteSegment(formData));
+}
+
+export async function resendInviteForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("resendInvite", () => resendInvite(formData));
+}
+
+export async function resetUserPasswordForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("resetUserPassword", () => resetUserPassword(formData));
+}
+
+export async function archiveUserForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("archiveUser", () => archiveUser(formData));
+}
+
+export async function restoreUserForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("restoreUser", () => restoreUser(formData));
 }

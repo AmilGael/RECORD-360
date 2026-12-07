@@ -46,11 +46,14 @@ export default async function PlanosPage({
         canEdit={canEditStructure}
         initialQuery={typeof pq === "string" ? pq : ""}
         t={{
-          empty: t.planos.empty, upload: t.planos.uploadByKind.PLANO, file: t.planos.file, title: t.planos.title,
+          empty: t.planos.empty, upload: t.planos.uploadByKind.PLANO, file: t.planos.file, choose: t.planos.choose, fileRequired: t.serverErrors.fileRequired, title: t.planos.title,
           error: t.planos.error, uploadedBy: t.planos.uploadedBy, view: t.planos.view,
           search: t.planos.search, searchCount: t.planos.searchCount, searchEmpty: t.planos.searchEmpty,
           searchClear: t.planos.searchClear, updated: t.planos.updated, defaultName: t.planos.defaultName,
+          back: t.planos.back, zoomIn: t.planos.zoomIn, zoomOut: t.planos.zoomOut,
+          viewerLoading: t.planos.viewerLoading, viewerError: t.planos.viewerError, viewerTruncated: t.planos.viewerTruncated,
           backfill: t.planos.backfill, backfillProgress: t.planos.backfillProgress, backfillDone: t.planos.backfillDone,
+          fileTypes: t.planos.fileTypes,
         }}
       />
     </div>

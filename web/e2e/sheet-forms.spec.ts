@@ -3,7 +3,7 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
-import { BLOQUE, OBRA, follow, sdLocalInput, startsWith, type T } from "./helpers/partida";
+import { BLOQUE, OBRA, fillReminder, follow, sdLocalInput, startsWith, type T } from "./helpers/partida";
 
 // The three create forms (Nueva solicitud, Nueva partida, Nuevo bloque) open
 // in the side sheet behind a button and close it once the record is created.
@@ -48,8 +48,8 @@ for (const lang of langs) {
     await sheet.getByRole("radio", { name: t.requests.severityImportant }).check();
     await sheet.getByPlaceholder(t.changes.fieldTitle).fill(title);
     await sheet.locator('select[name="segmentIds"]').selectOption({ label: BLOQUE });
-    await sheet.locator('input[name="reminderDueAt"]').fill(sdLocalInput(2));
-    await expect(sheet.getByText(t.requests.gpsAcquired)).toBeVisible({ timeout: 15_000 });
+    await fillReminder(sheet, sdLocalInput(2));
+    await expect(sheet.getByText(t.gps.ready)).toBeVisible({ timeout: 15_000 });
     const submit = sheet.getByRole("button", { name: t.changes.new });
     await expect(submit).toBeEnabled();
     const answered = actionAnswer(page);

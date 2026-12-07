@@ -1,10 +1,23 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 
 const authMock = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth: authMock }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// A storage double holds both requests after the initial dedupe lookup.
+const blobs = new Set<string>();
+let uploadBarrier: (() => Promise<void>) | undefined;
+vi.mock("@/lib/storage", () => ({ storage: {
+  async put() {
+    const key = `${randomUUID()}.png`;
+    blobs.add(key);
+    await uploadBarrier?.();
+    return { key, url: `/api/media/${key}` };
+  },
+  async remove(key: string) { blobs.delete(key); },
+} }));
 import { POST } from "@/app/api/offline/registros/route";
 
 let companyId = "", userId = "", otherCo = "", otherUser = "", projectId = "", partidaId = "";
@@ -27,9 +40,10 @@ afterAll(async () => {
 });
 beforeEach(() => authMock.mockReset());
 
-function req(fields: Record<string, string>) {
+function req(fields: Record<string, string>, photo?: File) {
   const fd = new FormData();
   for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+  if (photo) fd.set("photos", photo);
   return new Request("http://localhost/api/offline/registros", { method: "POST", body: fd });
 }
 const asUser = () => authMock.mockResolvedValue({ user: { id: userId, companyId, role: "ADMIN" } });
@@ -91,6 +105,34 @@ describe("POST /api/offline/registros", () => {
     expect(res.status).toBe(400);
     expect((await res.json()).errorCode).toBe("reminder_future");
   });
+  it("acknowledges concurrent replays with the winning receipt and removes the losing blob", async () => {
+    asUser();
+    const fields = { partidaId, idempotencyKey: "k-concurrent", text: "record once" };
+    const photo = new File(["photo"], "proof.png", { type: "image/png" });
+    const gate = Promise.withResolvers<void>();
+    let uploads = 0;
+    uploadBarrier = () => {
+      if (++uploads === 2) gate.resolve();
+      return gate.promise;
+    };
+    try {
+      const responses = await Promise.all([POST(req(fields, photo)), POST(req(fields, photo))]);
+      expect(responses.map((res) => res.status)).toEqual([200, 200]);
+      const receipts = await Promise.all(responses.map((res) => res.json()));
+      const rows = await prisma.registro.findMany({
+        where: { partidaId, idempotencyKey: fields.idempotencyKey }, include: { attachments: true },
+      });
+      expect(rows).toHaveLength(1);
+      const [record] = rows;
+      expect(receipts).toEqual(expect.arrayContaining([{ id: record.id }, { id: record.id, deduped: true }]));
+      expect(record.attachments).toHaveLength(1);
+      expect([...blobs].map((key) => `/api/media/${key}`)).toEqual([record.attachments[0].url]);
+    } finally {
+      uploadBarrier = undefined;
+      blobs.clear();
+    }
+  });
+
   it("is idempotent: same key twice → one row, returns existing id", async () => {
     asUser();
     const a = await POST(req({ partidaId, idempotencyKey: "k4", text: "once" }));

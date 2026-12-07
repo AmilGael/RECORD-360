@@ -6,6 +6,9 @@ export type ReportScope =
   | { type: "segment"; id: string }
   | { type: "partida"; id: string };
 
+/** What the report covers. Callers word it in their own language. */
+export type ReportCoverage = { type: ReportScope["type"]; name: string | null };
+
 export type ReportRegistro = {
   partidaName: string;
   serverCreatedAt: Date;
@@ -21,7 +24,7 @@ export type ReportRegistro = {
 
 export type ReportData = {
   project: { id: string; name: string; registrationCode: string; companyName: string };
-  scopeLabel: string;
+  scope: ReportCoverage;
   from: Date | null;
   to: Date | null;
   partidas: { name: string; progressPct: number; segmentName: string | null }[];
@@ -43,16 +46,16 @@ export async function assembleReportData(
 ): Promise<ReportData | null> {
   const accessWhere = projectAccessWhere(user);
 
-  // Resolve the scope to a project + optional narrowing + label.
+  // Resolve the scope to a project + optional narrowing + what it covers.
   let projectId: string;
   let partidaWhere: { segmentId?: string; id?: string } = {};
-  let scopeLabel: string;
+  let coverage: ReportCoverage;
 
   if (scope.type === "project") {
     const p = await prisma.project.findFirst({ where: { id: scope.id, ...accessWhere }, select: { id: true } });
     if (!p) return null;
     projectId = p.id;
-    scopeLabel = "Obra completa";
+    coverage = { type: "project", name: null };
   } else if (scope.type === "segment") {
     const seg = await prisma.segment.findFirst({
       where: { id: scope.id, project: accessWhere },
@@ -61,7 +64,7 @@ export async function assembleReportData(
     if (!seg) return null;
     projectId = seg.projectId;
     partidaWhere = { segmentId: seg.id };
-    scopeLabel = `Bloque: ${seg.name}`;
+    coverage = { type: "segment", name: seg.name };
   } else {
     const pa = await prisma.partida.findFirst({
       where: { id: scope.id, deletedAt: null, project: accessWhere },
@@ -70,7 +73,7 @@ export async function assembleReportData(
     if (!pa) return null;
     projectId = pa.projectId;
     partidaWhere = { id: pa.id };
-    scopeLabel = `Partida: ${pa.name}`;
+    coverage = { type: "partida", name: pa.name };
   }
 
   const project = await prisma.project.findUniqueOrThrow({
@@ -122,7 +125,7 @@ export async function assembleReportData(
 
   return {
     project: { id: project.id, name: project.name, registrationCode: project.registrationCode, companyName: project.company.name },
-    scopeLabel,
+    scope: coverage,
     from,
     to,
     partidas: partidas.map((p) => ({ name: p.name, progressPct: p.progressPct, segmentName: p.segment?.name ?? null })),

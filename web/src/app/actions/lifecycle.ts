@@ -6,12 +6,14 @@
 // state. All four actions are idempotent — calling them again on a partida/
 // segment already in the target state is a stable no-op (no duplicate audit
 // or notification).
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireFreshSession, type FreshSessionUser } from "@/lib/auth/session";
 import { requireProjectStructureAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { writeAudit } from "@/lib/audit/log";
+import { lockPartidaLedger } from "@/lib/registro/ledger-lock";
 import { notifyEvent } from "@/lib/notifications/events";
 import { UserError } from "@/lib/errors/user-error";
 import { formResult, type FormError } from "@/lib/errors/form-result";
@@ -73,11 +75,18 @@ export async function concludePartida(formData: FormData) {
   // notification entirely — idempotency does not depend on the pre-tx read.
   // Raw SQL because priorProgressPct must copy the pre-update progressPct in
   // the same statement (updateMany cannot reference the current column value).
+  // completedAt comes from the app clock, like Signature.signedAt, which
+  // Pendientes compares it with. SQL NOW() would write this zone-less column in
+  // the database session's time zone. The clock is read only once the ledger
+  // lock is held: signPartida signs under the same lock, so a signature started
+  // on the open partida is always older than the conclusion.
   const didChange = await prisma.$transaction(async (tx) => {
+    await lockPartidaLedger(tx, partida.id);
     const count = await tx.$executeRaw`
       UPDATE "Partida"
       SET "priorProgressPct" = "progressPct", "progressPct" = 100,
-          "completedAt" = NOW(), "completedById" = ${user.id}
+          "completedAt" = (${new Date().toISOString()}::timestamptz AT TIME ZONE 'UTC'),
+          "completedById" = ${user.id}
       WHERE "id" = ${partida.id} AND "completedAt" IS NULL AND "deletedAt" IS NULL`;
     if (count === 0) return false;
     const after = await tx.partida.findUniqueOrThrow({ where: { id: partida.id }, select: { priorProgressPct: true } });
@@ -103,7 +112,7 @@ export async function concludePartida(formData: FormData) {
     // announcement to other stakeholders.
     includeActor: true,
     projectId: partida.projectId,
-    title: `Partida concluida: ${partida.name}`,
+    ...messageFields("partida.completed", { name: partida.name }),
     link: `/app/partidas/${partida.id}`,
   });
 
@@ -158,7 +167,7 @@ export async function reopenPartida(formData: FormData) {
     actorId: user.id,
     includeActor: true,
     projectId: partida.projectId,
-    title: `Partida reabierta: ${partida.name}`,
+    ...messageFields("partida.reopened", { name: partida.name }),
     link: `/app/partidas/${partida.id}`,
   });
 
@@ -243,7 +252,7 @@ export async function closeSegment(formData: FormData) {
     actorId: user.id,
     includeActor: true,
     projectId: segment.projectId,
-    title: `Bloque cerrado: ${segment.name}`,
+    ...messageFields("block.closed", { name: segment.name }),
     link: `/app/projects/${segment.projectId}`,
   });
 
@@ -284,7 +293,7 @@ export async function reopenSegment(formData: FormData) {
     actorId: user.id,
     includeActor: true,
     projectId: segment.projectId,
-    title: `Bloque reabierto: ${segment.name}`,
+    ...messageFields("block.reopened", { name: segment.name }),
     link: `/app/projects/${segment.projectId}`,
   });
 

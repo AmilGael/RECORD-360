@@ -83,16 +83,42 @@ export async function openTestPartida(page: Page, t: T): Promise<void> {
   await openCuaderno(page, t, PARTIDA);
 }
 
+/**
+ * Fills a reminder. Spanish renders a text field (`data-local-datetime`) and
+ * keeps the machine value in a hidden input, so the named control is not visible.
+ * English keeps a visible `datetime-local`.
+ */
+export async function fillReminder(scope: Page | Locator, value: string): Promise<void> {
+  const local = scope.locator("[data-local-datetime]:visible");
+  if (await local.count()) {
+    await local.first().fill(value);
+    return;
+  }
+  await scope.locator('input[name="reminderDueAt"]:visible').first().fill(value);
+}
+
 /** Fills and submits the composer; the caller asserts the outcome. */
 export async function fillAndSubmit(page: Page, t: T, text: string, reminder?: string): Promise<void> {
   await page.locator(`textarea[placeholder="${t.composer.placeholder}"]:visible`).first().fill(text);
-  if (reminder) await page.locator('input[name="reminderDueAt"]:visible').first().fill(reminder);
-  await page.getByRole("button", { name: startsWith(t.composer.submit) }).click();
+  if (reminder) await fillReminder(page, reminder);
+  await submitComposerWithoutLocation(page, t);
 }
 
-/** The sealed record card for `text` (only server-accepted registros show a HASH). */
+/** Submits in the default headless context, which has no geolocation permission. */
+export async function submitComposerWithoutLocation(page: Page, t: T): Promise<void> {
+  const composer = page.locator("#composer");
+  await composer.getByRole("button", { name: startsWith(t.composer.submit) }).click();
+  await composer.getByRole("button", { name: t.gps.saveWithout, exact: true }).click();
+}
+
+/** Record cards the server has sealed (only server-accepted registros carry a seal). */
+export function sealedCards(page: Page) {
+  return page.locator(".card").filter({ has: page.locator(".record-seal") });
+}
+
+/** The sealed record card for `text`. */
 export function sealedCard(page: Page, text: string) {
-  return page.locator(".card").filter({ hasText: text }).filter({ hasText: "HASH" });
+  return sealedCards(page).filter({ hasText: text });
 }
 
 /**

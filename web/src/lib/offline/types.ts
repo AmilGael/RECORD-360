@@ -32,6 +32,7 @@ export interface QueuedRegistro {
   errorCode?: SyncErrorCode;
   error?: string;
   attempts: number;
+  nextAttemptAt?: number;          // Epoch ms. Absent on new and legacy items.
 }
 
 export const SYNC_ERROR_CODES = [

@@ -17,7 +17,8 @@ vi.mock("@/lib/informes/client", async (importActual) => ({
   generateInformeContent: generateMock,
 }));
 
-import { createInforme } from "@/app/actions/informes";
+import { createInforme, retryInforme } from "@/app/actions/informes";
+import { expireInformes, finishInforme } from "@/lib/informes/lifecycle";
 
 let companyId = "", outCompanyId = "", managerId = "", noFirmaId = "", outsiderId = "", projectId = "";
 
@@ -182,7 +183,7 @@ describe("createInforme", () => {
     expect(res).toMatchObject({ ok: true, status: "PENDING", informeId: seeded.id });
     expect(generateMock).not.toHaveBeenCalled();
   });
-  it("a stale PENDING row (orphaned invocation) is reclaimed and retried", async () => {
+  it("an identical submission times out the orphan and creates a new attempt", async () => {
     authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
     generateMock.mockClear();
     generateMock.mockResolvedValue("# Resumen Ejecutivo\nRecuperado.");
@@ -192,11 +193,12 @@ describe("createInforme", () => {
       data: { status: "PENDING", contentMd: "", startedAt: new Date(Date.now() - 10 * 60_000) },
     });
     const res = await createInforme(null, fd({ projectId, scopeType: "project", scopeId: projectId, brief: "idempotente", archetype: "OWNER" }));
-    expect(res).toMatchObject({ ok: true, status: "READY", informeId: seeded.id });
+    expect(res).toMatchObject({ ok: true, status: "READY" });
+    expect(res).not.toMatchObject({ informeId: seeded.id });
     expect(generateMock).toHaveBeenCalledTimes(1);
     const row = await prisma.informe.findUniqueOrThrow({ where: { id: seeded.id } });
-    expect(row.status).toBe("READY");
-    expect(row.contentMd).toContain("Recuperado");
+    expect(row).toMatchObject({ status: "FAILED", errorMessage: "informeTimedOut" });
+    expect(row.contentMd).toBe("");
   });
   it("a FAILED row is retried on resubmission", async () => {
     authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
@@ -206,9 +208,65 @@ describe("createInforme", () => {
     generateMock.mockResolvedValue("# Resumen Ejecutivo\nSegundo intento.");
     const second = await createInforme(null, fd({ projectId, scopeType: "project", scopeId: projectId, brief: "reintento", archetype: "OWNER" }));
     expect(second).toMatchObject({ ok: true, status: "READY" });
-    expect(await prisma.informe.count({ where: { projectId, brief: "reintento" } })).toBe(1);
+    expect(await prisma.informe.count({ where: { projectId, brief: "reintento" } })).toBe(2);
+    expect(await prisma.informe.count({ where: { projectId, brief: "reintento", status: "FAILED" } })).toBe(1);
   });
-  it("maps an exhausted credit balance to a saldo message, not the generic retry advice", async () => {
+  it("retry keeps the failed row, copies its scope and dates, and deduplicates concurrent clicks", async () => {
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    const notifyWhere = { projectId, userId: managerId, eventKey: "informe.ready" };
+    const readyBefore = await prisma.notification.count({ where: notifyWhere });
+    generateMock.mockRejectedValueOnce(new Error("first attempt failed"));
+    await createInforme(null, fd({
+      scopeType: "project", scopeId: projectId, brief: "retry row",
+      archetype: "PERSONAL_FEEDBACK", from: "2026-01-04", to: "2026-01-05",
+    }));
+    const failed = await prisma.informe.findFirstOrThrow({ where: { projectId, brief: "retry row" } });
+    expect(failed).toMatchObject({ status: "FAILED", finishedAt: expect.any(Date) });
+
+    authMock.mockResolvedValueOnce({ user: { id: noFirmaId, companyId, role: "ADMIN" } });
+    expect(await retryInforme(null, fd({ informeId: failed.id }))).toMatchObject({ ok: false });
+    generateMock.mockClear();
+    generateMock.mockResolvedValue("# Informe reintentado");
+    const results = await Promise.all([
+      retryInforme(null, fd({ informeId: failed.id })),
+      retryInforme(null, fd({ informeId: failed.id })),
+    ]);
+    const next = await prisma.informe.findUniqueOrThrow({ where: { retryOfId: failed.id } });
+    expect(results.every((result) => result.ok && result.informeId === next.id)).toBe(true);
+    expect(next).toMatchObject({
+      status: "READY", projectId, archetype: failed.archetype,
+      periodFrom: failed.periodFrom, periodTo: failed.periodTo,
+      startedAt: expect.any(Date), finishedAt: expect.any(Date),
+    });
+    expect(await prisma.informe.findUnique({ where: { id: failed.id } })).toMatchObject({ status: "FAILED", idempotencyKey: null });
+    expect(generateMock).toHaveBeenCalledTimes(1);
+    expect(await prisma.notification.count({ where: notifyWhere })).toBe(readyBefore + 1);
+  });
+
+  it("times out orphaned work on read and prevents late results from notifying twice", async () => {
+    const past = new Date(Date.now() - 6 * 60_000);
+    const data = { projectId, requestedById: managerId, contentMd: "", model: "fixture", createdAt: past };
+    const old = await prisma.informe.create({ data: { ...data, brief: "orphan with no start", status: "PENDING" } });
+    const queued = await prisma.informe.create({ data: { ...data, brief: "orphan before claim", status: "QUEUED" } });
+    const fresh = await prisma.informe.create({ data: { ...data, brief: "fresh start", startedAt: new Date(), status: "PENDING" } });
+    const where = { projectId, userId: managerId, eventKey: "informe.failed" };
+    const failuresBefore = await prisma.notification.count({ where });
+    await Promise.all([
+      expireInformes(projectId, companyId),
+      expireInformes(projectId, companyId),
+    ]);
+    for (const job of [old, queued]) {
+      expect(await prisma.informe.findUnique({ where: { id: job.id } })).toMatchObject({
+        status: "FAILED", errorMessage: "informeTimedOut", finishedAt: expect.any(Date),
+      });
+    }
+    expect(await prisma.informe.findUnique({ where: { id: fresh.id } })).toMatchObject({ status: "PENDING" });
+    expect(await finishInforme(old, companyId, { contentMd: "# Late" })).toBe(false);
+    expect(await prisma.notification.count({ where })).toBe(failuresBefore + 2);
+  });
+
+  it("tells the user the generator is unavailable on exhausted credit, and logs the cause", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     // Shape observed live from the real API: 400 invalid_request_error, which
     // is neither a 401 nor a 429, so it used to fall through to "Intentalo de
     // nuevo" — advice that can never succeed until the account is topped up.
@@ -223,8 +281,10 @@ describe("createInforme", () => {
     );
     const res = await createInforme(null, fd({ projectId, scopeType: "project", scopeId: projectId, brief: "saldo", archetype: "OWNER" }));
     expect(res).toMatchObject({ ok: false });
-    expect((res as { error?: string }).error).toMatch(/saldo/i);
-    expect((res as { error?: string }).error).not.toMatch(/Intentalo de nuevo/i);
+    expect((res as { error?: string }).error).toBe("El generador de informes no está disponible por ahora. Contacta a soporte.");
+    // The billing detail stays on the server.
+    expect(log).toHaveBeenCalledWith("[informes] generation failed: informeNoCredit", expect.any(Anthropic.APIError));
+    log.mockRestore();
     // Background lifecycle: the attempt leaves a FAILED row carrying the real
     // reason — visible and retryable, never a downloadable/usable informe.
     const failed = await prisma.informe.findFirst({ where: { projectId, brief: "saldo" } });
@@ -239,7 +299,7 @@ describe("createInforme", () => {
       authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
       const res = await createInforme(null, fd({ projectId, scopeType: "project", scopeId: projectId, brief: "z", archetype: "OWNER" }));
       expect(res).toMatchObject({ ok: false });
-      expect((res as { error?: string }).error).toBe("El generador de informes no está configurado.");
+      expect((res as { error?: string }).error).toBe("El generador de informes no está disponible por ahora. Contacta a soporte.");
     } finally {
       process.env.ANTHROPIC_API_KEY = saved;
     }

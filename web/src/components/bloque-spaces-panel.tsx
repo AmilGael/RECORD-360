@@ -5,10 +5,11 @@ import { formatTimestamp } from "@/lib/format/datetime";
 import type { ReactNode } from "react";
 import { PlanosUpload } from "@/components/planos-upload";
 import { SubmitButton } from "@/components/submit-button";
-import { resolveReminder } from "@/app/actions/reminders";
+import { resolveReminderForm } from "@/app/actions/reminders";
 import { closeSegmentForm, reopenSegmentForm } from "@/app/actions/lifecycle";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { spaceHref, type PreservedParams } from "@/lib/project/space-links";
+import { SealChip } from "@/components/seal-chip";
 
 type SegmentSummary = { id: string; name: string; progress: number; count: number; closedAt: Date | string | null };
 // "Indicadores" was removed in WS4F: its core numbers (progress %, partida
@@ -29,13 +30,25 @@ type MediaItem = { id: string; url: string; fileType: AttachmentType; text: stri
 type NoteItem = Pick<Registro, "id" | "text" | "serverCreatedAt" | "hash" | "partidaId"> & { partidaName: string };
 type ReminderItem = NoteItem & { resolvedAt: Date | null };
 
-const SPACES: { key: SpaceKey; label: string; kind?: DocumentKind }[] = [
-  { key: "cuaderno", label: "Cuaderno" },
-  { key: "solicitudes", label: "Solicitudes" },
-  { key: "ideas", label: "Ideas", kind: "IDEA" },
-  { key: "media", label: "Media" },
-  { key: "recordatorios", label: "Recordatorios" },
+const SPACES: { key: SpaceKey; kind?: DocumentKind }[] = [
+  { key: "cuaderno" },
+  { key: "solicitudes" },
+  { key: "ideas", kind: "IDEA" },
+  { key: "media" },
+  { key: "recordatorios" },
 ];
+
+type SpaceCopy = {
+  spaceLog: string; spaceRequests: string; spaceIdeas: string; spaceMedia: string; spaceReminders: string;
+};
+
+function spaceLabel(key: SpaceKey, t: SpaceCopy) {
+  if (key === "cuaderno") return t.spaceLog;
+  if (key === "solicitudes") return t.spaceRequests;
+  if (key === "ideas") return t.spaceIdeas;
+  if (key === "media") return t.spaceMedia;
+  return t.spaceReminders;
+}
 
 export function BloqueSpacesPanel({
   projectId, segments, selectedSegmentId, selectedSpace, docs, notes, media, reminders, remindersShowResolved, remindersOpenHref, remindersResolvedHref, requestsContent, canUpload, canResolve, canManageLifecycle, preserved, lang, t,
@@ -58,9 +71,13 @@ export function BloqueSpacesPanel({
   preserved: PreservedParams;
   lang: Lang;
   t: {
-    emptyDocs: string; upload: string; file: string; uploadByKind: Record<DocumentKind, string>; title: string; error: string; uploadedBy: string; view: string; resolve: string;
+    emptyDocs: string; upload: string; file: string; choose: string; fileRequired: string; uploadByKind: Record<DocumentKind, string>; title: string; error: string; uploadedBy: string; view: string; resolve: string;
     blockClosed: string; closeBlock: string; reopenBlock: string;
     remindersOpen: string; remindersResolved: string; remindersResolvedEmpty: string; reminderResolvedAt: string;
+    spacesNav: string; blocksNav: string;
+    spaceLog: string; spaceRequests: string; spaceIdeas: string; spaceMedia: string; spaceReminders: string;
+    notesEmptyBlock: string; entryNoText: string; remindersNoneDue: string; mediaNone: string;
+    spaceTrail: string; partidasWord: string; mediaKinds: Record<AttachmentType, string>; sealWord: string;
   };
 }) {
   if (segments.length === 0 || !selectedSegmentId) return null;
@@ -74,24 +91,19 @@ export function BloqueSpacesPanel({
   }, { IMAGE: [], VIDEO: [], PDF: [], AUDIO: [] });
 
   return (
-    <section className="space-panel">
-      <aside className="space-nav" aria-label="Bloque spaces">
-        <div className="space-nav-title">Bloques</div>
-        {segments.map((s) => (
-          <Link key={s.id} href={spaceHref(projectId, preserved, s.id, selectedSpace)} className={`space-block${s.id === selected.id ? " is-on" : ""}`}>
-            <span>{s.name}</span>
-            <span>{s.progress}%</span>
-          </Link>
-        ))}
-        <div className="space-nav-title">Espacios</div>
+    // Spaces first, then the open space, then the other bloques: the Cuaderno
+    // is never under a long bloque list.
+    <section className="space-panel" id="bloque-cuaderno" tabIndex={-1}>
+      <nav className="space-nav space-spaces" aria-label={t.spacesNav}>
+        <div className="space-nav-title">{t.spacesNav}</div>
         {SPACES.map((s) => (
-          <Link key={s.key} href={spaceHref(projectId, preserved, selected.id, s.key)} className={`space-link${s.key === selectedSpace ? " is-on" : ""}`}>{s.label}</Link>
+          <Link key={s.key} href={spaceHref(projectId, preserved, selected.id, s.key)} className={`space-link${s.key === selectedSpace ? " is-on" : ""}`}>{spaceLabel(s.key, t)}</Link>
         ))}
-      </aside>
+      </nav>
       <div className="space-main">
         <div className="space-head">
           <div>
-            <div className="mono text-steel" style={{ fontSize: 11 }}>Obra / Bloque / {space.label}</div>
+            <div className="mono text-steel" style={{ fontSize: 12 }}>{t.spaceTrail} / {spaceLabel(space.key, t)}</div>
             <h2 className="h-md" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               {selected.name}
               {isClosed && <span className="state-badge is-archived">{t.blockClosed}</span>}
@@ -101,24 +113,24 @@ export function BloqueSpacesPanel({
             {canManageLifecycle && (
               <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
                 <input type="hidden" name="segmentId" value={selected.id} />
-                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.72rem" }}>
+                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>
                   {isClosed ? t.reopenBlock : t.closeBlock}
                 </SubmitButton>
               </InlineActionForm>
             )}
-            <div className="space-meter"><span>{selected.progress}%</span><small>{selected.count} partidas</small></div>
+            <div className="space-meter"><span>{selected.progress}%</span><small>{selected.count} {t.partidasWord}</small></div>
           </div>
         </div>
 
         {space.kind && (
           <>
-            {canUpload && <PlanosUpload projectId={projectId} segmentId={selected.id} kind={space.kind} t={{ upload: t.uploadByKind[space.kind] ?? t.upload, file: t.file, title: t.title, error: t.error }} />}
+            {canUpload && <PlanosUpload projectId={projectId} segmentId={selected.id} kind={space.kind} t={{ upload: t.uploadByKind[space.kind] ?? t.upload, file: t.file, choose: t.choose, fileRequired: t.fileRequired, title: t.title, error: t.error }} />}
             <DocList docs={docs} lang={lang} t={t} />
           </>
         )}
-        {space.key === "cuaderno" && <NotesList notes={notes} lang={lang} />}
+        {space.key === "cuaderno" && <NotesList notes={notes} lang={lang} empty={t.notesEmptyBlock} entryNoText={t.entryNoText} sealWord={t.sealWord} />}
         {space.key === "solicitudes" && requestsContent}
-        {space.key === "media" && <MediaGroups grouped={grouped} />}
+        {space.key === "media" && <MediaGroups grouped={grouped} empty={t.mediaNone} kinds={t.mediaKinds} />}
         {space.key === "recordatorios" && (
           <RemindersList
             reminders={reminders}
@@ -133,10 +145,22 @@ export function BloqueSpacesPanel({
               resolved: t.remindersResolved,
               resolvedEmpty: t.remindersResolvedEmpty,
               resolvedAt: t.reminderResolvedAt,
+              noneDue: t.remindersNoneDue,
+              entryNoText: t.entryNoText,
+              sealWord: t.sealWord,
             }}
           />
         )}
       </div>
+      <nav className="space-nav space-bloques" aria-label={t.blocksNav}>
+        <div className="space-nav-title">{t.blocksNav}</div>
+        {segments.map((s) => (
+          <Link key={s.id} href={spaceHref(projectId, preserved, s.id, selectedSpace)} className={`space-block${s.id === selected.id ? " is-on" : ""}`}>
+            <span>{s.name}</span>
+            <span>{s.progress}%</span>
+          </Link>
+        ))}
+      </nav>
     </section>
   );
 }
@@ -160,18 +184,21 @@ function DocList({ docs, lang, t }: { docs: Document[]; lang: Lang; t: { emptyDo
   );
 }
 
-function NotesList({ notes, lang, empty = "Sin registros en este bloque." }: { notes: NoteItem[]; lang: Lang; empty?: string }) {
+function NotesList({ notes, lang, empty, entryNoText, sealWord }: { notes: NoteItem[]; lang: Lang; empty: string; entryNoText: string; sealWord: string }) {
   return (
     <div className="repo-list">
       {notes.length === 0 && <div className="repo-list-empty">{empty}</div>}
       {notes.map((n) => (
-        <Link key={n.id} href={`/app/partidas/${n.partidaId}`} className="cr-row">
-          <span className="cr-main">
-            <span className="cr-title">{n.partidaName}</span>
-            <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)} · HASH {n.hash.slice(0, 8)}…</span>
-            <span style={{ display: "block", marginTop: 5 }}>{n.text ?? "Registro sin texto"}</span>
-          </span>
-        </Link>
+        <div key={n.id} className="cr-row">
+          <div className="cr-main">
+            <Link href={`/app/partidas/${n.partidaId}`} className="cr-link">
+              <span className="cr-title">{n.partidaName}</span>
+              <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)}</span>
+              <span style={{ display: "block", marginTop: 5 }}>{n.text ?? entryNoText}</span>
+            </Link>
+            <SealChip app label={sealWord} hash={n.hash} />
+          </div>
+        </div>
       ))}
     </div>
   );
@@ -186,7 +213,7 @@ function RemindersList({
   showingResolved: boolean;
   openHref: string;
   resolvedHref: string;
-  t: { resolve: string; open: string; resolved: string; resolvedEmpty: string; resolvedAt: string };
+  t: { resolve: string; open: string; resolved: string; resolvedEmpty: string; resolvedAt: string; noneDue: string; entryNoText: string; sealWord: string };
 }) {
   return (
     <>
@@ -200,16 +227,19 @@ function RemindersList({
       <div className="repo-list">
         {reminders.length === 0 && (
           <div className="repo-list-empty">
-            {showingResolved ? t.resolvedEmpty : "Sin recordatorios vencidos o próximos."}
+            {showingResolved ? t.resolvedEmpty : t.noneDue}
           </div>
         )}
         {reminders.map((n) => (
           <div key={n.id} className="cr-row" style={{ justifyContent: "space-between" }}>
-            <Link href={`/app/partidas/${n.partidaId}`} className="cr-main">
-              <span className="cr-title">{n.partidaName}</span>
-              <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)} · HASH {n.hash.slice(0, 8)}…</span>
-              <span style={{ display: "block", marginTop: 5 }}>{n.text ?? "Registro sin texto"}</span>
-            </Link>
+            <div className="cr-main">
+              <Link href={`/app/partidas/${n.partidaId}`} className="cr-link">
+                <span className="cr-title">{n.partidaName}</span>
+                <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)}</span>
+                <span style={{ display: "block", marginTop: 5 }}>{n.text ?? t.entryNoText}</span>
+              </Link>
+              <SealChip app label={t.sealWord} hash={n.hash} />
+            </div>
             {/* Resolved rows show WHEN they were resolved instead of an action:
                 the state is terminal, so offering the button would be a no-op. */}
             {n.resolvedAt ? (
@@ -217,10 +247,10 @@ function RemindersList({
                 {t.resolvedAt} {formatTimestamp(n.resolvedAt, lang)}
               </span>
             ) : canResolve ? (
-              <form action={resolveReminder}>
+              <InlineActionForm action={resolveReminderForm} className="inline-confirm">
                 <input type="hidden" name="registroId" value={n.id} />
-                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.74rem" }}>{t.resolve}</SubmitButton>
-              </form>
+                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>{t.resolve}</SubmitButton>
+              </InlineActionForm>
             ) : null}
           </div>
         ))}
@@ -229,13 +259,13 @@ function RemindersList({
   );
 }
 
-function MediaGroups({ grouped }: { grouped: Record<AttachmentType, MediaItem[]> }) {
+function MediaGroups({ grouped, empty, kinds }: { grouped: Record<AttachmentType, MediaItem[]>; empty: string; kinds: Record<AttachmentType, string> }) {
   return (
     <div className="media-groups">
       {(["IMAGE", "VIDEO", "AUDIO", "PDF"] as AttachmentType[]).map((kind) => (
         <div key={kind} className="media-group">
-          <div className="media-group-head">{kind}</div>
-          {grouped[kind].length === 0 ? <span className="text-steel">Sin archivos.</span> : grouped[kind].map((m) => (
+          <div className="media-group-head">{kinds[kind]}</div>
+          {grouped[kind].length === 0 ? <span className="text-steel">{empty}</span> : grouped[kind].map((m) => (
             <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer">{m.text || m.url.split("/").pop()}</a>
           ))}
         </div>

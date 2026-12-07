@@ -4,7 +4,7 @@ import type { ReportData } from "@/lib/report/data";
 
 const data: ReportData = {
   project: { id: "p1", name: "Torre Test", registrationCode: "RPH-TEST-0001", companyName: "Constructora Test" },
-  scopeLabel: "Obra completa",
+  scope: { type: "project", name: null },
   from: new Date("2026-01-01"),
   to: new Date("2026-02-01"),
   partidas: [{ name: "Zapatas", progressPct: 40, segmentName: "Bloque A" }],
@@ -66,6 +66,7 @@ describe("buildReportPdf page numbering does not append pages", () => {
 
   it("keeps a short informe on exactly one page", async () => {
     const buf = await buildReportPdf({
+      lang: "es",
       data, generatedBy: "Tester",
       informe: { ...informe, contentMd: "# Resumen\nTexto corto." },
     });
@@ -74,8 +75,8 @@ describe("buildReportPdf page numbering does not append pages", () => {
 
   it("produces no seal-bearing blank pages when a seal is present", async () => {
     const contentMd = "# Resumen\nTexto corto.";
-    const withSeal = await buildReportPdf({ data, generatedBy: "Tester", sealPng: PNG_1PX, informe: { ...informe, contentMd } });
-    const without = await buildReportPdf({ data, generatedBy: "Tester", informe: { ...informe, contentMd } });
+    const withSeal = await buildReportPdf({ lang: "es", data, generatedBy: "Tester", sealPng: PNG_1PX, informe: { ...informe, contentMd } });
+    const without = await buildReportPdf({ lang: "es", data, generatedBy: "Tester", informe: { ...informe, contentMd } });
 
     // The spurious pages each carried a seal via the pageAdded hook, so the
     // seal path is where a regression would show up as extra blank pages.
@@ -86,12 +87,13 @@ describe("buildReportPdf page numbering does not append pages", () => {
 
 describe("buildReportPdf", () => {
   it("produces a real PDF with the registration code embedded", async () => {
-    const buf = await buildReportPdf({ data, generatedBy: "Gerente Test" });
+    const buf = await buildReportPdf({ lang: "es", data, generatedBy: "Gerente Test" });
     expect(buf.subarray(0, 5).toString()).toBe("%PDF-");
     expect(buf.length).toBeGreaterThan(2000); // QR image embedded
   });
   it("renders informe mode with footer images absent (no firma/seal yet)", async () => {
     const buf = await buildReportPdf({
+      lang: "es",
       data,
       generatedBy: "Gerente Test",
       informe: { contentMd: "# Resumen Ejecutivo\nTodo avanza.\n- Punto uno\n- Punto dos", requesterName: "Gerente Test", firmaPng: null },
@@ -100,6 +102,7 @@ describe("buildReportPdf", () => {
   });
   it("renders the archetype label under the header when provided (WS7)", async () => {
     const buf = await buildReportPdf({
+      lang: "es",
       data,
       generatedBy: "Gerente Test",
       informe: { contentMd: "# Resumen Ejecutivo\nTodo avanza.", requesterName: "Gerente Test", firmaPng: null, archetypeLabel: "Propietario" },
@@ -111,15 +114,15 @@ describe("buildReportPdf", () => {
     expect(buf.subarray(0, 5).toString()).toBe("%PDF-");
   });
   it("adds image object(s) ONLY when sealPng is provided (single-page deterministic report)", async () => {
-    const without = await buildReportPdf({ data, generatedBy: "Gerente Test" });
-    const withSeal = await buildReportPdf({ data, generatedBy: "Gerente Test", sealPng: PNG_1PX });
+    const without = await buildReportPdf({ lang: "es", data, generatedBy: "Gerente Test" });
+    const withSeal = await buildReportPdf({ lang: "es", data, generatedBy: "Gerente Test", sealPng: PNG_1PX });
     expect(countPdfPageObjects(withSeal)).toBe(countPdfPageObjects(without)); // seal never changes pagination
     expect(countPdfImageObjects(withSeal)).toBeGreaterThan(countPdfImageObjects(without));
   });
   it("spans 3+ pages and stamps the company seal on EVERY page (image-object count scales exactly with page count)", async () => {
     const multipage = manyRegistrosData(60);
-    const without = await buildReportPdf({ data: multipage, generatedBy: "Gerente Test" });
-    const withSeal = await buildReportPdf({ data: multipage, generatedBy: "Gerente Test", sealPng: PNG_1PX });
+    const without = await buildReportPdf({ lang: "es", data: multipage, generatedBy: "Gerente Test" });
+    const withSeal = await buildReportPdf({ lang: "es", data: multipage, generatedBy: "Gerente Test", sealPng: PNG_1PX });
     const pageCount = countPdfPageObjects(withSeal);
     expect(pageCount).toBeGreaterThanOrEqual(3);
     expect(countPdfPageObjects(without)).toBe(pageCount); // stamping the seal must not alter pagination
@@ -148,8 +151,8 @@ describe("buildReportPdf", () => {
           text: longText, hash: "hash-long", attachmentCount: 0 },
       ],
     };
-    const withSeal = await buildReportPdf({ data: worstCase, generatedBy: "Gerente Test", sealPng: PNG_1PX });
-    const without = await buildReportPdf({ data: worstCase, generatedBy: "Gerente Test" });
+    const withSeal = await buildReportPdf({ lang: "es", data: worstCase, generatedBy: "Gerente Test", sealPng: PNG_1PX });
+    const without = await buildReportPdf({ lang: "es", data: worstCase, generatedBy: "Gerente Test" });
     const pageCount = countPdfPageObjects(withSeal);
     expect(pageCount).toBeGreaterThanOrEqual(2); // the long paragraph forced growth past one page
     expect(countPdfPageObjects(without)).toBe(pageCount);
@@ -159,10 +162,12 @@ describe("buildReportPdf", () => {
   });
   it("embeds the seal as (a) distinct image object(s) from the firma on the informe path — not confused or deduped together", async () => {
     const firmaOnly = await buildReportPdf({
+      lang: "es",
       data, generatedBy: "Gerente Test",
       informe: { contentMd: "# Resumen Ejecutivo\nTodo avanza.", requesterName: "Gerente Test", firmaPng: PNG_1PX },
     });
     const firmaAndSeal = await buildReportPdf({
+      lang: "es",
       data, generatedBy: "Gerente Test", sealPng: PNG_1PX,
       informe: { contentMd: "# Resumen Ejecutivo\nTodo avanza.", requesterName: "Gerente Test", firmaPng: PNG_1PX },
     });

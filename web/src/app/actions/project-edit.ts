@@ -6,6 +6,8 @@ import { Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireProjectStructureAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { requireFreshSession } from "@/lib/auth/session";
+import { dueDateIso, parseDueDate } from "@/lib/partida/due-date";
+import { writeDueDateAudit } from "@/lib/partida/due-date-audit";
 import { UserError } from "@/lib/errors/user-error";
 import { formResult, type FormError } from "@/lib/errors/form-result";
 
@@ -123,6 +125,31 @@ export async function renamePartida(formData: FormData) {
   });
   revalidatePath(`/app/projects/${partida.projectId}`);
   revalidatePath(`/app/partidas/${partida.id}`);
+}
+
+export async function setPartidaDueDate(formData: FormData) {
+  const user = await requireSession();
+  const partidaId = String(formData.get("partidaId"));
+  const dueDate = parseDueDate(formData.get("dueDate"));
+
+  const partida = await prisma.partida.findFirst({
+    where: { id: partidaId, deletedAt: null, project: projectAccessWhere(user) },
+    select: { id: true, projectId: true, name: true, dueDate: true },
+  });
+  if (!partida) throw new Error("Forbidden");
+  await requireProjectStructureAccess(user, partida.projectId);
+  if (dueDateIso(partida.dueDate) === dueDateIso(dueDate)) return;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.partida.update({ where: { id: partida.id }, data: { dueDate } });
+    await writeDueDateAudit(tx, { companyId: user.companyId, actorId: user.id, partida, from: partida.dueDate, to: dueDate });
+  });
+  // The Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
+}
+
+export async function setPartidaDueDateForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("setPartidaDueDate", () => setPartidaDueDate(formData));
 }
 
 export async function movePartida(formData: FormData) {

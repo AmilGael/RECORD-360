@@ -1,4 +1,5 @@
 "use server";
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { NotificationSeverity, Role } from "@prisma/client";
@@ -12,9 +13,9 @@ import { projectAccessWhere } from "@/lib/authz/projects";
 import { notifyEvent, resolveRecipients } from "@/lib/notifications/events";
 import { requireFreshSession } from "@/lib/auth/session";
 import { toUserMessage, UserError } from "@/lib/errors/user-error";
+import { formResult, type FormError } from "@/lib/errors/form-result";
 import { getDict } from "@/i18n/server";
 
-const KIND_LABEL = { CHANGE: "Solicitud de cambio", ALERT: "Alerta" } as const;
 const SEVERITY_TO_NOTIFICATION: Record<"IMPORTANT" | "CRITICAL", NotificationSeverity> = {
   IMPORTANT: NotificationSeverity.IMPORTANT,
   CRITICAL: NotificationSeverity.CRITICAL,
@@ -73,11 +74,14 @@ export async function createChangeRequest(_prev: CreateChangeRequestState, formD
       actorId: user.id,
       projectId,
       severity: SEVERITY_TO_NOTIFICATION[severity],
-      title: `${KIND_LABEL[kind]} ${created.code}: ${title}`,
+      ...messageFields(kind === "ALERT" ? "alert.created" : "request.created", { kind, code: created.code, title }),
       link: `/app/projects/${projectId}/cambios/${created.id}`,
     });
 
     revalidatePath(`/app/projects/${projectId}`);
+    revalidatePath("/app/pending");
+    // The new solicitud is a Pendientes row. Refresh the layout-hosted badge.
+    revalidatePath("/app", "layout");
     return { status: "success" };
   } catch (err) {
     const { t } = await getDict();
@@ -154,7 +158,8 @@ export async function resolveChangeRequest(formData: FormData) {
   // default stakeholder policy — so they're unioned in explicitly rather
   // than relying solely on resolveRecipients' project-assignment branch.
   const eventKey = action === "INTEGRATE" ? "request.resolved" : "request.rejected";
-  const title = `${KIND_LABEL[cr.kind]} ${cr.code} ${action === "INTEGRATE" ? "integrada" : "rechazada"}`;
+  const msg = messageFields(eventKey, { kind: cr.kind, code: cr.code, title: cr.title, note: resolutionNote });
+  const title = msg.title;
   const stakeholders = await resolveRecipients({
     key: eventKey, companyId: user.companyId, actorId: user.id, projectId: cr.projectId, title,
   });
@@ -164,8 +169,7 @@ export async function resolveChangeRequest(formData: FormData) {
     companyId: user.companyId,
     actorId: user.id,
     projectId: cr.projectId,
-    title,
-    body: `${cr.title} — ${resolutionNote}`,
+    ...msg,
     link: `/app/projects/${cr.projectId}/cambios/${cr.id}`,
     recipientIds,
   });
@@ -176,4 +180,8 @@ export async function resolveChangeRequest(formData: FormData) {
   // badge (layout scope; see revalidateAppShell in app/actions/lifecycle.ts).
   revalidatePath("/app/pending");
   revalidatePath("/app", "layout");
+}
+
+export async function resolveChangeRequestForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("resolveChangeRequest", () => resolveChangeRequest(formData));
 }

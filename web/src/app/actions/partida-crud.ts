@@ -1,4 +1,5 @@
 "use server";
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { Role } from "@prisma/client";
@@ -6,6 +7,7 @@ import { writeAudit } from "@/lib/audit/log";
 import { requireFreshSession } from "@/lib/auth/session";
 import { createNotifications } from "@/lib/notifications/create";
 import { UserError } from "@/lib/errors/user-error";
+import { formResult, type FormError } from "@/lib/errors/form-result";
 
 async function requireSession() {
   const user = await requireFreshSession();
@@ -40,7 +42,8 @@ export async function deletePartida(formData: FormData) {
   });
   revalidatePath(`/app/projects/${p.projectId}`);
   revalidatePath(`/app/partidas/${p.id}`);
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
 }
 
 export async function restorePartida(formData: FormData) {
@@ -61,7 +64,8 @@ export async function restorePartida(formData: FormData) {
   });
   revalidatePath(`/app/projects/${p.projectId}`);
   revalidatePath(`/app/partidas/${p.id}`);
-  revalidatePath("/app");
+  // "layout": the Pendientes count lives in the shared /app layout.
+  revalidatePath("/app", "layout");
 }
 
 export async function purgePartida(formData: FormData) {
@@ -98,7 +102,18 @@ export async function purgePartida(formData: FormData) {
     companyId,
     userId,
     type: "delete.permanent",
-    title: `Partida borrada definitivamente: ${p.name}`,
-    body: `Borrada por ${actor?.name ?? "—"}.`,
+    ...messageFields("delete.partida", { name: p.name, actor: actor?.name ?? null }),
   })));
+}
+
+export async function deletePartidaForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("deletePartida", () => deletePartida(formData));
+}
+
+export async function restorePartidaForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("restorePartida", () => restorePartida(formData));
+}
+
+export async function purgePartidaForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("purgePartida", () => purgePartida(formData));
 }

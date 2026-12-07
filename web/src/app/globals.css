@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source("..");
 
 /*!
 DIRECTION CONTRACT — Plancha Industrial (seed d81dddab, approved comp: .impeccable/mocks/comp-a-planar-ledger.png)
@@ -30,6 +30,8 @@ outline, concluded = chalk plane, danger = rust band).
   --steel: #545E65;
   --accent: #C24A2A;
   --accent-deep: #A83D20;
+  /* Accent as small text. --accent and --accent-deep are fills. */
+  --accent-text: #922a0c;
   --state-active: #2f6d52;
   --state-active-bg: rgba(47, 109, 82, 0.12);
   --state-merged: #4d5a8a;
@@ -61,6 +63,8 @@ body[data-theme="dark"] {
   --steel: #A0AAB1;
   --accent: #C34E2D;
   --accent-deep: #C24A2A;
+  /* 4.5:1 or better on all three night planes and on an accent tint over them. */
+  --accent-text: #ff906d;
   --state-active: #7fae90;
   --state-active-bg: rgba(127, 174, 144, 0.14);
   --state-merged: #8d9ac4;
@@ -123,7 +127,7 @@ body {
 /* ---------- typography ---------- */
 .kicker {
   font-family: var(--font-mono), monospace;
-  font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--steel);
+  font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--steel);
   max-width: 100%; overflow-wrap: anywhere;
 }
 /* Display voice: condensed Archivo caps — painted-steel signage, not serif prose. */
@@ -159,30 +163,26 @@ body {
   outline-offset: 2px;
 }
 .btn-ink { background: var(--ink); color: var(--paper); }
-.btn-ink:hover { background: var(--accent); transform: translateY(-1px); }
+/* The accent fill leaves this label at 3.3:1 at night and 3.9:1 by day, so hover
+   takes a deeper orange under chalk in both (5.5:1). */
+.btn-ink:hover { background: #a83d20; color: #f2f1ec; transform: translateY(-1px); }
 .btn-accent { background: var(--accent); color: #fff; }
 .btn-accent:hover { background: var(--accent-deep); transform: translateY(-1px); }
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
 .btn-ghost:hover { border-color: var(--ink); transform: translateY(-1px); }
+/* Outline, not a second filled primary. The orange btn-accent stays the one fill. */
+.btn-outline { background: transparent; color: var(--ink); border-color: var(--ink); }
+.btn-outline:hover { border-color: var(--accent); color: var(--accent-text, var(--accent)); transform: translateY(-1px); }
 /* "Volver": compact on desktop, sits above the breadcrumbs; the coarse-pointer
    rule below still lifts it to 44px. */
-.btn-back { padding: 0.4rem 0.8rem; font-size: 0.74rem; margin-bottom: 10px; }
+.btn-back { padding: 0.4rem 0.8rem; font-size: 0.75rem; margin-bottom: 10px; }
 
-/* File pickers: the app renders native <input type="file"> in 8 places (covers,
-   seal, planos, evidencia, firma/foto, adjuntos). Styling the native control
-   via ::file-selector-button keeps the zero-JS behavior while making the picker
-   read as one of our ghost buttons instead of browser chrome. The filename text
-   inherits the mono/steel meta voice used for other file metadata. */
-input[type="file"] {
-  font-family: var(--font-mono), monospace; font-size: 0.74rem; color: var(--steel);
-}
-input[type="file"]::file-selector-button {
-  font-family: inherit; font-size: 0.72rem; font-weight: 700; color: var(--ink);
-  background: transparent; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-  padding: 0.3rem 0.7rem; margin-right: 10px; cursor: pointer;
-  transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
-}
-input[type="file"]::file-selector-button:hover { border-color: var(--ink); background: var(--paper-2); }
+/* File pickers (components/file-field.tsx): the native input draws its own
+   English button and "No file chosen", so it is kept off screen behind one of
+   our buttons. It stays in the layout so `required` can still point at it. */
+.file-field { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; max-width: 100%; }
+.file-field > input[type="file"] { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-field-names { font-size: 0.75rem; color: var(--steel); overflow-wrap: anywhere; min-width: 0; }
 
 /* Quiet icon+label actions (Archivar, Restaurar, Borrar). inline-flex + nowrap
    makes icon/label stacking impossible: the shared .mono class carries
@@ -191,7 +191,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .icon-action {
   display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
   background: none; border: none; cursor: pointer; padding: 0;
-  font-family: var(--font-mono), monospace; font-size: 0.7rem; letter-spacing: 0.08em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.08em;
   color: var(--steel); transition: color 0.18s var(--ease);
 }
 .icon-action:hover { color: var(--ink); }
@@ -209,7 +209,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   .btn, .tab, .sidebar-link, .sidebar-icon-button, .sidebar-signout,
   .space-link, .space-block, .input, select.input, .drawer-toggle,
   .tree-file, .panel-close, .planos-card, .planos-backfill, .planos-search-clear,
-  .notif-title, .notif-mark-read,
+  .notif-title, .notif-done,
   .analitica-data summary, .analitica-partidas-more summary {
     min-height: 44px;
   }
@@ -227,8 +227,30 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .input::placeholder { color: var(--steel); }
 .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
 
+/* Spanish date fields: day-first text plus a button for the native picker. */
+.date-field-wrap { display: block; min-width: 0; max-width: 100%; }
+.date-field { display: flex; align-items: stretch; gap: 6px; }
+.date-field > input:first-child { flex: 1 1 auto; width: 100%; min-width: 0; }
+.date-field-pick { position: relative; flex: 0 0 auto; display: grid; overflow: hidden; }
+.date-field-button {
+  display: grid; place-items: center; width: 36px; min-height: 34px; padding: 0;
+  background: var(--paper); color: var(--ink); cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+}
+.date-field-pick:focus-within .date-field-button { outline: 2px solid var(--accent); outline-offset: -2px; }
+.date-field-native { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+@media (pointer: coarse) {
+  .date-field-button { width: 44px; min-height: 44px; }
+}
+
+/* The Recordatorio field takes its width where there is room and wraps under its label where there is not. */
+.composer-reminder { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; min-width: 0; font-size: 0.75rem; }
+.composer-reminder > .date-field-wrap { width: 320px; max-width: 100%; }
+.composer-reminder > input.input { width: 260px; max-width: 100%; }
+.composer-reminder .date-field > input.input { padding-inline: 0.55rem; }
+
 /* ---------- language switch ---------- */
-.lang-switch { display: inline-flex; align-items: center; gap: 0.4rem; font-family: var(--font-mono), monospace; font-size: 0.72rem; letter-spacing: 0.08em; }
+.lang-switch { display: inline-flex; align-items: center; gap: 0.4rem; font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.08em; }
 .lang-switch button { background: none; border: none; cursor: pointer; color: var(--steel); padding: 2px; font-family: inherit; font-size: inherit; transition: color 0.18s var(--ease); }
 .lang-switch button:hover { color: var(--ink); }
 .lang-switch button[data-active="true"] { color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
@@ -282,7 +304,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 /* nowrap: the tag is a two-word brand device — split across lines it reads as
    two stacked words colliding with whatever sits beside it (seen live at 375px
    on /login, where "BLACK BOX" wrapped into the language switcher). */
-.brand .tag { font-family: var(--font-mono), monospace; font-size: 0.62rem; letter-spacing: 0.18em; border: 1px solid var(--line-strong); padding: 2px 5px; border-radius: 0; color: var(--steel); white-space: nowrap; }
+.brand .tag { font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.18em; border: 1px solid var(--line-strong); padding: 2px 5px; border-radius: 0; color: var(--steel); white-space: nowrap; }
 @media (max-width: 480px) {
   /* The 28px gutters + 0.18em tracking don't fit brand + language switcher on a
      phone; trim both instead of letting the row collide. */
@@ -326,8 +348,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 @media (max-width: 1040px) {
   .app-shell { grid-template-columns: 1fr; }
   /* Reserve space so the fixed drawer-toggle (top-right, ~150px incl.
-     label + padding + border) never underlaps the brand or the
-     SyncIndicator chip, both of which live in .appbar-inner. Scoped to the
+     label + padding + border) never underlaps the brand. Scoped to the
      app shell's appbar: auth pages have no drawer, and the unscoped reserve
      was squeezing the /login header into 375-28-160 = 187px — the direct
      cause of the brand tag wrapping into the language switcher. */
@@ -338,8 +359,9 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
     min-height: 44px; padding: 0 14px;
     background: var(--paper-2); color: var(--ink);
     border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-    font-family: var(--font-mono), monospace; font-size: 0.68rem; font-weight: 700;
+    font-family: var(--font-mono), monospace; font-size: 0.75rem; font-weight: 700;
     letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+    -webkit-user-select: none; user-select: none;
   }
   .drawer-overlay {
     display: block; position: fixed; inset: 0; z-index: 55;
@@ -366,7 +388,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .sidebar-brand span { font-size: 0.84rem; line-height: 1.35; }
 .sidebar-section { display: flex; flex-direction: column; gap: 10px; }
 .sidebar-heading {
-  font-family: var(--font-mono), monospace; font-size: 0.63rem; letter-spacing: 0.16em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--steel); font-weight: 700;
 }
 .sidebar-nav { display: flex; flex-direction: column; gap: 6px; }
@@ -384,16 +406,11 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .sidebar-link.is-on { border-color: var(--line-strong); border-left-color: var(--accent); background: var(--paper-3); color: var(--ink); }
 .sidebar-pill {
   margin-left: auto;
-  font-family: var(--font-mono), monospace; font-size: 0.62rem; letter-spacing: 0.08em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.08em;
   color: var(--ink); border: 1px solid var(--line-strong); border-radius: 0; padding: 2px 7px;
   flex: 0 0 auto;
 }
-.sidebar-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.sidebar-stat { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); padding: 10px; display: flex; flex-direction: column; gap: 2px; }
 /* Counts are display numerals: the stencil face, per the direction contract. */
-.sidebar-stat strong { font-family: var(--font-stencil), var(--font-archivo), sans-serif; font-size: 1.25rem; line-height: 1; }
-.sidebar-stat span { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--steel); font-family: var(--font-mono), monospace; }
-.sidebar-stat span { line-height: 1.25; }
 .sidebar-controls { display: flex; flex-direction: column; gap: 8px; }
 .sidebar-icon-button,
 .sidebar-signout {
@@ -426,6 +443,11 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
    transition; transform is composited. Translating the children instead of the
    row itself keeps the row's own box — border-top, full-bleed hover surfaces —
    exactly where it was. */
+.empty-state { border-top: 1px solid var(--line); padding: 24px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.empty-state-title { margin: 0; font-weight: 700; color: var(--ink); max-width: 56ch; }
+.empty-state-hint { margin: 0 0 6px; color: var(--steel); font-size: 0.9rem; max-width: 56ch; }
+.pending-status { font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; color: var(--steel); }
+.pending-status.is-overdue { color: var(--state-blocked); }
 .row { border-top: 1px solid var(--line); padding: 15px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .row > * { transition: transform 0.18s var(--ease); }
 .row:hover > * { transform: translateX(6px); }
@@ -447,13 +469,24 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .notif-title { color: var(--ink); text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; }
 .notif-row.is-read .notif-title { font-weight: 400; color: var(--ink-soft); }
 .notif-row.is-read:hover .notif-title { color: var(--ink); }
-.notif-unread-tag {
-  margin-left: 6px; font-family: var(--font-mono), monospace; font-size: 0.62rem;
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink);
-  /* Small rust type on slate fails 4.5:1; the rust underline is the mark. */
-  box-shadow: inset 0 -2px 0 var(--accent);
+.notif-row.notif-row { align-items: flex-start; }
+.notif-pinned .notif-row { border-left: 3px solid var(--state-blocked); }
+.notif-select { position: relative; display: inline-flex; align-items: flex-start; justify-content: center; flex: none; min-width: 28px; padding-top: 3px; cursor: pointer; }
+.notif-select input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+/* Text for assistive technology that takes no room on screen. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.notif-done { flex: none; font-size: 0.76rem; padding: 0.3rem 0.65rem; }
+.notif-bulk {
+  position: sticky; top: 64px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 10px 0; padding: 8px 12px; background: var(--paper-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
 }
-.notif-mark-read { font-size: 0.76rem; padding: 0.3rem 0.65rem; }
+.notif-bulk > span { margin-right: auto; font-size: 0.8rem; }
+.notif-lanes .sidebar-pill { margin-left: 4px; }
+.notif-mark-all { margin: 14px 0 6px; }
+.notif-mark-all .btn { font-size: 0.82rem; padding: 0.45rem 0.9rem; }
+@media (pointer: coarse) {
+  .notif-select { min-width: 44px; min-height: 44px; padding-top: 12px; }
+}
 .notif-pager {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); flex-wrap: wrap;
@@ -468,7 +501,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 
 /* ---------- project workspace (GitHub structure, warm) ---------- */
 .state-badge {
-  font-family: var(--font-mono), monospace; font-size: 0.62rem; letter-spacing: 0.08em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.08em;
   text-transform: uppercase; font-weight: 700; padding: 2px 8px; border-radius: 0;
   display: inline-flex; align-items: center; max-width: 100%; white-space: normal;
   /* Word-boundary wrapping only: overflow-wrap:anywhere broke one-word badges
@@ -489,7 +522,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden;
 }
 .seg-toggle-item {
-  font-family: var(--font-mono), monospace; font-size: 0.66rem; letter-spacing: 0.07em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.07em;
   text-transform: uppercase; font-weight: 700; padding: 5px 12px; line-height: 1.3;
   color: var(--steel); text-decoration: none; background: transparent;
   transition: background 0.15s var(--ease), color 0.15s var(--ease);
@@ -504,7 +537,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .tab:hover:not(.is-on):not(.is-off) { color: var(--ink); border-bottom-color: var(--line-strong); }
 .tab.is-on { color: var(--ink); border-bottom-color: var(--accent); border-bottom-width: 3px; }
 .tab.is-off { color: var(--steel); opacity: 0.55; cursor: default; }
-.tab .soon { font-family: var(--font-mono), monospace; font-size: 0.5rem; letter-spacing: 0.06em; border: 1px solid var(--line-strong); border-radius: 0; padding: 0 3px; }
+.tab .soon { font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.06em; border: 1px solid var(--line-strong); border-radius: 0; padding: 0 3px; }
 
 @media (max-width: 640px) {
   .tabs {
@@ -538,7 +571,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .panel-close {
   appearance: none; background: transparent; color: var(--ink);
   border: 1px solid var(--line-strong); font-family: var(--font-mono), monospace;
-  font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase;
   padding: 0.4rem 0.7rem; cursor: pointer;
 }
 .panel-close:hover { background: var(--paper-3); }
@@ -575,9 +608,9 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .tree-filter .search-input { min-height: 34px; font-size: 0.78rem; }
 .tree-filter .input { min-height: 34px; padding: 0.42rem 0.55rem; font-size: 0.76rem; }
 .tree-empty { color: var(--steel); font-size: 0.82rem; padding: 12px 8px; }
-.tree-folder { font-family: var(--font-mono), monospace; font-size: 0.7rem; font-weight: 700; color: var(--ink-soft); letter-spacing: 0.03em; padding: 8px 8px 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tree-folder { font-family: var(--font-mono), monospace; font-size: 0.75rem; font-weight: 700; color: var(--ink-soft); letter-spacing: 0.03em; padding: 8px 8px 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tree-folder-name { min-width: 0; flex: 1 1 auto; display: inline-flex; align-items: center; gap: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tree-folder .pct { color: var(--steel); font-size: 0.62rem; margin-left: 4px; }
+.tree-folder .pct { color: var(--steel); font-size: 0.75rem; margin-left: 4px; }
 .tree-row {
   position: relative; overflow: hidden; padding-bottom: 4px;
   border-radius: var(--radius-sm);
@@ -604,48 +637,52 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
    the obra, and the row you are standing on should never hide its full name
    (architect feedback). Unselected rows keep one line + a title tooltip. */
 .tree-row.is-active .tree-file-name { white-space: normal; overflow-wrap: anywhere; }
-.tree-file .pct { font-family: var(--font-mono), monospace; font-size: 0.72rem; color: var(--steel); flex-shrink: 0; }
+.tree-file .pct { font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel); flex-shrink: 0; }
 .tree-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px 6px 22px; }
-.tree-activity { font-family: var(--font-mono), monospace; font-size: 0.62rem; color: var(--steel); letter-spacing: 0.02em; }
+.tree-activity { font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel); letter-spacing: 0.02em; }
 .tree-activity.is-aging-7 { color: var(--brass); }
 .aging-mark {
-  font-family: var(--font-mono), monospace; font-size: 0.58rem; letter-spacing: 0.06em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.06em;
   text-transform: uppercase; padding: 1px 5px; border: 1px solid currentColor;
 }
 .aging-mark.is-7 { color: var(--brass); background: var(--brass-bg); }
 .aging-mark.is-14 { color: var(--accent-deep); background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); }
 .tree-row-actions { display: flex; gap: 8px; padding: 0 8px 7px 22px; flex-wrap: wrap; }
 .tree-actions { margin-top: 12px; padding: 10px 8px 4px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-.inline-edit { display: inline-flex; align-items: center; color: var(--steel); font-family: var(--font-mono), monospace; font-size: 0.68rem; }
+.inline-edit { display: inline-flex; align-items: center; color: var(--steel); font-family: var(--font-mono), monospace; font-size: 0.75rem; }
 .inline-edit summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 4px; color: var(--steel); transition: color 0.15s var(--ease); }
 .inline-edit summary:hover { color: var(--ink); }
 .inline-edit summary::-webkit-details-marker { display: none; }
 .inline-edit form { margin-top: 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .inline-edit[open] form { animation: fade-rise 0.16s var(--ease); }
 .inline-edit .input { min-height: 30px; padding: 0.35rem 0.5rem; font-size: 0.76rem; width: min(220px, 100%); }
-.inline-edit .btn { padding: 0.35rem 0.62rem; font-size: 0.72rem; }
+.inline-edit .btn { padding: 0.35rem 0.62rem; font-size: 0.75rem; }
 @media (max-width: 640px) {
   /* The profile form drops below its summary instead of beside it; file
      inputs lose their ~293px intrinsic width so nothing exceeds 320px. */
   .inline-edit { flex-wrap: wrap; max-width: 100%; }
   .inline-edit > form { flex-basis: 100%; min-width: 0; max-width: 100%; }
-  .inline-edit input[type="file"] { width: 100%; min-width: 0; }
 }
-.tree-edit { font-size: 0.62rem; }
+.tree-edit { font-size: 0.75rem; }
 
 .assignment-panel { margin-top: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--paper-2); max-width: 720px; }
-.assignment-head { font-family: var(--font-mono), monospace; font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--steel); font-weight: 700; margin-bottom: 8px; }
+.assignment-head { font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--steel); font-weight: 700; margin-bottom: 8px; }
 .assignment-group { margin-top: 8px; }
 .assignment-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center; padding: 5px 0; font-size: 0.84rem; border-top: 1px solid var(--line); }
-.assignment-row .btn, .assignment-form .btn { padding: 0.35rem 0.65rem; font-size: 0.72rem; }
-.assignment-form { margin-top: 10px; display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.assignment-row .btn, .assignment-form .btn { padding: 0.35rem 0.65rem; font-size: 0.75rem; }
+.assignment-form { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.assignment-form > .form-error { grid-column: 1 / -1; }
 @media (max-width: 680px) { .assignment-row, .assignment-form { grid-template-columns: 1fr; } }
+.assignment-form .form-group { min-width: 0; }
 .progress-edit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; }
 .progress-edit .input { width: 92px; min-height: 34px; padding: 0.4rem 0.55rem; }
-.progress-edit .btn { padding: 0.38rem 0.7rem; font-size: 0.74rem; }
+.progress-edit .btn { padding: 0.38rem 0.7rem; font-size: 0.75rem; }
+.progress-edit > .form-error { flex-basis: 100%; }
+.inline-confirm { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inline-confirm > .form-error { flex-basis: 100%; margin: 0; }
 
 .viewport { padding: 18px 20px; }
-.viewport .telemetry { font-family: var(--font-mono), monospace; font-size: 0.72rem; color: var(--steel); letter-spacing: 0.02em; }
+.viewport .telemetry { font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel); letter-spacing: 0.02em; }
 .viewport .empty { color: var(--steel); display: flex; align-items: center; min-height: 200px; }
 .panel-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
@@ -667,9 +704,12 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 
 .dash-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .dash-header .counter {
-  font-family: var(--font-mono), monospace; font-size: 0.72rem; letter-spacing: 0.06em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.06em;
   color: var(--ink-soft); display: inline-flex; align-items: center; gap: 12px;
 }
+.dash-table-link { display: flex; justify-content: flex-end; font-size: 0.78rem; color: var(--ink-soft); margin: 4px 0 8px; }
+.project-risk { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 0.78rem; font-weight: 700; color: var(--state-blocked); }
+.project-risk.is-stale { color: var(--ink-soft); }
 /* The yard's count as the world's signature device: a display-scale stencil
    numeral (comp A's "02"), not a bordered mono pill. */
 .counter-stencil {
@@ -677,15 +717,6 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   font-size: clamp(2.4rem, 5vw, 3.4rem); line-height: 1; color: var(--steel);
 }
 
-.dash-metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; }
-.dash-metric-card {
-  padding: 18px; text-decoration: none; color: inherit; display: flex;
-  align-items: center; justify-content: space-between; gap: 16px;
-  transition: border-color 0.18s var(--ease), transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
-}
-.dash-metric-card:hover { border-color: var(--line-strong); transform: translateY(-2px); box-shadow: var(--shadow-card); }
-.dash-metric-card .text-steel { color: var(--ink-soft); font-size: 0.76rem; }
-@media (max-width: 620px) { .dash-metric-grid { grid-template-columns: 1fr; } }
 
 .dash-analytics { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; margin-bottom: 24px; }
 @media (max-width: 960px) { .dash-analytics { grid-template-columns: 1fr; } }
@@ -713,7 +744,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .dash-risk-name { display: flex; align-items: center; gap: 8px; font-weight: 700; transition: color 0.15s var(--ease); }
 .dash-risk-track { margin-top: 8px; }
 .dash-risk-meta {
-  font-family: var(--font-mono), monospace; font-size: 0.66rem; letter-spacing: 0.04em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.04em;
   color: var(--steel); margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
 
@@ -771,7 +802,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .repo-card .repo-title { font-weight: 700; font-size: 1.05rem; font-stretch: 88%; text-transform: uppercase; letter-spacing: 0.02em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
 .repo-card .repo-title .folder-icon { color: var(--accent); font-size: 0.9rem; }
 .repo-card .repo-meta {
-  font-family: var(--font-mono), monospace; font-size: 0.74rem; letter-spacing: 0.025em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.025em;
   color: var(--ink-soft); margin-top: 7px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
 .repo-card .repo-meta .sep { opacity: 0.4; }
@@ -789,7 +820,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .progress-fill { height: 100%; background: var(--accent); transform-origin: left; animation: bar-grow 0.55s var(--ease) backwards; animation-delay: 0.15s; }
 .progress-fill.is-done { background: var(--state-active); }
 .progress-label {
-  font-family: var(--font-mono), monospace; font-size: 0.72rem; color: var(--steel);
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel);
   min-width: 30px; text-align: right;
 }
 
@@ -837,7 +868,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   overflow-wrap: anywhere;
 }
 .planos-card-meta {
-  font-size: 0.68rem; color: var(--steel); margin-top: 4px; line-height: 1.3;
+  font-size: 0.75rem; color: var(--steel); margin-top: 4px; line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
@@ -865,7 +896,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .panel-create-copy > span { color: var(--ink-soft); font-size: 0.78rem; line-height: 1.4; overflow-wrap: anywhere; }
 .panel-create-toggle {
   display: inline-flex; align-items: center; justify-content: flex-end; gap: 7px; color: var(--ink);
-  font-family: var(--font-mono), monospace; font-size: 0.67rem; font-weight: 700; line-height: 1.25; text-align: right;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; font-weight: 700; line-height: 1.25; text-align: right;
 }
 .panel-create-chevron { font-family: inherit; font-size: 1rem; transition: transform 0.18s var(--ease); }
 .panel-create .when-open { display: none; }
@@ -876,9 +907,20 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .panel-create-required { margin: 0; color: var(--ink-soft); font-size: 0.76rem; line-height: 1.4; }
 .form-group { display: flex; flex-direction: column; gap: 4px; }
 .form-label {
-  font-family: var(--font-mono), monospace; font-size: 0.68rem; letter-spacing: 0.09em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.09em;
   text-transform: uppercase; color: var(--ink-soft); font-weight: 700; line-height: 1.35;
 }
+/* Login footer links each take their own line so they do not run together. */
+.login-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 0.75rem;
+}
+.login-foot a { text-decoration: none; }
 .form-error {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border: 1px solid var(--accent);
@@ -888,6 +930,15 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   font-size: 0.84rem;
   margin: 0 0 10px;
 }
+.form-ok {
+  background: var(--state-active-bg);
+  border: 1px solid var(--state-active);
+  color: var(--state-active);
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  margin: 0;
+}
 @media (max-width: 480px) {
   .panel-create-summary { grid-template-columns: auto minmax(0, 1fr); }
   .panel-create-toggle { grid-column: 1 / -1; justify-content: flex-start; padding-left: 48px; }
@@ -896,7 +947,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 /* ---------- team page ---------- */
 .team-section { margin-bottom: 32px; }
 .team-section-head {
-  font-family: var(--font-mono), monospace; font-size: 0.68rem; letter-spacing: 0.14em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--steel); font-weight: 700;
   padding: 10px 0; border-bottom: 1px solid var(--line); margin-bottom: 2px;
 }
@@ -919,7 +970,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 
 .avatar {
   width: 38px; height: 38px; border-radius: 0; display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-mono), monospace; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em;
   color: var(--paper); flex-shrink: 0;
 }
 .avatar.role-admin { background: var(--accent); }
@@ -930,7 +981,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .member-info { flex: 1 1 160px; min-width: 0; }
 .member-name { font-weight: 700; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-email {
-  font-family: var(--font-mono), monospace; font-size: 0.72rem; color: var(--steel);
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
@@ -948,7 +999,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .member-actions details[open] { flex-basis: 100%; }
 
 .role-badge {
-  font-family: var(--font-mono), monospace; font-size: 0.58rem; letter-spacing: 0.08em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.08em;
   text-transform: uppercase; font-weight: 700; padding: 3px 10px; border-radius: 0;
   display: inline-flex; align-items: center; max-width: 100%; white-space: normal;
   /* Word-boundary wrapping only: overflow-wrap:anywhere broke one-word badges
@@ -962,7 +1013,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .role-badge.is-resident { color: var(--steel); background: var(--paper-3); border: 1px solid var(--line-strong); }
 
 .member-date {
-  font-family: var(--font-mono), monospace; font-size: 0.62rem; color: var(--steel);
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel);
   letter-spacing: 0.04em; white-space: nowrap;
 }
 
@@ -972,7 +1023,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 }
 .invite-panel-head {
   padding: 12px 18px; background: var(--ink); color: var(--paper);
-  font-family: var(--font-mono), monospace; font-size: 0.68rem; letter-spacing: 0.12em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.12em;
   text-transform: uppercase; display: flex; align-items: center; gap: 8px;
 }
 .invite-panel-body { padding: 18px; }
@@ -988,7 +1039,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .role-option input[type="radio"] { margin-top: 2px; accent-color: var(--accent); }
 .role-option .role-label { font-weight: 700; font-size: 0.88rem; }
 .role-option .role-desc {
-  font-size: 0.74rem; color: var(--steel); line-height: 1.4; margin-top: 2px;
+  font-size: 0.75rem; color: var(--steel); line-height: 1.4; margin-top: 2px;
 }
 
 /* ---------- cambios (change requests) ---------- */
@@ -1001,7 +1052,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
    color is never the only carrier. Reuses the same tokens as .role-badge
    (is-supervisor's yellow, --state-blocked's red) rather than new colors. */
 .severity-chip {
-  font-family: var(--font-mono), monospace; font-size: 0.6rem; letter-spacing: 0.06em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.06em;
   text-transform: uppercase; font-weight: 700; padding: 2px 8px; border-radius: 0;
   white-space: normal; display: inline-block; vertical-align: middle;
   max-width: 100%; line-height: 1.25; overflow-wrap: anywhere;
@@ -1014,35 +1065,36 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .cr-row:hover { background: var(--paper-2); }
 .cr-main { flex: 1; min-width: 0; }
 .cr-title { font-weight: 700; font-size: 0.92rem; display: block; overflow-wrap: anywhere; }
-.cr-meta { font-family: var(--font-mono), monospace; font-size: 0.64rem; color: var(--steel); margin-top: 3px; display: block; overflow-wrap: anywhere; }
-.cr-cost { font-family: var(--font-mono), monospace; font-size: 0.74rem; font-weight: 700; color: var(--accent-deep); white-space: nowrap; }
+.cr-meta { font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel); margin-top: 3px; display: block; overflow-wrap: anywhere; }
+.cr-cost { font-family: var(--font-mono), monospace; font-size: 0.75rem; font-weight: 700; color: var(--accent-deep); white-space: nowrap; }
 
 .cr-detail-head { display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; background: var(--ink); color: var(--paper); border-radius: var(--radius) var(--radius) 0 0; }
 .cr-field { padding: 11px 15px; border-bottom: 1px dashed var(--line); }
 .cr-field:last-child { border-bottom: none; }
 .cr-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 13px 15px; background: var(--paper-2); }
-.cr-detail .chip { display: inline-flex; align-items: center; font-size: 0.66rem; background: var(--paper-2); border: 1px solid var(--line-strong); padding: 3px 9px; border-radius: 0; margin: 2px 4px 2px 0; font-family: var(--font-mono), monospace; }
+.cr-detail .chip { display: inline-flex; align-items: center; font-size: 0.75rem; background: var(--paper-2); border: 1px solid var(--line-strong); padding: 3px 9px; border-radius: 0; margin: 2px 4px 2px 0; font-family: var(--font-mono), monospace; }
 
 .tag-line {
   display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 8px 32px;
 }
 .tag-line .chip {
-  font-family: var(--font-mono), monospace; font-size: 0.58rem; border: 1px solid var(--line);
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; border: 1px solid var(--line);
   border-radius: 0; padding: 2px 7px; color: var(--steel); background: var(--paper-2);
 }
 .tag-edit { display: grid; grid-template-columns: minmax(110px, 1fr) auto; gap: 5px; min-width: 190px; }
-.tag-edit .input { height: 28px; font-size: 0.68rem; padding: 5px 7px; }
-.tag-edit .btn { height: 28px; padding: 0 8px; font-size: 0.65rem; }
+.tag-edit .input { height: 28px; font-size: 0.75rem; padding: 5px 7px; }
+.tag-edit .btn { height: 28px; padding: 0 8px; font-size: 0.75rem; }
 
 .reply-quote {
   display: grid; gap: 3px; margin-bottom: 8px; padding: 8px 10px;
   box-shadow: inset 2px 0 0 var(--accent); background: var(--paper-2);
   border-radius: var(--radius-sm); color: var(--steel); font-size: 0.78rem;
 }
-.reply-quote .mono { font-size: 0.62rem; color: var(--ink-soft); }
+.reply-quote .mono { font-size: 0.75rem; color: var(--ink-soft); }
 
 .space-panel {
-  display: grid; grid-template-columns: minmax(180px, 230px) 1fr; gap: 18px;
+  display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); gap: 18px;
+  grid-template-areas: "spaces main" "bloques main"; grid-template-rows: auto 1fr;
   margin-top: 22px; border-top: 1px solid var(--line); padding-top: 22px;
 }
 .space-nav {
@@ -1050,7 +1102,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-2); padding: 10px;
 }
 .space-nav-title {
-  font-family: var(--font-mono), monospace; font-size: 0.62rem; color: var(--steel);
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel);
   letter-spacing: 0.1em; text-transform: uppercase; padding: 8px 6px 3px;
 }
 .space-block, .space-link {
@@ -1058,10 +1110,12 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; font-size: 0.82rem;
   min-width: 0; max-width: 100%; line-height: 1.3; overflow-wrap: anywhere;
 }
-.space-link { font-family: var(--font-mono), monospace; font-size: 0.68rem; }
+.space-link { font-family: var(--font-mono), monospace; font-size: 0.75rem; }
 .space-block, .space-link { transition: background 0.15s var(--ease), box-shadow 0.15s var(--ease); }
 .space-block:hover, .space-link:hover, .space-block.is-on, .space-link.is-on { background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.space-main { min-width: 0; }
+.space-spaces { grid-area: spaces; }
+.space-bloques { grid-area: bloques; }
+.space-main { grid-area: main; min-width: 0; }
 .space-head {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 14px;
 }
@@ -1070,7 +1124,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   min-width: 86px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; text-align: right;
 }
 .space-meter span { display: block; font-weight: 800; font-size: 1.1rem; }
-.space-meter small { display: block; color: var(--steel); font-size: 0.65rem; }
+.space-meter small { display: block; color: var(--steel); font-size: 0.75rem; }
 .media-groups, .indicator-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
 }
@@ -1078,14 +1132,17 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-2); padding: 12px;
 }
 .media-group-head {
-  font-family: var(--font-mono), monospace; font-size: 0.66rem; letter-spacing: 0.08em; color: var(--steel); margin-bottom: 8px;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.08em; color: var(--steel); margin-bottom: 8px;
+  text-transform: uppercase;
 }
 .media-group a { display: block; color: var(--accent-deep); text-decoration: none; font-size: 0.8rem; margin-top: 5px; overflow-wrap: anywhere; }
 .indicator-grid strong { display: block; font-size: 1.55rem; }
 .indicator-grid span { color: var(--steel); font-size: 0.78rem; }
 @media (max-width: 760px) {
-  .space-panel { grid-template-columns: 1fr; }
+  .space-panel { grid-template-columns: minmax(0, 1fr); grid-template-areas: "spaces" "main" "bloques"; grid-template-rows: auto; }
   .space-nav { position: static; }
+  .space-spaces { flex-direction: row; flex-wrap: wrap; }
+  .space-spaces .space-nav-title { width: 100%; }
 }
 @media (max-width: 600px) {
   .member-actions { padding-left: 0; }
@@ -1102,10 +1159,10 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .analitica-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-2); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
 .analitica-card .health-dot { margin-bottom: 4px; }
 .analitica-card strong { font-family: var(--font-stencil), var(--font-archivo), sans-serif; font-size: 1.55rem; }
-.analitica-card span { font-family: var(--font-mono), monospace; font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--steel); }
+.analitica-card span { font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--steel); }
 .analitica-row { display: flex; align-items: center; gap: 10px; }
 .analitica-row-name { font-size: 0.88rem; min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.analitica-pct { font-size: 0.72rem; color: var(--steel); min-width: 38px; text-align: right; flex-shrink: 0; }
+.analitica-pct { font-size: 0.75rem; color: var(--steel); min-width: 38px; text-align: right; flex-shrink: 0; }
 .analitica-tab { margin-top: 16px; min-width: 0; }
 .analitica-chart { margin: 20px 0; min-width: 0; }
 .analitica-chart svg { display: block; width: 100%; height: auto; max-width: 100%; }
@@ -1117,7 +1174,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   /* 3 viewBox units of 360 between bars, so labels sit under their bar. */
   column-gap: 0.833%;
   margin-top: 6px;
-  font-family: var(--font-mono), monospace; font-size: 0.62rem; color: var(--steel);
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel);
 }
 /* Vertical, reading bottom-up: "11 sept" fits under a 28px phone column. */
 .analitica-weekly-labels span {
@@ -1134,20 +1191,20 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .analitica-author-track i { display: block; height: 100%; background: var(--accent); }
 .analitica-chart-summary {
   font-family: var(--font-mono), monospace;
-  font-size: 0.74rem; letter-spacing: 0.02em;
+  font-size: 0.75rem; letter-spacing: 0.02em;
   color: var(--ink-soft); margin: 8px 0;
 }
 .analitica-data { margin-top: 6px; }
 .analitica-data summary {
   cursor: pointer;
   font-family: var(--font-mono), monospace;
-  font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--steel); display: flex; align-items: center;
 }
 .analitica-data summary:hover { color: var(--ink); }
 .analitica-data .dash-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 8px; }
 .analitica-data th, .analitica-alerts th {
-  font-family: var(--font-mono), monospace; font-size: 0.62rem;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem;
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--steel);
   text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line);
 }
@@ -1159,7 +1216,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .analitica-legend {
   list-style: none; padding: 0; margin: 10px 0 0;
   display: flex; flex-wrap: wrap; gap: 10px 14px;
-  font-family: var(--font-mono), monospace; font-size: 0.64rem;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem;
   letter-spacing: 0.04em; text-transform: uppercase; color: var(--steel);
 }
 .analitica-legend li { display: flex; align-items: center; gap: 6px; }
@@ -1171,13 +1228,13 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .analitica-bloque-body { min-width: 0; padding-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
 .analitica-bloque-activity {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  font-size: 0.72rem; color: var(--ink-soft);
+  font-size: 0.75rem; color: var(--ink-soft);
 }
 .analitica-partida-list { display: flex; flex-direction: column; gap: 6px; }
 .analitica-partidas-more summary {
   cursor: pointer;
   font-family: var(--font-mono), monospace;
-  font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--steel); display: flex; align-items: center;
 }
 .analitica-partidas-more summary:hover { color: var(--ink); }
@@ -1192,7 +1249,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 @media (max-width: 700px) {
   .lp-nav-links { gap: 10px; }
   .lp-nav-links .lp-anchor { display: none; }
-  .lp-nav-links .btn { padding: 0.42rem 0.7rem !important; font-size: 0.68rem !important; white-space: nowrap; }
+  .lp-nav-links .btn { padding: 0.42rem 0.7rem !important; font-size: 0.75rem !important; white-space: nowrap; }
   /* The landing appbar's min-content (brand + tag + lang + two commitments)
      exceeds a phone viewport on one row; it becomes two — brand row, action
      row — instead of forcing the whole page into horizontal scroll. */
@@ -1210,12 +1267,12 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
   border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 8px;
 }
-.lp-sec-index { font-family: var(--font-mono), monospace; font-size: 0.72rem; letter-spacing: 0.14em; color: var(--steel); white-space: nowrap; }
+.lp-sec-index { font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.14em; color: var(--steel); white-space: nowrap; }
 @media (max-width: 640px) { .lp-sec-index { display: none; } }
 
 .lp-flow { background: var(--ink); color: var(--paper); border-radius: var(--radius); padding: clamp(36px, 5vw, 64px); margin-top: 40px; }
 .lp-flow .lp-flow-kicker {
-  font-family: var(--font-mono), monospace; font-size: 0.72rem; letter-spacing: 0.16em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.16em;
   text-transform: uppercase; color: color-mix(in srgb, var(--paper) 74%, transparent);
 }
 .lp-flow-title { font-weight: 800; font-size: clamp(1.6rem, 3.2vw, 2.6rem); letter-spacing: -0.025em; line-height: 1.15; margin: 14px 0 44px; max-width: 24ch; }
@@ -1224,7 +1281,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   flex: 1; min-width: 170px; padding: 22px 20px; margin-right: -1px; position: relative;
   border: 1px solid color-mix(in srgb, var(--paper) 18%, transparent); border-radius: var(--radius-sm);
 }
-.lp-node .lp-step { font-family: var(--font-mono), monospace; font-size: 0.7rem; letter-spacing: 0.14em; color: color-mix(in srgb, var(--paper) 78%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
+.lp-node .lp-step { font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.14em; color: color-mix(in srgb, var(--paper) 78%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
 .lp-node h3 { font-weight: 700; font-size: 1.15rem; margin: 12px 0 6px; letter-spacing: -0.01em; }
 .lp-node p { font-size: 0.84rem; color: color-mix(in srgb, var(--paper) 78%, transparent); line-height: 1.5; }
 .lp-node .lp-arrow { position: absolute; right: -11px; top: 50%; transform: translateY(-50%); color: var(--accent); z-index: 2; background: var(--ink); padding: 2px 0; }
@@ -1248,17 +1305,6 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   .lp-stats { grid-template-columns: 1fr; }
   .lp-stat { border-right: none; border-bottom: 1px solid var(--line); }
   .lp-stat:last-child { border-bottom: none; }
-}
-
-/* ---------- sync chip (offline queue indicator) ---------- */
-.sync-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  border: 1px solid var(--line-strong); border-radius: 0; padding: 3px 10px;
-  animation: slide-in 0.25s var(--ease);
-}
-.sync-chip::before {
-  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
-  animation: working 1.4s ease-in-out infinite;
 }
 
 /* ---------- capture notice (composer: on this phone → sealed / failed) ---------- */
@@ -1295,7 +1341,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   .dash-table td::before {
     content: attr(data-label);
     display: block; font-family: var(--font-mono), monospace;
-    font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase;
+    font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase;
     color: var(--steel);
   }
 }
@@ -1306,7 +1352,8 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
    suppression), which shipped desktop-invisible filters the first time. */
 .filters-sheet > .filters-sheet-summary { display: none; }
 .filters-sheet > .filters-sheet-body { display: block; }
-.filters-sheet > .filters-sheet-body > form { display: flex; }
+.filters-sheet > .filters-sheet-body > form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: end; }
+.filters-sheet .filters-search { flex: 1 1 220px; }
 .filters-sheet > .filters-sheet-body > form .input { width: auto; }
 @media (max-width: 640px) {
   .filters-sheet {
@@ -1316,12 +1363,13 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   .filters-sheet > .filters-sheet-summary {
     display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 14px;
     cursor: pointer; background: none; border: none; text-align: left; color: var(--ink-soft);
-    font-family: var(--font-mono), monospace; font-size: 0.68rem;
+    font-family: var(--font-mono), monospace; font-size: 0.75rem;
     font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   }
   .filters-sheet > .filters-sheet-body { display: none; }
   .filters-sheet > .filters-sheet-body.is-open { display: block; padding: 0 14px 14px; }
-  .filters-sheet > .filters-sheet-body > form { flex-direction: column; align-items: stretch; }
+  .filters-sheet > .filters-sheet-body > form { flex-direction: column; flex-wrap: nowrap; align-items: stretch; margin-bottom: 0; }
+  .filters-sheet .filters-search { flex: none; }
   .filters-sheet > .filters-sheet-body > form .input { width: 100%; }
 }
 
@@ -1332,7 +1380,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 .lp-night {
   --paper: #1E2328; --paper-2: #2A3138; --paper-3: #343C44;
   --ink: #F2F1EC; --ink-soft: #C9CCC9; --steel: #A0AAB1;
-  --accent: #C34E2D; --accent-deep: #C24A2A;
+  --accent: #C34E2D; --accent-deep: #C24A2A; --accent-text: #ff906d;
   --line: rgba(242, 241, 236, 0.14); --line-strong: rgba(242, 241, 236, 0.30);
   --grid: rgba(242, 241, 236, 0.035);
   --shadow-soft: 2px 2px 0 rgba(0, 0, 0, 0.30);
@@ -1351,13 +1399,13 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 }
 .lp-plate { padding: 18px 20px 20px; position: relative; box-shadow: var(--shadow-card); }
 .lp-plate-step {
-  font-family: var(--font-mono), monospace; font-size: 0.66rem; letter-spacing: 0.14em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.14em;
   text-transform: uppercase; display: block; margin-bottom: 14px;
 }
 .lp-plate dl { margin: 0; display: flex; flex-direction: column; gap: 10px; }
-.lp-plate dl div { display: flex; justify-content: space-between; gap: 12px; }
+.lp-plate dl div { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .lp-plate dt {
-  font-family: var(--font-mono), monospace; font-size: 0.64rem; letter-spacing: 0.1em;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.1em;
   text-transform: uppercase; color: var(--steel); flex-shrink: 0;
 }
 .lp-plate dd { margin: 0; font-family: var(--font-mono), monospace; font-size: 0.78rem; text-align: right; overflow-wrap: anywhere; }
@@ -1370,15 +1418,32 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
 /* The 6px rust band is the stamp; its small type stays ink. */
 .lp-plate--stamp .lp-plate-step { color: var(--ink); }
 .lp-plate--stamp .lp-hash { color: var(--ink); }
+/* The sample seal is a button. Hover never reveals the hash; a tap or Enter does. */
+.lp-seal { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; width: fit-content; max-width: 100%; }
+.lp-seal-chip {
+  display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px;
+  cursor: pointer; max-width: 100%;
+  border: 1px solid currentColor; padding: 6px 8px;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.06em;
+  text-transform: uppercase; line-height: 1.3; text-align: right;
+  color: inherit; background: transparent;
+}
+.lp-seal-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) { .lp-seal-chip { min-width: 44px; min-height: 44px; } }
+.lp-seal .lp-hash { margin-top: 6px; text-align: right; }
+.lp-seal .lp-hash[hidden] { display: none; }
 /* 03 — sealed: the full chalk plane (concluded) mark. The record takes the light. */
 .lp-plate--sealed { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
 .lp-plate--sealed .lp-plate-step { color: color-mix(in srgb, var(--paper) 72%, var(--ink)); }
-.lp-plate--sealed dt { color: color-mix(in srgb, var(--paper) 55%, var(--ink)); }
-.lp-plate--sealed .lp-hash { color: var(--accent-deep); }
+/* The 55% mix resolved to #7d8080 on the chalk plane, 3.52:1. #5f6262 is 5.45:1. */
+.lp-plate--sealed dt { color: #5f6262; }
+/* --accent-deep (#c24a2a) is a fill. As small text on this plane it is 4.31:1.
+   The day text token clears 4.5:1. */
+.lp-plate--sealed .lp-hash { color: #922a0c; }
 .lp-seal-mark {
   display: inline-block; margin-top: 16px; padding: 4px 10px;
-  border: 1px solid var(--accent-deep); color: var(--accent-deep);
-  font-family: var(--font-mono), monospace; font-size: 0.62rem;
+  border: 1px solid #922a0c; color: #922a0c;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem;
   letter-spacing: 0.12em; text-transform: uppercase;
 }
 .lp-strip-joint { align-self: center; color: var(--steel); font-size: 1.3rem; user-select: none; }
@@ -1394,13 +1459,6 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
   background-size: cover; background-position: center 30%;
   border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong);
 }
-
-/* Capabilities as numbered planes. */
-.lp-caps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-.lp-cap { background: var(--paper-2); border: 1px solid var(--line); box-shadow: var(--shadow-soft); padding: 26px 24px 28px; }
-.lp-cap-num { font-family: var(--font-stencil), var(--font-archivo), sans-serif; font-size: 1.5rem; color: var(--steel); }
-.lp-cap h3 { font-family: var(--font-archivo), sans-serif; font-stretch: 86%; text-transform: uppercase; font-weight: 800; font-size: 1.1rem; letter-spacing: 0.02em; margin: 14px 0 8px; }
-.lp-cap p { color: var(--ink-soft); font-size: 0.94rem; line-height: 1.55; margin: 0; max-width: 34ch; }
 
 /* The page's one authored moment: the registro writes, stamps, and seals.
    Plates enter in narrative order; the seal mark lands last with the stamp
@@ -1427,10 +1485,23 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); backg
    diluting the strip (reviewer: keep the strip undiluted). */
 .lp-strip { position: relative; }
 .lp-sample {
-  position: absolute; top: -22px; right: 0;
-  font-family: var(--font-mono), monospace; font-size: 0.6rem; letter-spacing: 0.14em;
+  position: absolute; bottom: calc(100% + 4px); right: 0;
+  font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--steel); border: 1px solid var(--line); padding: 2px 7px;
 }
 /* Advisor credit: one quiet plate, name as proof, no invented quote. */
 .lp-advisor { border-top: 1px solid var(--line); padding-top: 26px; text-align: center; }
 .lp-advisor p { margin: 8px 0 0; color: var(--ink-soft); font-size: 1rem; }
+
+/* Location state on record forms, and the chip on a saved entry. */
+.gps-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.84rem; color: var(--ink-soft); }
+.gps-status > svg { flex-shrink: 0; }
+.gps-status > span { flex: 1 1 0; min-width: 12rem; }
+.gps-status.is-ready { color: var(--state-active); }
+.gps-status.is-missing { color: var(--state-blocked); }
+.gps-status-retry { min-height: 44px; }
+.gps-confirm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--state-blocked); background: var(--state-blocked-bg); border-radius: var(--radius-sm); }
+.gps-confirm p { flex: 1 1 220px; margin: 0; }
+.gps-confirm .btn { min-height: 44px; }
+.location-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-family: var(--font-mono), monospace; font-size: 12px; color: var(--ink-soft); }
+.location-chip.is-missing { border-color: var(--state-blocked); background: var(--state-blocked-bg); color: var(--state-blocked); }

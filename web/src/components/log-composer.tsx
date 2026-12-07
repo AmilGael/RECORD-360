@@ -1,14 +1,21 @@
 "use client";
-import { useEffect, useRef, useState, useId } from "react";
+import { ALLOWED, attachmentKindForType } from "@/lib/storage/upload-types";
+import { FileField } from "@/components/file-field";
+import { useEffect, useRef, useState, useId, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mic } from "@/components/icons";
+import { Camera, FileText, Mic, Trash, Video } from "@/components/icons";
 import { IndexedDbQueue } from "@/lib/offline/queue";
 import type { QueuedRegistro } from "@/lib/offline/types";
+import { SYNC_PROGRESS_EVENT } from "@/lib/offline/sync-events";
 import { SYNC_ACCEPTED_EVENT, nextCaptureState, syncErrorText, type CaptureState, type SyncErrorLabels } from "@/lib/offline/capture-status";
 import type { Lang } from "@/i18n/dictionaries";
 import { classifyDictationError, mergeTranscript } from "@/lib/dictation";
+import { LocaleDateTimeInput } from "@/components/locale-date-input";
 import { datetimeLocalToIso, useDatetimeLocalMin } from "@/lib/time/local-input";
+import { SealChip } from "@/components/seal-chip";
+import { GpsStatus, type GpsCopy } from "@/components/gps-status";
+import { useGpsFix } from "@/components/use-gps-fix";
 
 // Minimal structural type for the Web Speech API recogniser — avoids `any`.
 type SpeechRecognitionLike = {
@@ -28,17 +35,22 @@ type WindowWithSpeech = {
 
 type ComposerT = {
   placeholder: string;
-  gps: string;
-  gpsOk: string;
-  gpsLoading: string;
+  noteLabel: string;
   submit: string;
+  attach: string;
   sending: string;
   error: string;
   category: string;
   noCategory: string;
   location: string;
+  locationLabel: string;
   reminder?: string;
-  dictate?: string;
+  captureVoice: string;
+  capturePhoto: string;
+  captureVideo: string;
+  captureNote: string;
+  removeAttachment: string;
+  unsupportedAttachments: string;
   listening?: string;
   dictateUnsupported?: string;
   dictateErrorPermission?: string;
@@ -65,22 +77,58 @@ function emitQueueChanged() {
   window.dispatchEvent(new Event("raphl:queue-changed"));
 }
 
+function AttachmentPreview({ file, removeLabel, disabled, onRemove }: {
+  file: File;
+  removeLabel: string;
+  disabled: boolean;
+  onRemove: () => void;
+}) {
+  const media = useRef<HTMLImageElement | HTMLVideoElement | null>(null);
+  const bindMedia = (el: HTMLImageElement | HTMLVideoElement | null) => { media.current = el; };
+  useEffect(() => {
+    if (!media.current) return;
+    const url = URL.createObjectURL(file);
+    media.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  return (
+    <li className="capture-attachment">
+      {file.type.startsWith("image/") && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img ref={bindMedia} alt="" />
+      )}
+      {file.type.startsWith("video/") && <video ref={bindMedia} muted playsInline preload="auto" />}
+      <span>{file.name}</span>
+      <button type="button" className="btn btn-ghost" aria-label={`${removeLabel} (${file.name})`} disabled={disabled} onClick={onRemove}>
+        <Trash size={16} />
+      </button>
+    </li>
+  );
+}
+
 export function LogComposer({
-  partidaId, t, syncErrors, locations, correction, reply, lang,
+  partidaId, t, gpsCopy, syncErrors, locations, correction, reply, lang,
 }: {
   partidaId: string;
   t: ComposerT;
+  gpsCopy: GpsCopy;
   syncErrors: SyncErrorLabels;
   locations: string[];
-  correction?: { id: string; label: string; cancelLabel: string; notice: string } | null;
-  reply?: { id: string; label: string; cancelLabel: string; notice: string } | null;
+  correction?: TargetEntry | null;
+  reply?: TargetEntry | null;
   lang?: Lang;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
+  const [attachments, setAttachments] = useState<{ id: string; file: File }[]>([]);
   const router = useRouter();
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const gps = useGpsFix();
+  const coords = gps.coords;
+  // Asked once the user submits with no fix; the next submit may go without.
+  const [askNoLocation, setAskNoLocation] = useState(false);
+  const allowNoLocation = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [capture, setCapture] = useState<{ id: string; state: CaptureState } | null>(null);
@@ -103,14 +151,6 @@ export function LogComposer({
       recRef.current?.stop();
       recRef.current = null;
     };
-  }, []);
-
-  useEffect(() => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => setCoords(null),
-    );
   }, []);
 
   useEffect(() => {
@@ -141,10 +181,10 @@ export function LogComposer({
       }).catch(() => {});
     };
     check();
-    window.addEventListener("raphl:sync-progress", check);
+    window.addEventListener(SYNC_PROGRESS_EVENT, check);
     window.addEventListener("raphl:queue-changed", check);
     return () => {
-      window.removeEventListener("raphl:sync-progress", check);
+      window.removeEventListener(SYNC_PROGRESS_EVENT, check);
       window.removeEventListener("raphl:queue-changed", check);
     };
   }, [captureId]);
@@ -164,11 +204,18 @@ export function LogComposer({
     if (!form) return;
     const fd = new FormData(form);
     const text = String(fd.get("text") ?? "").trim() || null;
-    const files = (fd.getAll("photos").filter((f): f is File => f instanceof File)).filter((f) => f.size > 0);
+    const files = attachments.map(({ file }) => file);
     if (!text && files.length === 0) {
       setError(t.error);
       return;
     }
+    if (!coords && !allowNoLocation.current) {
+      gps.start();
+      setAskNoLocation(true);
+      return;
+    }
+    allowNoLocation.current = false;
+    setAskNoLocation(false);
     const item: QueuedRegistro = {
       id: crypto.randomUUID(),
       partidaId,
@@ -189,6 +236,8 @@ export function LogComposer({
     try {
       await getQueue().enqueue(item);
       form.reset();
+      setAttachments([]);
+      gps.reset();
       setCapture({ id: item.id, state: { kind: "on-device" } });
       // OfflineProvider syncs on this event and refreshes the feed only once
       // the server has accepted the item.
@@ -199,6 +248,19 @@ export function LogComposer({
     } finally {
       setPending(false);
     }
+  }
+
+  function addAttachments(event: ChangeEvent<HTMLInputElement>, scrollToComposer = false) {
+    const files = Array.from(event.currentTarget.files ?? []).filter((file) => file.size > 0);
+    if (!files.length) return;
+    event.currentTarget.value = "";
+    const rejected = files.filter((file) => !attachmentKindForType(file.type));
+    const accepted = files.filter((file) => attachmentKindForType(file.type));
+    setError(rejected.length
+      ? t.unsupportedAttachments.replace("{files}", rejected.map((file) => file.name).join(", "))
+      : null);
+    setAttachments((current) => [...current, ...accepted.map((file) => ({ id: crypto.randomUUID(), file }))]);
+    if (scrollToComposer) formRef.current?.scrollIntoView({ block: "start" });
   }
 
   function dictationErrorMessage(kind: ReturnType<typeof classifyDictationError>): string {
@@ -258,20 +320,50 @@ export function LogComposer({
   }
 
   return (
-    <form id="composer" ref={formRef} onSubmit={handleSubmit} className="card" style={{ padding: 16, marginBottom: 28 }}>
-      {correction && (
-        <div className="mono" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--paper-2)", border: "1px solid var(--line)", borderRadius: "var(--radius-sm)", padding: "8px 10px", fontSize: "0.7rem", marginBottom: 10 }}>
-          <span>{correction.notice} {correction.label}</span>
-          <Link href={`/app/partidas/${partidaId}`} style={{ color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>{correction.cancelLabel}</Link>
-        </div>
+    <form id="composer" ref={formRef} onSubmit={handleSubmit} {...gps.startProps} className="card" style={{ padding: 16, marginBottom: 28 }}>
+      <div className="partida-capture-bar">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={!speechSupported}
+          title={speechSupported ? undefined : t.dictateUnsupported}
+          aria-pressed={listening}
+          onClick={() => {
+            formRef.current?.scrollIntoView({ block: "start" });
+            toggleDictation();
+          }}
+        >
+          <Mic size={18} />
+          {t.captureVoice}
+        </button>
+        <FileField name="capturePhoto" accept="image/*" capture="environment" label={t.capturePhoto} icon={<Camera size={18} />} disabled={pending} onChange={(event) => addAttachments(event, true)} />
+        <FileField name="captureVideo" accept="video/*" capture="environment" label={t.captureVideo} icon={<Video size={18} />} disabled={pending} onChange={(event) => addAttachments(event, true)} />
+        <button type="button" className="btn btn-ghost" onClick={() => textRef.current?.focus()}>
+          <FileText size={18} />
+          {t.captureNote}
+        </button>
+      </div>
+      {listening && <p role="status" className="text-steel">{t.listening}</p>}
+      {!speechSupported && <p className="mono text-steel capture-dictation-hint">{t.dictateUnsupported}</p>}
+      {correction && <TargetBanner target={correction} href={`/app/partidas/${partidaId}`} />}
+      {reply && <TargetBanner target={reply} href={`/app/partidas/${partidaId}`} />}
+      <div className="form-group" style={{ marginBottom: 10 }}>
+        <label className="form-label" htmlFor={`note-${partidaId}`}>{t.noteLabel}</label>
+        <textarea ref={textRef} id={`note-${partidaId}`} name="text" placeholder={t.placeholder} rows={3} className="input" style={{ resize: "vertical" }} />
+      </div>
+      {attachments.length > 0 && (
+        <ul className="capture-attachments">
+          {attachments.map(({ id, file }) => (
+            <AttachmentPreview
+              key={id}
+              file={file}
+              removeLabel={t.removeAttachment}
+              disabled={pending}
+              onRemove={() => setAttachments((current) => current.filter((entry) => entry.id !== id))}
+            />
+          ))}
+        </ul>
       )}
-      {reply && (
-        <div className="mono" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--paper-2)", border: "1px solid var(--line)", borderRadius: "var(--radius-sm)", padding: "8px 10px", fontSize: "0.7rem", marginBottom: 10 }}>
-          <span>{reply.notice} {reply.label}</span>
-          <Link href={`/app/partidas/${partidaId}`} style={{ color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>{reply.cancelLabel}</Link>
-        </div>
-      )}
-      <textarea ref={textRef} name="text" placeholder={t.placeholder} rows={3} className="input" style={{ marginBottom: 10, resize: "vertical" }} />
       {error && (
         <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text, var(--accent-deep))", padding: "8px 11px", borderRadius: "var(--radius-sm)", fontSize: "0.84rem", marginBottom: 10 }}>
           {error}
@@ -294,42 +386,78 @@ export function LogComposer({
           {dictationError}
         </p>
       )}
+      <GpsStatus state={gps.state} t={gpsCopy} onRetry={gps.acquire} />
+      {askNoLocation && !coords && (
+        <div role="alert" className="gps-confirm">
+          <p>{gpsCopy.confirm}</p>
+          <button
+            type="button"
+            className="btn btn-ink"
+            onClick={() => {
+              allowNoLocation.current = true;
+              formRef.current?.requestSubmit();
+              allowNoLocation.current = false;
+            }}
+          >
+            {gpsCopy.saveWithout}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setAskNoLocation(false)}>{gpsCopy.cancel}</button>
+        </div>
+      )}
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <select name="category" className="input" defaultValue="" style={{ width: "auto" }} aria-label={t.category}>
-          <option value="">{t.noCategory}</option>
-          {Object.entries(t.categories).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-        <input name="location" list={listId} placeholder={t.location} className="input" style={{ maxWidth: 240 }} />
+        <label className="form-group" style={{ margin: 0 }}>
+          <span className="form-label">{t.category}</span>
+          <select name="category" className="input" defaultValue="" style={{ width: "auto" }}>
+            <option value="">{t.noCategory}</option>
+            {Object.entries(t.categories).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="form-group composer-location" style={{ margin: 0 }}>
+          <span className="form-label">{t.locationLabel}</span>
+          <input name="location" list={listId} placeholder={t.location} className="input" />
+        </label>
         <datalist id={listId}>
           {locations.map((l) => <option key={l} value={l} />)}
         </datalist>
-        <label className="mono text-steel" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.68rem" }}>
-          {t.reminder ?? "Reminder"}
-        <input type="datetime-local" name="reminderDueAt" min={reminderMin} className="input" style={{ width: 190 }} />
-        </label>
-        <button
-          type="button"
-          onClick={toggleDictation}
-          disabled={!speechSupported}
-          title={!speechSupported ? (t.dictateUnsupported ?? "Dictation not supported") : undefined}
-          className="btn btn-ghost"
-          aria-label={!speechSupported ? (t.dictateUnsupported ?? "Dictation not supported") : listening ? (t.listening ?? "Listening…") : (t.dictate ?? "Dictate")}
-          style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
-        >
-          <Mic size={14} />
-          {listening ? (t.listening ?? "Listening…") : (t.dictate ?? "Dictate")}
-        </button>
-        {!speechSupported && (
-          <span className="mono text-steel" style={{ fontSize: "0.66rem" }}>{t.dictateUnsupported ?? "Dictation not supported"}</span>
-        )}
-        <input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/webm" style={{ maxWidth: 220 }} />
-        <span className="mono text-steel" style={{ fontSize: "0.72rem" }}>{coords ? t.gpsOk : t.gps}</span>
-        <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-ink" style={{ marginLeft: "auto" }}>
+        <div className="mono text-steel composer-reminder">
+          <label htmlFor={`reminder-${partidaId}`}>{t.reminder ?? "Reminder"}</label>
+          <LocaleDateTimeInput
+            id={`reminder-${partidaId}`}
+            name="reminderDueAt"
+            lang={lang ?? "es"}
+            min={reminderMin}
+            futureMessage={syncErrors.reminder_future}
+            className="input"
+          />
+        </div>
+        <FileField name="photos" multiple accept={Object.keys(ALLOWED).join(",")} label={t.attach} disabled={pending} onChange={(event) => addAttachments(event)} />
+        <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-accent" style={{ marginLeft: "auto" }}>
           {pending ? t.sending : <>{t.submit} <span className="arrow">→</span></>}
         </button>
       </div>
     </form>
+  );
+}
+
+type TargetEntry = {
+  id: string; notice: string; cancelLabel: string;
+  /** When the entry was sealed, then the start of its text. */
+  label: string; snippet: string;
+  hash: string; sealWord: string;
+};
+
+/** Which entry this note corrects or answers, with its seal. */
+function TargetBanner({ target, href }: { target: TargetEntry; href: string }) {
+  return (
+    <div className="mono composer-target">
+      <span className="composer-target-body">
+        {target.notice} {target.label}
+        <span className="composer-target-text">{target.snippet}</span>
+        <SealChip app label={target.sealWord} hash={target.hash} />
+      </span>
+      <Link href={href}>{target.cancelLabel}</Link>
+    </div>
   );
 }

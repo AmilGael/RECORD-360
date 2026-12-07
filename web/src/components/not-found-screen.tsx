@@ -5,8 +5,10 @@ import { getDict } from "@/i18n/server";
 export async function NotFoundScreen({ scope }: { scope: "site" | "app" }) {
   const { t } = await getDict();
   const T = t.errors;
+  // Site screens stand alone. App screens render inside the shell's own main.
+  const Wrapper = scope === "site" ? "main" : "div";
   return (
-    <div
+    <Wrapper
       className={scope === "site" ? "grid-bg" : undefined}
       style={{ minHeight: scope === "site" ? "100vh" : undefined, display: "grid", placeItems: "center", padding: "28px 16px" }}
     >
@@ -16,6 +18,6 @@ export async function NotFoundScreen({ scope }: { scope: "site" | "app" }) {
         <p className="text-steel" style={{ marginBottom: 16 }}>{T.notFoundBody}</p>
         <Link href={scope === "app" ? "/app" : "/"} className="btn btn-ghost">{scope === "app" ? T.backToApp : T.home}</Link>
       </div>
-    </div>
+    </Wrapper>
   );
 }

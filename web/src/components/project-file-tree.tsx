@@ -5,6 +5,7 @@ import { BloqueLabel } from "@/components/bloque-label";
 import { NewPartidaSheet } from "@/components/new-record-sheets";
 import { PartidaFilterBar, type PartidaFacets } from "@/components/partida-filter-bar";
 import { PartidaCardGrid } from "@/components/partida-card-grid";
+import { EmptyState } from "@/components/empty-state";
 import { applyPartidaNameFilter, shouldAdoptUrlQuery } from "@/lib/project/partida-filter";
 import { partidaCardModel } from "@/lib/partida/card-model";
 import type { Lang } from "@/i18n/dictionaries";
@@ -15,6 +16,7 @@ export type PartidaTreeRow = {
   progressPct: number;
   segmentId?: string | null;
   completedAt?: string | null;
+  dueDate?: string | null;
   tags?: { tag: { name: string } }[];
   lastActivityAt?: string | null;
   recordCount?: number;
@@ -24,13 +26,15 @@ type TreeT = {
   ungrouped: string; newPartida: string; add: string;
   segmentPlaceholder: string; newSegment: string; addSegment: string;
   rename: string; save: string; move: string; moveTo: string;
-  searchPartidas: string; allBlocks: string; filter: string; clear: string; noResults: string; empty: string;
+  searchPartidas: string; allBlocks: string; filter: string; clear: string; optional: string; noResults: string;
   facetTags: string; facetProgress: string; facetProgressMin: string; facetProgressMax: string;
-  facetOpenCambios: string; facetCreated: string;
+  facetOpenCambios: string; facetCreated: string; facetCreatedFrom: string; facetCreatedTo: string;
   blockClosedNoCreate: string;
+  emptyBlockTitle: string; emptyBlockHint: string; emptyBlockViewerHint: string; emptyBlockBack: string;
   concluded: string; aging7: string; aging14: string; noActivity: string;
   recordsOne: string; recordsMany: string; statusNotStarted: string; statusInProgress: string;
   newPartidaButton: string; close: string;
+  dueDateLabel: string; dueLabel: string; overdue: string;
 };
 
 type ActiveBlock = { id: string; name: string; closedAt: Date | string | null } | null;
@@ -46,7 +50,7 @@ type FilterState = { q: string; block: string; tags: string[]; progressMin: numb
  * into the URL (replaceState, no navigation) for sharing and reloads.
  */
 export function ProjectFileTree({
-  projectId, segments, ungrouped, selectedId, isAdmin, filters, facets, activeBlock, lang, t, onSelect,
+  projectId, segments, ungrouped, selectedId, isAdmin, filters, facets, activeBlock, lang, nowMs, t, onSelect,
 }: {
   projectId: string;
   segments: { id: string; name: string; partidas: PartidaTreeRow[] }[];
@@ -57,6 +61,8 @@ export function ProjectFileTree({
   facets: PartidaFacets;
   activeBlock: ActiveBlock;
   lang: Lang;
+  /** Server clock for relative times and overdue. A client `new Date()` would disagree on hydration. */
+  nowMs: number;
   t: TreeT;
   onSelect: (id: string) => void;
 }) {
@@ -90,7 +96,7 @@ export function ProjectFileTree({
     return () => window.clearTimeout(id);
   }, [q]);
 
-  const now = new Date();
+  const now = new Date(nowMs);
   const toCard = (row: PartidaTreeRow, blockName: string) => partidaCardModel(row, {
     lang, now, blockName,
     recordCount: row.recordCount ?? 0,
@@ -100,6 +106,23 @@ export function ProjectFileTree({
     ...named.segments.flatMap((s) => s.partidas.map((row) => toCard(row, s.name))),
     ...named.ungrouped.map((row) => toCard(row, t.ungrouped)),
   ];
+
+  // With nothing in the bloque yet, "Nueva partida" moves into the empty state,
+  // so there is still only one of it.
+  const isEmpty = filters.scopeTotal === 0;
+  const closed = Boolean(activeBlock?.closedAt);
+  const canCreate = isAdmin && !closed;
+  // WS4C: creation always targets the active block implicitly — no free-typed
+  // segment name and no "create another block" control here (block creation
+  // stays at the project overview level, via BloqueCards' own sheet).
+  const newPartida = (
+    <NewPartidaSheet
+      projectId={projectId}
+      segmentName={activeBlock?.name ?? null}
+      lang={lang}
+      t={{ newPartidaButton: t.newPartidaButton, newPartida: t.newPartida, add: t.add, close: t.close, dueDateLabel: t.dueDateLabel }}
+    />
+  );
 
   return (
     <div className="tree">
@@ -114,6 +137,7 @@ export function ProjectFileTree({
         onClear={() => { lastWritten.current = ""; setQ(""); }}
         hasFilters={named.hasFilters}
         facets={facets}
+        lang={lang}
         t={t}
       />
       {(activeBlock || isAdmin) && (
@@ -122,34 +146,33 @@ export function ProjectFileTree({
           {isAdmin && (
             <div className="partida-grid-actions">
               {activeBlock && <RenameSegmentForm segmentId={activeBlock.id} currentName={activeBlock.name} t={t} />}
-              {activeBlock?.closedAt ? (
-                <p className="text-steel" style={{ fontSize: "0.8rem", margin: 0 }}>{t.blockClosedNoCreate}</p>
-              ) : (
-                // WS4C: creation always targets the active block implicitly — no
-                // free-typed segment name and no "create another block" control
-                // here (block creation stays at the project overview level, via
-                // BloqueCards' own Nuevo bloque sheet).
-                <NewPartidaSheet
-                  projectId={projectId}
-                  segmentName={activeBlock?.name ?? null}
-                  t={{ newPartidaButton: t.newPartidaButton, newPartida: t.newPartida, add: t.add, close: t.close }}
-                />
-              )}
+              {closed
+                ? !isEmpty && <p className="text-steel" style={{ fontSize: "0.8rem", margin: 0 }}>{t.blockClosedNoCreate}</p>
+                : !isEmpty && newPartida}
             </div>
           )}
         </div>
       )}
-      <PartidaCardGrid
-        cards={cards}
-        selectedId={selectedId}
-        onSelect={onSelect}
-        emptyLabel={filters.scopeTotal === 0 ? t.empty : t.noResults}
-        t={{
-          recordsOne: t.recordsOne, recordsMany: t.recordsMany, noActivity: t.noActivity,
-          statusNotStarted: t.statusNotStarted, statusInProgress: t.statusInProgress, statusConcluded: t.concluded,
-          aging7: t.aging7, aging14: t.aging14,
-        }}
-      />
+      {isEmpty ? (
+        <EmptyState
+          title={t.emptyBlockTitle}
+          hint={closed ? t.blockClosedNoCreate : canCreate ? t.emptyBlockHint : t.emptyBlockViewerHint}
+          action={canCreate ? newPartida : { href: `/app/projects/${projectId}`, label: t.emptyBlockBack }}
+        />
+      ) : (
+        <PartidaCardGrid
+          cards={cards}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          emptyLabel={t.noResults}
+          t={{
+            recordsOne: t.recordsOne, recordsMany: t.recordsMany, noActivity: t.noActivity,
+            statusNotStarted: t.statusNotStarted, statusInProgress: t.statusInProgress, statusConcluded: t.concluded,
+            aging7: t.aging7, aging14: t.aging14,
+            dueLabel: t.dueLabel, overdue: t.overdue,
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { requireFreshSession } from "@/lib/auth/session";
 import { missingSealResponse, parseRangeParam, sanitizeFilename } from "@/lib/report/params";
 import { loadCompanySealPng } from "@/lib/report/seal";
 import { getDict } from "@/i18n/server";
+import { zonedDate } from "@/lib/time/zone";
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -28,11 +29,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     // R3 WS11: company seal on every page. Scoped to the CALLER's own tenant
     // (user.companyId) — never the target project's, though they coincide
     // here since assembleReportData already access-checked the project.
+    const { lang, t } = await getDict();
     const sealPng = await loadCompanySealPng(user.companyId);
-    if (!sealPng) return missingSealResponse();
-
-    const pdf = await buildReportPdf({ data, generatedBy: user.name, sealPng });
-    const filename = `${sanitizeFilename(data.project.name)}-reporte-${new Date().toISOString().slice(0, 10)}.pdf`;
+    if (!sealPng) return missingSealResponse(t.informes.noSealNotice);
+    const pdf = await buildReportPdf({ data, lang, generatedBy: user.name, sealPng });
+    const filename = `${sanitizeFilename(data.project.name)}-${t.pdf.fileReport}-${zonedDate(new Date())}.pdf`;
     return new Response(new Uint8Array(pdf), {
       status: 200,
       headers: {

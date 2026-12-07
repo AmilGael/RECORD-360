@@ -4,6 +4,7 @@
 // actually concluded (lifecycle state), never inferred from hitting 100% by
 // itself, and yellow/red are reserved for request severity elsewhere in the
 // app (see cambios-list / cambios detail).
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { BloqueLabel } from "@/components/bloque-label";
 import { EntriesByAuthorChart } from "@/components/analitica/entries-by-author";
@@ -11,7 +12,7 @@ import { PartidaStatusChart, StatusStack } from "@/components/analitica/partida-
 import { WeeklyActivityChart } from "@/components/analitica/weekly-activity";
 import type { AuthorCount, OpenAlert, ProjectAnalytics } from "@/lib/analytics/project";
 import { formatTimestamp } from "@/lib/format/datetime";
-import { activityAging } from "@/lib/partida/aging";
+import { bloqueAging } from "@/lib/partida/aging";
 import { projectProgress } from "@/lib/project/progress";
 import type { Dict, Lang } from "@/i18n/dictionaries";
 
@@ -96,7 +97,7 @@ function BloquePlate({
   t: AnaliticaT;
   lang: Lang;
 }) {
-  const aging = activityAging(lastAt?.toISOString() ?? null);
+  const aging = bloqueAging(lastAt?.toISOString() ?? null, { closed, partidas });
   return (
     <article className="repo-card analitica-bloque">
       <span className="plate-index" aria-hidden="true">{String(index).padStart(2, "0")}</span>
@@ -134,7 +135,7 @@ function BloquePlate({
 }
 
 export function AnaliticaTab({
-  projectId, general, bloques, ungrouped, analytics, lang, t,
+  projectId, general, bloques, ungrouped, analytics, lang, t, section = "all", updated,
 }: {
   projectId: string;
   general: {
@@ -144,11 +145,14 @@ export function AnaliticaTab({
   };
   bloques: BRow[];
   ungrouped: PRow[];
-  analytics: ProjectAnalytics;
+  analytics: ProjectAnalytics | null;
   lang: Lang;
   t: AnaliticaT;
+  /** summary paints the first tiles. detail streams the charts. */
+  section?: "summary" | "detail" | "all";
+  updated?: ReactNode;
 }) {
-  const statusRows: { id: string; name: string; notStarted: number; inProgress: number; concluded: number }[] = [
+  const statusRows: { id: string; name: string; notStarted: number; inProgress: number; concluded: number }[] = !analytics ? [] : [
     ...bloques.map((b) => {
       const s = bySegment(analytics.status, b.id);
       return {
@@ -165,8 +169,9 @@ export function AnaliticaTab({
     }] : []),
   ];
 
-  return (
-    <div className="analitica-tab">
+  const headline = section !== "detail" && (
+    <>
+      {updated}
       <div className="analitica-cards">
         <div className="analitica-card">
           <strong>{general.progress}%</strong>
@@ -180,13 +185,20 @@ export function AnaliticaTab({
           <strong>{general.openCambios}</strong>
           <span>{t.openChanges}</span>
           {general.criticalAlerts > 0 && (
-            <span>{general.criticalAlerts} {t.criticalAlerts}</span>
+            <span>{general.criticalAlerts} {general.criticalAlerts === 1 ? t.criticalAlertOne : t.criticalAlerts}</span>
           )}
         </div>
         <div className="analitica-card">
           <strong>{general.overdueReminders}</strong>
           <span>{t.overdue}</span>
         </div>
+      </div>
+    </>
+  );
+
+  const detail = section !== "summary" && analytics && (
+    <>
+      <div className="analitica-cards">
         <div className="analitica-card">
           <strong>{general.last7Days}</strong>
           <span>{t.last7Days}</span>
@@ -294,6 +306,13 @@ export function AnaliticaTab({
           empty: t.authorsEmpty, person: t.person, count: t.count, unnamed: t.unnamed,
         }}
       />
+    </>
+  );
+
+  return (
+    <div className="analitica-tab">
+      {headline}
+      {detail}
     </div>
   );
 }

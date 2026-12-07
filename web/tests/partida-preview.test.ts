@@ -68,6 +68,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.signature.deleteMany({ where: { partidaId: { in: [partidaId, otherPartidaId, deletedId] } } });
   await prisma.attachment.deleteMany({ where: { registro: { partidaId: { in: [partidaId, otherPartidaId, deletedId] } } } });
   await prisma.registro.deleteMany({ where: { partidaId: { in: [partidaId, otherPartidaId, deletedId] } } });
   await prisma.changeRequestPartida.deleteMany({ where: { partidaId: { in: [partidaId, otherPartidaId] } } });
@@ -131,6 +132,34 @@ describe("getPartidaPreview", () => {
     const preview = await getPartidaPreview(asUser(residentId, "RESIDENT"), partidaId);
     expect(preview?.name).toBe("Partida PV");
     expect(preview?.canEdit).toBe(true);
+  });
+
+  it("returns who signed, newest first, so the side panel can name them", async () => {
+    const older = new Date("2026-03-01T15:00:00Z");
+    const newer = new Date("2026-06-02T18:04:00Z");
+    await prisma.signature.create({
+      data: {
+        companyId, partidaId, signerId: residentId, signerName: "Residente PV", signerRole: "RESIDENT",
+        chainHead: "head-old", seal: "seal-old", signedAt: older,
+      },
+    });
+    await prisma.signature.create({
+      data: {
+        companyId, partidaId, signerId: managerId, signerName: "Gerente PV", signerRole: "MANAGER",
+        chainHead: "", seal: "seal-new", signedAt: newer,
+      },
+    });
+    await prisma.signature.create({
+      data: {
+        companyId: otherCompanyId, partidaId, signerId: otherAdminId, signerName: "Otro Tenant", signerRole: "ADMIN",
+        chainHead: "", seal: "seal-other-tenant", signedAt: new Date("2026-07-01T00:00:00Z"),
+      },
+    });
+    const preview = await getPartidaPreview(asUser(managerId, "MANAGER"), partidaId);
+    expect(preview!.signatures.map((s) => ({ name: s.signerName, role: s.signerRole, at: s.signedAt }))).toEqual([
+      { name: "Gerente PV", role: "MANAGER", at: newer.toISOString() },
+      { name: "Residente PV", role: "RESIDENT", at: older.toISOString() },
+    ]);
   });
 });
 

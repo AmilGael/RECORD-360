@@ -28,12 +28,14 @@ export function Sheet({
   title,
   onClose,
   closeLabel,
+  wrapTitle = false,
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   closeLabel: string;
+  wrapTitle?: boolean;
   children: ReactNode;
 }): JSX.Element | null {
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
@@ -85,7 +87,7 @@ export function Sheet({
       <button type="button" aria-label={closeLabel} onClick={onClose} tabIndex={-1} className="sheet-backdrop" />
       <div ref={panel} role="dialog" aria-modal="true" aria-label={title} className="sheet-panel">
         <header className="sheet-head">
-          <h2 className="sheet-title">{title}</h2>
+          <h2 className={wrapTitle ? "sheet-title sheet-title-wrap" : "sheet-title"}>{title}</h2>
           <button type="button" onClick={onClose} className="btn btn-ghost sheet-close">
             {closeLabel}
           </button>

@@ -7,16 +7,18 @@ import type { Dict } from "@/i18n/dictionaries";
  */
 export function requestListLabels(t: Dict) {
   return {
-    empty: t.changes.empty, states: t.changes.states,
-    new: t.changes.new, fieldTitle: t.changes.fieldTitle, fieldDescription: t.changes.fieldDescription,
+    empty: t.changes.empty, emptyHint: t.changes.emptyHint, states: t.changes.states,
+    new: t.changes.new, attach: t.changes.attach, fieldTitle: t.changes.fieldTitle, fieldDescription: t.changes.fieldDescription, optional: t.changes.optional,
     fieldPartidas: t.changes.fieldPartidas,
-    fieldReminder: t.changes.fieldReminder, fieldReminderPlaceholder: t.changes.fieldReminderPlaceholder,
+    fieldReminder: t.changes.fieldReminder,
+    requiredMark: t.changes.requiredMark, requiredHelp: t.changes.requiredHelp,
+    holdOpen: t.changes.holdOpen, holdResolved: t.changes.holdResolved,
+    holdResolvedUnknown: t.changes.holdResolvedUnknown,
+    holdDeadline: t.changes.holdDeadline, holdNoDeadline: t.changes.holdNoDeadline,
     evidence: t.changes.evidence,
     kindLabel: t.requests.kindLabel, kindChange: t.requests.kindChange, kindAlert: t.requests.kindAlert,
     severityLabel: t.requests.severityLabel, severityImportant: t.requests.severityImportant, severityCritical: t.requests.severityCritical,
-    gpsAcquiring: t.requests.gpsAcquiring, gpsAcquired: t.requests.gpsAcquired, gpsDenied: t.requests.gpsDenied,
-    gpsUnavailable: t.requests.gpsUnavailable, gpsTimeout: t.requests.gpsTimeout, gpsInvalid: t.requests.gpsInvalid,
-    gpsRetry: t.requests.gpsRetry,
-    close: t.project.panelClose,
+    gps: t.gps, gpsRequired: t.requests.gpsRequired,
+    close: t.project.panelClose, seal: t.changes.seal,
   };
 }

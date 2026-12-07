@@ -4,6 +4,7 @@ import { InlineActionForm } from "@/components/inline-action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { DeleteSegmentButton } from "@/components/delete-segment-button";
 import { BloqueLabel } from "@/components/bloque-label";
+import { EmptyState } from "@/components/empty-state";
 import { NewBloqueSheet } from "@/components/new-record-sheets";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 
@@ -14,6 +15,8 @@ type T = {
   newSegment: string; addSegment: string; deleteBloque: string; deleteBloqueConfirm: string; yes: string; no: string;
   blockClosed: string; closeBlock: string; reopenBlock: string;
   newBloque: string; add: string; close: string;
+  emptyBlocks: string; emptyBlocksHint: string; emptyBlocksView: string;
+  emptyBlocksViewerHint: string; emptyBlocksOther: string;
 };
 
 export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwner, t }: {
@@ -24,10 +27,23 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
   isOwner: boolean;
   t: T;
 }) {
+  const sheetT = { newBloque: t.newBloque, newSegment: t.newSegment, add: t.add, close: t.close };
+  const newBloque = <NewBloqueSheet projectId={projectId} t={sheetT} />;
+  // A viewer cannot create one: send them to the loose partidas, or back out.
+  const viewerAction = ungroupedCount > 0
+    ? { href: `/app/projects/${projectId}?block=${UNGROUPED_FILTER}`, label: t.emptyBlocksView }
+    : { href: "/app", label: t.emptyBlocksOther };
   return (
     <div style={{ marginTop: 16 }}>
       <div className="kicker" style={{ marginBottom: 10 }}>{t.bloquesTitle}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 12 }}>
+      {bloques.length === 0 && (
+        <EmptyState
+          title={t.emptyBlocks}
+          hint={canEdit ? t.emptyBlocksHint : t.emptyBlocksViewerHint}
+          action={canEdit ? <NewBloqueSheet projectId={projectId} t={sheetT} triggerClassName="btn btn-accent" /> : viewerAction}
+        />
+      )}
+      {(bloques.length > 0 || ungroupedCount > 0) && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 12 }}>
         {bloques.map((b) => {
           const isClosed = Boolean(b.closedAt);
           return (
@@ -36,22 +52,23 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
               <div style={{ marginBottom: 8 }}>
                 <BloqueLabel name={b.name} closed={isClosed} closedLabel={t.blockClosed} />
               </div>
-              <div className="mono text-steel" style={{ fontSize: "0.72rem", marginBottom: 8 }}>
+              <div className="mono text-steel" style={{ fontSize: "0.75rem", marginBottom: 8 }}>
                 {b.count} {t.bloqueCard} · {b.progress}%
               </div>
               <div className="progress-track" aria-hidden="true">
                 <div className={`progress-fill${b.progress >= 100 ? " is-done" : ""}`} style={{ width: `${b.progress}%` }} />
               </div>
             </Link>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, flexWrap: "wrap", gap: 6 }}>
-              <Link href={`/app/projects/${projectId}?block=${b.id}`} className="mono" style={{ fontSize: "0.7rem", color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
+            {/* Opening is the card's action; closing is admin upkeep and stays quiet. */}
+            <div className="bloque-card-actions">
+              <Link href={`/app/projects/${projectId}?block=${b.id}`} className="btn btn-ghost bloque-open">
                 {t.openBloque}
               </Link>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div>
                 {canEdit && (
                   <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
                     <input type="hidden" name="segmentId" value={b.id} />
-                    <SubmitButton className="btn btn-ghost" style={{ padding: "0.25rem 0.6rem", fontSize: "0.68rem" }}>
+                    <SubmitButton className="icon-action">
                       {isClosed ? t.reopenBlock : t.closeBlock}
                     </SubmitButton>
                   </InlineActionForm>
@@ -69,11 +86,11 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
             <div style={{ marginBottom: 8 }}>
               <BloqueLabel name={t.ungrouped} />
             </div>
-            <div className="mono text-steel" style={{ fontSize: "0.72rem" }}>{ungroupedCount} {t.bloqueCard}</div>
+            <div className="mono text-steel" style={{ fontSize: "0.75rem" }}>{ungroupedCount} {t.bloqueCard}</div>
           </Link>
         )}
-        {canEdit && <NewBloqueSheet projectId={projectId} t={{ newBloque: t.newBloque, newSegment: t.newSegment, add: t.add, close: t.close }} />}
-      </div>
+        {canEdit && bloques.length > 0 && newBloque}
+      </div>}
     </div>
   );
 }

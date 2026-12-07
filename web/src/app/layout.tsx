@@ -8,18 +8,16 @@ import { Archivo, Chivo_Mono, Saira_Stencil_One } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { getLang } from "@/i18n/server";
+import { appMetadata } from "@/lib/i18n/app-meta";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 
 const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo", axes: ["wdth"] });
 const mono = Chivo_Mono({ subsets: ["latin"], variable: "--font-mono" });
 const stencil = Saira_Stencil_One({ subsets: ["latin"], weight: "400", variable: "--font-stencil" });
 
-export const metadata: Metadata = {
-  title: "Raphel — La caja negra de tu obra",
-  description: "Cada nota, foto y decisión de tu obra, registrada para siempre.",
-  appleWebApp: { capable: true, title: "Raphel", statusBarStyle: "black-translucent" },
-  icons: { apple: "/apple-touch-icon.png" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return appMetadata(await getLang());
+}
 
 export const viewport: Viewport = {
   themeColor: "#0b0b0c",

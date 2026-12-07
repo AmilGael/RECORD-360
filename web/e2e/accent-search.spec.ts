@@ -51,17 +51,17 @@ for (const lang of langs) {
     await page.waitForLoadState("networkidle");
     const planos = page.getByRole("searchbox", { name: t.planos.search });
     await planos.fill("electrica");
-    const hit = page.getByRole("link", { name: /Planta Eléctrica/ });
+    const hit = page.getByRole("button", { name: /Planta Eléctrica/ });
     if ((await hit.count()) === 0) {
       const dir = path.join("e2e", "artifacts", "accent");
       const pdfPath = path.join(dir, `Planta Eléctrica ${info.project.name}.pdf`);
       await writeTinyPdf(pdfPath);
       await page.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
       await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
-      await expect(page.getByRole("link", { name: /Planta Eléctrica/ }).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("button", { name: /Planta Eléctrica/ }).first()).toBeVisible({ timeout: 60_000 });
       await page.getByRole("searchbox", { name: t.planos.search }).fill("electrica");
     }
-    await expect(page.getByRole("link", { name: /Planta Eléctrica/ }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /Planta Eléctrica/ }).first()).toBeVisible();
     await expect(page.getByText(t.planos.searchEmpty)).toHaveCount(0);
   });
 }

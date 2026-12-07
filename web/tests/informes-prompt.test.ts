@@ -20,7 +20,7 @@ function makeRegistro(i: number): ReportData["registros"][number] {
 function makeData(registroCount: number): ReportData {
   return {
     project: { id: "proj-1", name: "Obra Test", registrationCode: "RPH-0001", companyName: "Constructora XYZ" },
-    scopeLabel: "Obra completa",
+    scope: { type: "project", name: null },
     from: null,
     to: null,
     partidas: [{ name: "Zapatas", progressPct: 50, segmentName: null }],

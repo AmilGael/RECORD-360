@@ -5,6 +5,7 @@ import { requireFreshSession } from "@/lib/auth/session";
 import { missingSealResponse, parseRangeParam, sanitizeFilename } from "@/lib/report/params";
 import { loadCompanySealPng } from "@/lib/report/seal";
 import { getDict } from "@/i18n/server";
+import { zonedDate } from "@/lib/time/zone";
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -26,11 +27,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     if (!data) return new Response("Not found", { status: 404 });
 
     // R3 WS11: company seal on every page, scoped to the caller's own tenant.
+    const { lang, t } = await getDict();
     const sealPng = await loadCompanySealPng(user.companyId);
-    if (!sealPng) return missingSealResponse();
-
-    const pdf = await buildReportPdf({ data, generatedBy: user.name, sealPng });
-    const filename = `${sanitizeFilename(data.scopeLabel)}-reporte-${new Date().toISOString().slice(0, 10)}.pdf`;
+    if (!sealPng) return missingSealResponse(t.informes.noSealNotice);
+    const pdf = await buildReportPdf({ data, lang, generatedBy: user.name, sealPng });
+    const filename = `${sanitizeFilename(`${t.pdf.fileBlock}: ${data.scope.name}`)}-${t.pdf.fileReport}-${zonedDate(new Date())}.pdf`;
     return new Response(new Uint8Array(pdf), {
       status: 200,
       headers: {

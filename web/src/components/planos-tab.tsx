@@ -1,15 +1,18 @@
 import type { Document } from "@prisma/client";
 import { formatDate, formatRecordTime } from "@/lib/format/datetime";
-import type { Lang } from "@/i18n/dictionaries";
+import { dictionaries, type Lang } from "@/i18n/dictionaries";
 import { PlanosUpload } from "@/components/planos-upload";
-import { PlanosGrid, type PlanoCard } from "@/components/planos-grid";
+import type { PlanoCard } from "@/components/planos-grid";
 import { PlanosBackfill } from "@/components/planos-backfill";
+import { PlanosStage } from "@/components/planos-stage";
 
 type PlanosT = {
-  empty: string; upload: string; file: string; title: string; error: string; uploadedBy: string; view: string;
+  empty: string; upload: string; file: string; choose: string; fileRequired: string; title: string; error: string; uploadedBy: string; view: string;
   search: string; searchCount: string; searchEmpty: string; searchClear: string;
   updated: string; defaultName: string;
   backfill: string; backfillProgress: string; backfillDone: string;
+  back: string; zoomIn: string; zoomOut: string; viewerLoading: string; viewerError: string; viewerTruncated: string;
+  fileTypes: Record<string, string>;
 };
 
 export function PlanosTab({
@@ -35,27 +38,28 @@ export function PlanosTab({
       fileName,
       fileType: d.fileType,
       kind: d.kind,
-      uploader: authorMap.get(d.uploadedById) ?? "—",
+      uploader: authorMap.get(d.uploadedById) ?? dictionaries[lang].common.unknownName,
       dateText: formatRecordTime(d.createdAt, lang),
     };
   });
   const missing = docs.filter((d) => !d.thumbKey).map((d) => ({ id: d.id, url: d.url, fileName: d.fileName ?? null }));
 
   return (
-    <div>
-      {isAdmin && <PlanosUpload projectId={projectId} t={{ upload: t.upload, file: t.file, title: t.title, error: t.error }} />}
-      {canEdit && missing.length > 0 && (
+    <PlanosStage
+      upload={isAdmin ? <PlanosUpload projectId={projectId} t={{ upload: t.upload, file: t.file, choose: t.choose, fileRequired: t.fileRequired, title: t.title, error: t.error }} /> : null}
+      backfill={canEdit && missing.length > 0 ? (
         <PlanosBackfill docs={missing} t={{ backfill: t.backfill, backfillProgress: t.backfillProgress, backfillDone: t.backfillDone }} />
-      )}
-      <PlanosGrid
-        docs={cards}
-        initialQuery={initialQuery}
-        t={{
-          empty: t.empty, uploadedBy: t.uploadedBy, search: t.search,
-          searchCount: t.searchCount, searchEmpty: t.searchEmpty, searchClear: t.searchClear,
-          updated: t.updated,
-        }}
-      />
-    </div>
+      ) : null}
+      cards={cards}
+      initialQuery={initialQuery}
+      t={{
+        empty: t.empty, uploadedBy: t.uploadedBy, search: t.search,
+        searchCount: t.searchCount, searchEmpty: t.searchEmpty, searchClear: t.searchClear,
+        updated: t.updated,
+        back: t.back, zoomIn: t.zoomIn, zoomOut: t.zoomOut,
+        viewerLoading: t.viewerLoading, viewerError: t.viewerError, viewerTruncated: t.viewerTruncated,
+        fileTypes: t.fileTypes,
+      }}
+    />
   );
 }

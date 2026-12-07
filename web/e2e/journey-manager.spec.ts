@@ -7,7 +7,7 @@ import { test, expect } from "./helpers/guards";
 import { loginAs, signOut } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries } from "../src/i18n/dictionaries";
-import { BLOQUE, OBRA, sdLocalInput, startsWith } from "./helpers/partida";
+import { BLOQUE, OBRA, fillReminder, sdLocalInput, startsWith } from "./helpers/partida";
 import { assertNoHorizontalOverflow, assertServerClean, collectServerErrors } from "./helpers/watch";
 
 // Q10 office journey, Spanish, day. The plano is generated over 5 MB. Local
@@ -92,7 +92,7 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   const obraPath = await openObra(page, "planos");
   await page.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
   await page.getByRole("button", { name: t.planos.upload }).click();
-  const card = page.getByRole("link", { name: new RegExp(planoName.replace(".", "\\.")) });
+  const card = page.getByRole("button", { name: new RegExp(planoName.replace(".", "\\.")) });
   await expect(card).toBeVisible({ timeout: 90_000 });
   const thumb = card.locator("img");
   await expect(thumb).toBeVisible();
@@ -110,8 +110,8 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   await requestSheet.getByRole("radio", { name: t.requests.severityCritical }).check();
   await requestSheet.getByPlaceholder(t.changes.fieldTitle).fill(title);
   await requestSheet.locator('select[name="segmentIds"]').selectOption({ label: BLOQUE });
-  await requestSheet.locator('input[name="reminderDueAt"]').fill(sdLocalInput(2));
-  await expect(requestSheet.getByText(t.requests.gpsAcquired)).toBeVisible({ timeout: 15_000 });
+  await fillReminder(requestSheet, sdLocalInput(2));
+  await expect(requestSheet.getByText(t.gps.ready)).toBeVisible({ timeout: 15_000 });
   const submit = requestSheet.getByRole("button", { name: t.changes.new });
   await expect(submit).toBeEnabled();
   const posted = page.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
@@ -126,9 +126,9 @@ test("manager: plano, critical alert, resident inbox, analítica, informes", asy
   await loginAs(page, "resident");
   await page.goto("/app/notifications");
   await page.waitForLoadState("networkidle");
-  const unread = page.getByRole("region", { name: /^Sin leer/ });
-  await expect(unread).toBeVisible();
-  await expect(unread.getByRole("link").first()).toContainText(title);
+  // An unresolved critical alert is pinned above the unread and read lists.
+  const pinned = page.getByRole("region", { name: startsWith(t.notifications.pinnedSection.split(" (")[0]) });
+  await expect(pinned.getByRole("link").first()).toContainText(title);
   await shot(page, "resident-unread");
   await assertNoHorizontalOverflow(page, "Notificaciones");
 

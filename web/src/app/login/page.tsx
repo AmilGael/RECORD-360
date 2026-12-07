@@ -36,13 +36,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main style={{ flex: 1, display: "grid", placeItems: "center", padding: 24 }}>
         <form action={doLogin} className="reveal reveal-2 card" style={{ width: "100%", maxWidth: 360, borderColor: "var(--line-strong)", overflow: "hidden", boxShadow: "var(--shadow-card)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "11px 16px", background: "var(--ink)", color: "var(--paper)" }}>
-            <span className="mono" style={{ fontSize: "0.62rem", letterSpacing: "0.16em" }}>{T.kicker}</span>
+            <span className="mono" style={{ fontSize: "0.75rem", letterSpacing: "0.16em" }}>{T.kicker}</span>
             <span style={{ width: 9, height: 9, background: "var(--accent)" }} />
           </div>
           <div style={{ padding: "26px 22px 24px" }}>
             <h1 className="h-md" style={{ fontSize: "1.7rem", marginBottom: 20 }}>{T.title}</h1>
             {error && (
-              <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-deep)", padding: "9px 11px", borderRadius: 0, fontSize: "0.84rem", marginBottom: 14 }}>
+              <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text)", padding: "9px 11px", borderRadius: 0, fontSize: "0.84rem", marginBottom: 14 }}>
                 {error === "locked" ? (
                   <>{T.locked} <Link href="/forgot-password" style={{ color: "inherit", textDecoration: "underline" }}>{T.forgot}</Link></>
                 ) : T.error}
@@ -54,16 +54,22 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             {reset && (
               <p style={{ background: "rgba(40,140,60,0.08)", border: "1px solid var(--line-strong)", color: "var(--ink)", padding: "9px 11px", borderRadius: 0, fontSize: "0.84rem", marginBottom: 14 }}>{T.resetDone}</p>
             )}
-            <input name="email" type="email" placeholder={T.email} required className="input" style={{ marginBottom: 10 }} autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" autoFocus />
-            <input name="password" type="password" placeholder={T.password} required className="input" style={{ marginBottom: 8 }} autoComplete="current-password" />
+            <div className="form-group" style={{ marginBottom: 10 }}>
+              <label className="form-label" htmlFor="login-email">{T.email}</label>
+              <input id="login-email" name="email" type="email" placeholder={T.email} required className="input" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" autoFocus />
+            </div>
+            <div className="form-group" style={{ marginBottom: 8 }}>
+              <label className="form-label" htmlFor="login-password">{T.password}</label>
+              <input id="login-password" name="password" type="password" placeholder={T.password} required className="input" autoComplete="current-password" />
+            </div>
             <div style={{ textAlign: "right", marginBottom: 18 }}>
-              <Link href="/forgot-password" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>{T.forgot}</Link>
+              <Link href="/forgot-password" className="mono text-steel" style={{ fontSize: "0.75rem", textDecoration: "none" }}>{T.forgot}</Link>
             </div>
             <SubmitButton className="btn btn-ink" style={{ width: "100%" }} pendingLabel="…">{T.submit} <span className="arrow">→</span></SubmitButton>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "11px 16px", borderTop: "1px solid var(--line)" }}>
-            <Link href="/" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>← {T.back}</Link>
-            <Link href="/request-access" className="mono text-steel" style={{ fontSize: "0.66rem", textDecoration: "none" }}>{T.noAccount}</Link>
+          <div className="login-foot">
+            <Link href="/" className="mono text-steel">← {T.back}</Link>
+            <Link href="/request-access" className="mono text-steel">{T.noAccount}</Link>
           </div>
         </form>
       </main>

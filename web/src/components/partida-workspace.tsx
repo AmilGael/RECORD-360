@@ -3,7 +3,7 @@ import { startTransition, useCallback, useEffect, useOptimistic, useRef, useStat
 import { useRouter } from "next/navigation";
 import { concludePartidaForm, reopenPartidaForm } from "@/app/actions/lifecycle";
 import { updatePartidaProgressForm } from "@/app/actions/partida-progress";
-import { movePartidaForm, renamePartidaForm } from "@/app/actions/project-edit";
+import { movePartidaForm, renamePartidaForm, setPartidaDueDateForm } from "@/app/actions/project-edit";
 import { setPartidaTagsForm } from "@/app/actions/partida-tags";
 import type { FormError } from "@/lib/errors/form-result";
 import type { Lang } from "@/i18n/dictionaries";
@@ -19,7 +19,7 @@ type TreeFilters = Parameters<typeof ProjectFileTree>[0]["filters"];
 type TreeFacets = Parameters<typeof ProjectFileTree>[0]["facets"];
 type ActiveBlock = Parameters<typeof ProjectFileTree>[0]["activeBlock"];
 
-type RowPatch = Partial<Pick<PartidaTreeRow, "name" | "progressPct" | "completedAt" | "segmentId" | "tags">>;
+type RowPatch = Partial<Pick<PartidaTreeRow, "name" | "progressPct" | "completedAt" | "dueDate" | "segmentId" | "tags">>;
 
 type Rows = { segments: SegmentGroup[]; ungrouped: PartidaTreeRow[] };
 
@@ -36,6 +36,7 @@ function rowPatchFrom(data: PartidaPreview): RowPatch {
     name: data.name,
     progressPct: data.progressPct,
     completedAt: data.completedAt,
+    dueDate: data.dueDate,
     tags: data.tags.map((name) => ({ tag: { name } })),
     segmentId: data.segment?.id ?? null,
   };
@@ -51,6 +52,7 @@ function findShell(segments: SegmentGroup[], ungrouped: PartidaTreeRow[], id: st
         name: row.name,
         progressPct: row.progressPct,
         completedAt: row.completedAt ?? null,
+        dueDate: row.dueDate ?? null,
         tags: (row.tags ?? []).map((x) => x.tag.name),
         segmentName: s.name,
         segmentClosedAt: s.closedAt,
@@ -64,13 +66,14 @@ function findShell(segments: SegmentGroup[], ungrouped: PartidaTreeRow[], id: st
     name: row.name,
     progressPct: row.progressPct,
     completedAt: row.completedAt ?? null,
+    dueDate: row.dueDate ?? null,
     tags: (row.tags ?? []).map((x) => x.tag.name),
     segmentName: null,
     segmentClosedAt: null,
   };
 }
 
-type PanelAction = "progress" | "conclude" | "reopen" | "rename" | "move" | "tags";
+type PanelAction = "progress" | "conclude" | "reopen" | "rename" | "move" | "tags" | "dueDate";
 
 const PANEL_ACTIONS: Record<PanelAction, (prev: FormError | null, formData: FormData) => Promise<FormError | null>> = {
   progress: updatePartidaProgressForm,
@@ -79,6 +82,7 @@ const PANEL_ACTIONS: Record<PanelAction, (prev: FormError | null, formData: Form
   rename: renamePartidaForm,
   move: movePartidaForm,
   tags: setPartidaTagsForm,
+  dueDate: setPartidaDueDateForm,
 };
 
 export function PartidaWorkspace({
@@ -93,6 +97,7 @@ export function PartidaWorkspace({
   facets,
   activeBlock,
   lang,
+  nowMs,
   treeT,
   panelT,
 }: {
@@ -107,6 +112,7 @@ export function PartidaWorkspace({
   facets: TreeFacets;
   activeBlock: ActiveBlock;
   lang: Lang;
+  nowMs: number;
   treeT: TreeT;
   panelT: PanelCopy;
 }) {
@@ -265,6 +271,7 @@ export function PartidaWorkspace({
           facets={facets}
           activeBlock={activeBlock}
           lang={lang}
+          nowMs={nowMs}
           t={treeT}
           onSelect={select}
         />
@@ -274,6 +281,7 @@ export function PartidaWorkspace({
         title={optPreview?.name ?? shell?.name ?? ""}
         onClose={closePanel}
         closeLabel={panelT.panelClose}
+        wrapTitle
       >
         {shell && (
           <PartidaPanelView
@@ -281,6 +289,7 @@ export function PartidaWorkspace({
             preview={optPreview}
             canEdit={canEdit}
             lang={lang}
+            nowMs={nowMs}
             t={panelT}
             formError={formError}
             busy={busy}
@@ -294,6 +303,10 @@ export function PartidaWorkspace({
             onReopen={(id) => run("reopen", id, {}, { completedAt: null }, { completedAt: null })}
             onRename={(id, name) => run("rename", id, { name }, { name }, { name })}
             onMove={(id, segmentId) => run("move", id, { segmentId }, {}, { segmentId: segmentId || null })}
+            onDueDate={(id, value) => {
+              const dueDate = value || null;
+              run("dueDate", id, { dueDate: value }, { dueDate }, { dueDate });
+            }}
             onTags={(id, tags) => {
               const names = tags.split(",").map((x) => x.trim()).filter(Boolean);
               run("tags", id, { tags }, { tags: names }, { tags: names.map((name) => ({ tag: { name } })) });

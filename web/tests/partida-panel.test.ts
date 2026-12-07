@@ -33,6 +33,12 @@ function panelT(): PanelCopy {
     moveTo: P.moveTo,
     ungrouped: P.ungrouped,
     tagsLabel: P.tagsLabel,
+    dueDateLabel: P.dueDateLabel,
+    dueLabel: dictionaries.es.pendingWork.dueLabel,
+    overdue: dictionaries.es.pendingWork.overdue,
+    signatures: dictionaries.es.signatures.title,
+    noSignatures: dictionaries.es.signatures.none,
+    categories: dictionaries.es.composer.categories,
   };
 }
 
@@ -41,6 +47,7 @@ const shell = {
   name: "Losa N3",
   progressPct: 40,
   completedAt: null as string | null,
+  dueDate: null as string | null,
   tags: [] as string[],
   segmentName: "Cocina",
   segmentClosedAt: null as string | null,
@@ -53,11 +60,13 @@ const preview: PartidaPreview = {
   segment: { id: "s1", name: "Cocina", closedAt: null },
   progressPct: 40,
   completedAt: null,
+  dueDate: null,
   registroCount: 0,
   openRequestCount: 0,
   canEdit: false,
   tags: [],
   registros: [],
+  signatures: [],
 };
 
 const noop = () => {};
@@ -80,6 +89,7 @@ function render(canEdit: boolean, extra?: { completedAt?: string | null; segment
     onRename: noop,
     onMove: noop,
     onTags: noop,
+    onDueDate: noop,
   }) as ReactNode);
 }
 
@@ -124,5 +134,32 @@ describe("PartidaPanelView edit chrome", () => {
     expect(html).toContain("Concluida · 100%");
     expect(html).not.toContain('id="panel-progress-p1"');
     expect(html).toContain("Reabrir partida");
+  });
+
+  it("names who signed, with the localized role, and says when nobody has", () => {
+    expect(render(false)).toContain(dictionaries.es.signatures.none);
+    const html = renderToStaticMarkup(createElement(PartidaPanelView, {
+      shell,
+      preview: {
+        ...preview,
+        signatures: [{ id: "sig1", signerName: "Ana Pérez", signerRole: "SUPERVISOR", signedAt: "2026-05-31T20:30:00.000Z" }],
+      },
+      canEdit: false,
+      lang: "es",
+      t: panelT(),
+      formError: null,
+      busy: false,
+      offline: false,
+      segments: [],
+      onProgress: noop,
+      onConclude: noop,
+      onReopen: noop,
+      onRename: noop,
+      onMove: noop,
+      onTags: noop,
+      onDueDate: noop,
+    }));
+    expect(html).toContain("Ana Pérez · Supervisor ·");
+    expect(html).not.toContain("SUPERVISOR");
   });
 });

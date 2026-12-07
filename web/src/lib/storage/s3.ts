@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, DeleteObjectCommand, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Readable } from "node:stream";
 import { randomUUID } from "node:crypto";
@@ -81,6 +81,10 @@ export class S3Storage implements Storage {
       { expiresIn: 15 * 60, signableHeaders: new Set(["content-type", "content-length"]) },
     );
     return { url, key };
+  }
+
+  async remove(key: string) {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
 
   async get(key: string): Promise<NodeJS.ReadableStream> {

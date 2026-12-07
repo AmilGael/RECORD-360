@@ -1,20 +1,20 @@
 "use client";
-import { BloqueLabel } from "@/components/bloque-label";
 import type { PartidaCard } from "@/lib/partida/card-model";
 
 export type PartidaCardGridT = {
   recordsOne: string; recordsMany: string; noActivity: string;
   statusNotStarted: string; statusInProgress: string; statusConcluded: string;
   aging7: string; aging14: string;
+  dueLabel: string; overdue: string;
 };
 
-const STATUS_CLASS = { concluded: "is-concluded", inProgress: "is-active", notStarted: "" } as const;
+const STATUS_CLASS = { concluded: "is-concluded", inProgress: "is-active", notStarted: "is-pending" } as const;
 
 /**
  * The bloque workspace's partidas as a grid of wide cards. Each card is one
  * button (it opens the preview), named after the partida so the list reads by
  * name first. State is written out as text; the band and accent edge only
- * repeat it.
+ * repeat it. The grid shows one bloque, named in its header, so cards don't.
  */
 export function PartidaCardGrid({
   cards, selectedId, onSelect, emptyLabel, t, cardRef,
@@ -42,16 +42,11 @@ export function PartidaCardGrid({
               type="button"
               className="partida-card-btn"
               aria-pressed={selected}
-              aria-label={`${c.name} — ${c.progressPct}%`}
+              aria-label={`${c.name} · ${c.progressPct}%`}
               title={c.name}
               onClick={() => onSelect(c.id)}
               ref={cardRef ? (el) => cardRef(c.id, el) : undefined}
             >
-              {c.blockName && (
-                <span className="partida-card-bloque">
-                  <BloqueLabel name={c.blockName} vertical />
-                </span>
-              )}
               <span className="partida-card-body">
                 <span className="partida-card-name">{c.name}</span>
                 <span className="partida-card-meta mono">
@@ -67,6 +62,8 @@ export function PartidaCardGrid({
                       {c.aging === "aging14" ? t.aging14 : t.aging7}
                     </span>
                   )}
+                  {c.due && <span className="mono partida-card-due">{t.dueLabel}: {c.due.date}</span>}
+                  {c.due?.overdue && <span className="pending-status is-overdue">{t.overdue}</span>}
                   {c.tags.map((name) => <span key={name} className="chip">{name}</span>)}
                 </span>
               </span>

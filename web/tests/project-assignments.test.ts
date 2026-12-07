@@ -51,6 +51,16 @@ function fd(userId: string, role: string) {
 }
 
 describe("assignProjectUser", () => {
+  it("uses the member's own role when the form does not send one", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const f = new FormData();
+    f.set("projectId", projectId);
+    f.set("userId", supervisorId);
+    await assignProjectUser(f);
+    const assignment = await prisma.projectAssignment.findFirst({ where: { projectId, userId: supervisorId } });
+    expect(assignment?.role).toBe("SUPERVISOR");
+  });
+
   it("assigns a matching role", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     await assignProjectUser(fd(residentId, "RESIDENT"));

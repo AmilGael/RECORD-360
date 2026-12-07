@@ -1,38 +1,61 @@
 "use client";
 import { useState } from "react";
-import { archiveUser, restoreUser } from "@/app/actions/admin";
+import { archiveUserForm, restoreUserForm } from "@/app/actions/admin";
 import { SubmitButton } from "@/components/submit-button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { InlineActionForm } from "@/components/inline-action-form";
 
-type T = { archiveMember: string; archiveConfirm: string; restoreMember: string; restoreConfirm: string; yes: string; no: string };
+type T = {
+  archiveMember: string; archiveTitle: string; archiveConfirm: string; cancel: string;
+  restoreMember: string; restoreConfirm: string; yes: string; no: string;
+};
 
 /**
  * ADMIN-only archive/restore control for a team row (R3 WS2A). The server
- * actions (archiveUser/restoreUser, Agent 1) are the actual authority — this
- * is presentation only, mirroring the confirm-then-submit pattern already
- * used by ResetPasswordButton.
+ * actions (archiveUser/restoreUser, Agent 1) are the actual authority: this
+ * is presentation only. Archiving asks in a dialog that names the person and
+ * role; restoring confirms inline.
  */
-export function ArchiveRestoreButton({ userId, mode, t }: { userId: string; mode: "archive" | "restore"; t: T }) {
+export function ArchiveRestoreButton({ userId, mode, name, role, t }: {
+  userId: string;
+  mode: "archive" | "restore";
+  name: string;
+  role: string;
+  t: T;
+}) {
   const [confirming, setConfirming] = useState(false);
-  const action = mode === "archive" ? archiveUser : restoreUser;
-  const label = mode === "archive" ? t.archiveMember : t.restoreMember;
-  const confirmLabel = mode === "archive" ? t.archiveConfirm : t.restoreConfirm;
+
+  if (mode === "archive") {
+    return (
+      <ConfirmDialog
+        action={archiveUserForm}
+        fields={{ userId }}
+        trigger={t.archiveMember}
+        triggerClassName="icon-action"
+        title={t.archiveTitle.replace("{name}", name)}
+        body={t.archiveConfirm.replace("{name}", name).replace("{role}", role)}
+        confirmLabel={t.archiveMember}
+        cancelLabel={t.cancel}
+      />
+    );
+  }
 
   if (!confirming) {
     return (
       <button type="button" onClick={() => setConfirming(true)} className="icon-action">
-        {label}
+        {t.restoreMember}
       </button>
     );
   }
 
   return (
-    <form action={action} style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+    <InlineActionForm action={restoreUserForm} className="inline-confirm">
       <input type="hidden" name="userId" value={userId} />
-      <span className="mono" style={{ fontSize: "0.7rem", color: "var(--accent-text, var(--accent-deep))" }}>{confirmLabel}</span>
-      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}>{t.yes}</SubmitButton>
-      <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost" style={{ padding: "0.25rem 0.65rem", fontSize: "0.72rem" }}>
+      <span className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))" }}>{t.restoreConfirm}</span>
+      <SubmitButton className="btn btn-accent" style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}>{t.yes}</SubmitButton>
+      <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost" style={{ padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}>
         {t.no}
       </button>
-    </form>
+    </InlineActionForm>
   );
 }

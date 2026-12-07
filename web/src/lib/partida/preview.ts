@@ -1,6 +1,7 @@
 import type { SessionUser } from "@/lib/authz/projects";
 import { hasCompanyWideAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { prisma } from "@/lib/db";
+import { dueDateIso } from "@/lib/partida/due-date";
 
 const TEXT_LIMIT = 280;
 const HASH_PREFIX_LEN = 8;
@@ -25,11 +26,15 @@ export type PartidaPreview = {
   segment: { id: string; name: string; closedAt: string | null } | null;
   progressPct: number;
   completedAt: string | null;
+  /** "YYYY-MM-DD" or null. */
+  dueDate: string | null;
   registroCount: number;
   openRequestCount: number;
   canEdit: boolean;
   tags: string[];
   registros: PartidaPreviewRegistro[];
+  /** Newest first. The role is the stored enum; the view localizes it. */
+  signatures: { id: string; signerName: string; signerRole: string; signedAt: string }[];
 };
 
 /** Latest registro time per partida, one groupBy. Missing ids are absent from the map. */
@@ -57,6 +62,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       segmentId: true,
       progressPct: true,
       completedAt: true,
+      dueDate: true,
       segment: { select: { id: true, name: true, closedAt: true } },
       tags: { select: { tag: { select: { name: true } } } },
       _count: { select: { registros: true } },
@@ -79,7 +85,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
     ],
   };
 
-  const [registros, openRequestCount] = await Promise.all([
+  const [registros, openRequestCount, signatures] = await Promise.all([
     prisma.registro.findMany({
       where: { partidaId: partida.id },
       orderBy: [{ serverCreatedAt: "desc" }, { id: "desc" }],
@@ -96,6 +102,11 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       },
     }),
     prisma.changeRequest.count({ where: openWhere }),
+    prisma.signature.findMany({
+      where: { partidaId: partida.id, companyId: user.companyId },
+      orderBy: [{ signedAt: "desc" }, { id: "desc" }],
+      select: { id: true, signerName: true, signerRole: true, signedAt: true },
+    }),
   ]);
 
   const authorIds = [...new Set(registros.map((r) => r.authorId))];
@@ -120,6 +131,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       : null,
     progressPct: partida.progressPct,
     completedAt: partida.completedAt?.toISOString() ?? null,
+    dueDate: dueDateIso(partida.dueDate),
     registroCount: partida._count.registros,
     openRequestCount,
     canEdit,
@@ -134,6 +146,12 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       attachmentCount: r.attachments.length,
       firstImageUrl: r.attachments.find((a) => a.fileType === "IMAGE")?.url ?? null,
       hashPrefix: r.hash.slice(0, HASH_PREFIX_LEN),
+    })),
+    signatures: signatures.map((s) => ({
+      id: s.id,
+      signerName: s.signerName,
+      signerRole: s.signerRole,
+      signedAt: s.signedAt.toISOString(),
     })),
   };
 }

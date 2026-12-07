@@ -60,8 +60,8 @@ export function parseRequestSeverity(raw: unknown): RequestSeverity {
  * Parse + validate GPS coordinates for a NEW request (WS5/WS6 §6). Both
  * coordinates are mandatory — one-sided (only lat or only lng) is rejected
  * the same as fully missing. Values must be finite and within range.
- * Messages mirror dictionary keys `requests.gpsRequired` (missing/one-sided)
- * and `requests.gpsInvalid` (present but not a valid coordinate).
+ * Messages mirror dictionary keys `serverErrors.gpsRequired` (missing/one-sided)
+ * and `serverErrors.gpsInvalid` (present but not a valid coordinate).
  */
 export function parseRequestGps(latRaw: unknown, lngRaw: unknown): { lat: number; lng: number } {
   const latStr = String(latRaw ?? "").trim();

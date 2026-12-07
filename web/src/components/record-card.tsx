@@ -2,9 +2,11 @@ import type { Registro, Attachment, Location } from "@prisma/client";
 import { formatRecordTime, formatTimestamp } from "@/lib/format/datetime";
 import type { Lang } from "@/i18n/dictionaries";
 import Link from "next/link";
-import { Pin, Check } from "@/components/icons";
+import { Pin, Check, AlertCircle } from "@/components/icons";
+import { SealChip } from "@/components/seal-chip";
+import { formatCoords } from "@/lib/format/coords";
 
-type RecordT = { noGps: string; immutable: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string };
+type RecordT = { synced: string; sealed: string; sealedNoLocation: string; sealImmutable: string; sealWord: string; correct?: string; reply?: string; by?: string; document?: string; capturado?: string; sellado?: string; categoryFallback: string; replyFallback: string; categories: Record<string, string> };
 type RegistroWithRelations = Registro & {
   attachments: Attachment[];
   location: Location | null;
@@ -49,21 +51,21 @@ export function RecordCard({
   const recent = ageMs >= 0 && ageMs < 24 * 60 * 60_000;
   const ts = formatTimestamp(sealedDate, lang);
   const sealedAt = formatRecordTime(sealedDate, lang);
-  const gps =
+  const coords =
     r.gpsLat !== null && r.gpsLng !== null
-      ? `${Number(r.gpsLat).toFixed(4)} · ${Number(r.gpsLng).toFixed(4)}`
-      : t.noGps;
+      ? formatCoords(Number(r.gpsLat), Number(r.gpsLng), lang)
+      : null;
   return (
     <div className="card" style={{ marginBottom: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--ink)", color: "var(--paper)" }}>
-        <span className="mono" style={{ fontSize: 11, letterSpacing: "0.08em" }}>{r.category ?? "REGISTRO"}</span>
+      <div className="record-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--ink)", color: "var(--paper)" }}>
+        <span className="mono" style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase" }}>{r.category ? t.categories[r.category] ?? r.category : t.categoryFallback}</span>
         {showDual && capturedRaw ? (
-          <span className="mono" style={{ fontSize: 11, opacity: 0.7, textAlign: "right" }}>
+          <span className="mono" style={{ fontSize: 12, opacity: 0.7, textAlign: "right" }}>
             <span style={{ display: "block" }}>{t.capturado ?? "Capturado"}: {formatRecordTime(capturedRaw, lang)}</span>
             <span style={{ display: "block" }}>{t.sellado ?? "Sellado"}: {sealedAt}</span>
           </span>
         ) : (
-          <span className="mono" style={{ fontSize: 11, opacity: 0.7, textAlign: "right" }}>
+          <span className="mono" style={{ fontSize: 12, opacity: 0.7, textAlign: "right" }}>
             {recent && <span style={{ display: "block" }}>{ts}</span>}
             <span style={{ display: "block" }}>{sealedAt}</span>
           </span>
@@ -71,15 +73,15 @@ export function RecordCard({
       </div>
       <div style={{ padding: 14 }}>
         {authorName && (
-          <div className="mono text-steel" style={{ fontSize: 11, marginBottom: 8 }}>{t.by ?? "by"} {authorName}</div>
+          <div className="mono text-steel" style={{ fontSize: 12, marginBottom: 8 }}>{t.by ?? "by"} {authorName}</div>
         )}
         {r.location && (
-          <div className="mono text-steel" style={{ fontSize: 11, marginBottom: 8 }}><Pin size={12} style={{ verticalAlign: -2, marginRight: 4 }} />{r.location.label}</div>
+          <div className="mono text-steel" style={{ fontSize: 12, marginBottom: 8 }}><Pin size={12} style={{ verticalAlign: -2, marginRight: 4 }} />{r.location.label}</div>
         )}
         {r.replyTo && (
           <div className="reply-quote">
-            <span className="mono">HASH {r.replyTo.hash.slice(0, 8)}…</span>
-            <span>{r.replyTo.text ?? "Registro"}</span>
+            <span>{r.replyTo.text ?? t.replyFallback}</span>
+            <SealChip app label={t.sealWord} hash={r.replyTo.hash} />
           </div>
         )}
         {r.text && <p style={{ marginBottom: 8 }}>{r.text}</p>}
@@ -88,16 +90,21 @@ export function RecordCard({
             {r.attachments.map((a) => <Media key={a.id} a={a} t={t} />)}
           </div>
         )}
-        <div className="mono text-steel" style={{ fontSize: 11, marginTop: 10 }}>
-          GPS {gps} · HASH {r.hash.slice(0, 8)}…{r.hash.slice(-4)} · <Check size={11} style={{ verticalAlign: -1, marginRight: 2 }} />{t.immutable}
+        <div className="record-status-chips">
+          {r.idempotencyKey && <div className="location-chip is-synced"><Check size={12} />{t.synced}</div>}
+          <div className={`location-chip${coords ? "" : " is-missing"}`}>
+            {coords ? <Pin size={12} /> : <AlertCircle size={12} />}
+            {coords ? `${t.sealed} · ${coords}` : t.sealedNoLocation}
+          </div>
         </div>
+        <SealChip app className="record-seal" label={t.sealImmutable} hash={r.hash} />
         {correctionHref && (
-          <Link href={correctionHref} className="mono" style={{ display: "inline-flex", marginTop: 8, fontSize: 11, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
+          <Link href={correctionHref} className="mono" style={{ display: "inline-flex", marginTop: 8, fontSize: 12, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
             {t.correct ?? "Correct"}
           </Link>
         )}
         {replyHref && (
-          <Link href={replyHref} className="mono" style={{ display: "inline-flex", marginTop: 8, marginLeft: correctionHref ? 12 : 0, fontSize: 11, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
+          <Link href={replyHref} className="mono" style={{ display: "inline-flex", marginTop: 8, marginLeft: correctionHref ? 12 : 0, fontSize: 12, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none" }}>
             {t.reply ?? "Reply"}
           </Link>
         )}

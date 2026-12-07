@@ -74,11 +74,11 @@ export function passwordResetLinkEmail(to: string, name: string, resetUrl: strin
       `Hola ${name},\n\n` +
       `Restablece tu contraseña de ${APP_NAME} con este enlace (válido por 2 horas):\n\n` +
       `${resetUrl}\n\n` +
-      `Si no solicitaste este cambio, ignora este correo — tu contraseña actual sigue vigente.`,
+      `Si no solicitaste este cambio, ignora este correo. Tu contraseña actual sigue vigente.`,
     html:
       `<p>Hola ${esc(name)},</p>` +
       `<p>Restablece tu contraseña de <b>${APP_NAME}</b> con este enlace (válido por 2 horas):</p>` +
       `<p><a href="${esc(resetUrl)}">Restablecer contraseña</a></p>` +
-      `<p>Si no solicitaste este cambio, ignora este correo — tu contraseña actual sigue vigente.</p>`,
+      `<p>Si no solicitaste este cambio, ignora este correo. Tu contraseña actual sigue vigente.</p>`,
   };
 }

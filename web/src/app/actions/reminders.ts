@@ -1,10 +1,12 @@
 "use server";
+import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { projectAccessWhere } from "@/lib/authz/projects";
 import { requireFreshSession } from "@/lib/auth/session";
 import { writeAudit } from "@/lib/audit/log";
 import { notifyEvent, resolveRecipients } from "@/lib/notifications/events";
+import { formResult, type FormError } from "@/lib/errors/form-result";
 
 // Mark a registro's reminder as resolved. Any member with access to the registro's
 // project (admin/manager company-wide, resident/supervisor if assigned) may resolve.
@@ -57,7 +59,8 @@ export async function resolveReminder(formData: FormData) {
   // The registro author must always hear their reminder was resolved, even if
   // they've since dropped off the project's default stakeholder policy — union
   // them in explicitly (same shape as resolveChangeRequest in actions/cambios.ts).
-  const title = `Recordatorio resuelto: ${reg.partida.name}`;
+  const msg = messageFields("reminder.resolved", { name: reg.partida.name });
+  const title = msg.title;
   const stakeholders = await resolveRecipients({
     key: "reminder.resolved", companyId: user.companyId, actorId: user.id, projectId: reg.partida.projectId, title,
   });
@@ -67,7 +70,7 @@ export async function resolveReminder(formData: FormData) {
     companyId: user.companyId,
     actorId: user.id,
     projectId: reg.partida.projectId,
-    title,
+    ...msg,
     link: `/app/partidas/${reg.partida.id}`,
     recipientIds,
   });
@@ -80,4 +83,8 @@ export async function resolveReminder(formData: FormData) {
   // required for that badge to refresh on the route the user is actually on —
   // see revalidateAppShell in app/actions/lifecycle.ts.
   revalidatePath("/app", "layout");
+}
+
+export async function resolveReminderForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("resolveReminder", () => resolveReminder(formData));
 }

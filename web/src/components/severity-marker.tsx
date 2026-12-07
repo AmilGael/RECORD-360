@@ -28,7 +28,7 @@ export function SeverityMarker({
       />
       <span
         className="mono"
-        style={{ fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.06em", color, fontWeight: 700 }}
+        style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.06em", color, fontWeight: 700 }}
       >
         {label}
       </span>

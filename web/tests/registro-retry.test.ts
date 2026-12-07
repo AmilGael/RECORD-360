@@ -25,6 +25,16 @@ describe("retryOnConflict", () => {
     expect(calls).toBe(3);
   });
 
+  it("returns the idempotency conflict immediately so the route can acknowledge the replay", async () => {
+    const conflict = Object.assign(p2002(), { meta: { target: ["partidaId", "idempotencyKey"] } });
+    let calls = 0;
+    await expect(retryOnConflict(async () => {
+      calls++;
+      throw conflict;
+    })).rejects.toBe(conflict);
+    expect(calls).toBe(1);
+  });
+
   it("rethrows a non-P2002 error immediately without retrying", async () => {
     let calls = 0;
     await expect(

@@ -5,8 +5,10 @@ import { getDict } from "@/i18n/server";
 import { PartidaWorkspace } from "@/components/partida-workspace";
 import { CambiosList } from "@/components/cambios-list";
 import { formatDate } from "@/lib/format/datetime";
+import { dueDateIso } from "@/lib/partida/due-date";
 import { projectProgress } from "@/lib/project/progress";
 import { filterPartidaGroups } from "@/lib/project/partida-filter";
+import { JumpLink } from "@/components/jump-link";
 import { PartidaRecycle } from "@/components/partida-recycle";
 import { ObraSearch } from "@/components/obra-search";
 import { hasCompanyWideAccess } from "@/lib/authz/projects";
@@ -20,8 +22,9 @@ import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 import { parseDayBound } from "@/lib/time/zone";
 import { getPartidaPreview, lastActivityByPartidaIds } from "@/lib/partida/preview";
 import { loadProject } from "@/lib/project/load";
-import { legacyTabTarget } from "@/lib/project/tabs";
+import { legacyTabTarget, partidasWorkspaceHref } from "@/lib/project/tabs";
 import { requestListLabels } from "@/lib/project/request-list-labels";
+import { loadChangeRequestRows } from "@/lib/project/request-rows";
 
 // The Partidas tab: the obra overview and the bloque workspace. The header and
 // tab strip come from layout.tsx; the other tabs are their own routes.
@@ -156,12 +159,13 @@ export default async function ProjectPage({
           .then((rows) => new Map(rows.map((r) => [r.partidaId, r._count._all]))),
       ])
     : [new Map<string, string>(), new Map<string, number>()];
-  const toTreeRow = (p: { id: string; name: string; progressPct: number; segmentId?: string | null; completedAt: Date | null; tags: { tag: { name: string } }[] }) => ({
+  const toTreeRow = (p: { id: string; name: string; progressPct: number; segmentId?: string | null; completedAt: Date | null; dueDate: Date | null; tags: { tag: { name: string } }[] }) => ({
     id: p.id,
     name: p.name,
     progressPct: p.progressPct,
     segmentId: p.segmentId,
     completedAt: p.completedAt ? p.completedAt.toISOString() : null,
+    dueDate: dueDateIso(p.dueDate),
     tags: p.tags,
     lastActivityAt: lastActivity.get(p.id) ?? null,
     recordCount: recordCounts.get(p.id) ?? 0,
@@ -189,16 +193,10 @@ export default async function ProjectPage({
   const hasActiveFacets = tagsParam.length > 0 || partidaFilters.progressMin != null || partidaFilters.progressMax != null || partidaFilters.openCambios || !!ffrom || !!fto;
 
   const blockChangeRows = inBloqueView && selectedSpace === "solicitudes" && selectedSpaceBlock
-    ? (await prisma.changeRequest.findMany({
-        where: { projectId: id, segments: { some: { segmentId: selectedSpaceBlock } } },
-        orderBy: { createdAt: "desc" },
-        include: { _count: { select: { partidas: true, segments: true } } },
-      })).map((c) => ({
-        id: c.id, code: c.code, title: c.title, status: c.status,
-        kind: c.kind, severity: c.severity,
-        createdAt: c.createdAt, seal: c.seal,
-        segmentCount: c._count.segments || c._count.partidas,
-      }))
+    ? await loadChangeRequestRows(
+        { projectId: id, segments: { some: { segmentId: selectedSpaceBlock } } },
+        sessionUser.companyId,
+      )
     : [];
 
   const spaceDocs = inBloqueView && selectedSpaceBlock && spaceKind[selectedSpace]
@@ -338,96 +336,112 @@ export default async function ProjectPage({
 
   return inBloqueView ? (
     <>
-      <PartidaWorkspace
-        projectId={project.id}
-        segments={treeSegments}
-        ungrouped={treeUngrouped}
-        segmentOptions={segmentOptions}
-        selectedId={initialPreview ? selectedId : undefined}
-        initialPreview={initialPreview}
-        canEdit={canEditStructure}
-        filters={{ ...partidaFilters, total: filteredPartidas.total, hasFilters: filteredPartidas.hasFilters, scopeTotal }}
-        facets={{
-          tagCounts: [...tagCounts.entries()],
-          selected: { tags: partidaFilters.tags, progressMin: partidaFilters.progressMin, progressMax: partidaFilters.progressMax, openCambios: partidaFilters.openCambios, createdFrom: String(ffrom ?? ""), createdTo: String(fto ?? "") },
-          hasActive: hasActiveFacets,
-        }}
-        activeBlock={activeSegment ? { id: activeSegment.id, name: activeSegment.name, closedAt: activeSegment.closedAt } : null}
-        lang={lang}
-        treeT={{
-          ungrouped: P.ungrouped, newPartida: P.newPartida, add: P.add,
-          segmentPlaceholder: P.segmentPlaceholder, newSegment: P.newSegment,
-          addSegment: P.addSegment, rename: P.rename, save: P.save,
-          move: P.move, moveTo: P.moveTo, searchPartidas: P.searchPartidas,
-          allBlocks: P.allBlocks, filter: P.filter, clear: P.clear,
-          noResults: P.noResults, empty: P.empty,
-          recordsOne: P.recordsOne, recordsMany: P.recordsMany,
-          statusNotStarted: P.analitica.notStarted, statusInProgress: P.analitica.inProgress,
-          newPartidaButton: P.newPartidaButton, close: P.panelClose,
-          facetTags: P.facetTags, facetProgress: P.facetProgress,
-          facetProgressMin: P.facetProgressMin, facetProgressMax: P.facetProgressMax,
-          facetOpenCambios: P.facetOpenCambios, facetCreated: P.facetCreated,
-          blockClosedNoCreate: t.lifecycle.blockClosedNoCreate,
-          concluded: t.lifecycle.concluded, aging7: P.aging7, aging14: P.aging14, noActivity: P.noActivity,
-        }}
-        panelT={{
-          empty: P.summaryEmpty, noEntries: P.summaryNoEntries,
-          newRegistro: P.newRegistro, openCuaderno: P.openCuaderno, editPartida: P.editPartida,
-          panelOffline: P.panelOffline, panelClose: P.panelClose,
-          progress: t.partida.progress, save: P.save,
-          conclude: t.lifecycle.concludePartida, reopen: t.lifecycle.reopenPartida,
-          concluded: t.lifecycle.concluded, concludedOn: t.lifecycle.concludedOn,
-          rename: P.rename, move: P.move, moveTo: P.moveTo, ungrouped: P.ungrouped,
-          tagsLabel: P.tagsLabel,
-        }}
-      />
-      <BloqueSpacesPanel
-        projectId={project.id}
-        segments={segmentSummaries}
-        selectedSegmentId={selectedSpaceBlock}
-        selectedSpace={selectedSpace}
-        docs={spaceDocs}
-        notes={spaceNotes}
-        media={spaceMedia}
-        reminders={spaceReminders}
-        remindersShowResolved={showResolvedReminders}
-        remindersOpenHref={projectHrefWithParams(project.id, {
-          ...remindersPreserved, block: blockParam, space: "recordatorios",
-        })}
-        remindersResolvedHref={projectHrefWithParams(project.id, {
-          ...remindersPreserved, block: blockParam, space: "recordatorios", rem: "resolved",
-        })}
-        requestsContent={selectedSpaceBlock ? (
-          <CambiosList
+      <div className={`block-layout${selectedSpaceBlock ? " has-rail" : ""}`}>
+        <div className="block-main">
+          {selectedSpaceBlock && <JumpLink targetId="bloque-cuaderno" label={P.jumpCuaderno} />}
+          <PartidaWorkspace
             projectId={project.id}
-            rows={blockChangeRows}
-            partidas={segmentOptions}
-            fixedSegment={{
-              id: selectedSpaceBlock,
-              name: segmentOptions.find((s) => s.id === selectedSpaceBlock)?.name ?? "",
+            segments={treeSegments}
+            ungrouped={treeUngrouped}
+            segmentOptions={segmentOptions}
+            selectedId={initialPreview ? selectedId : undefined}
+            initialPreview={initialPreview}
+            canEdit={canEditStructure}
+            filters={{ ...partidaFilters, total: filteredPartidas.total, hasFilters: filteredPartidas.hasFilters, scopeTotal }}
+            facets={{
+              tagCounts: [...tagCounts.entries()],
+              selected: { tags: partidaFilters.tags, progressMin: partidaFilters.progressMin, progressMax: partidaFilters.progressMax, openCambios: partidaFilters.openCambios, createdFrom: String(ffrom ?? ""), createdTo: String(fto ?? "") },
+              hasActive: hasActiveFacets,
             }}
+            activeBlock={activeSegment ? { id: activeSegment.id, name: activeSegment.name, closedAt: activeSegment.closedAt } : null}
             lang={lang}
-            t={requestListT}
+            nowMs={Date.now()}
+            treeT={{
+              ungrouped: P.ungrouped, newPartida: P.newPartida, add: P.add,
+              segmentPlaceholder: P.segmentPlaceholder, newSegment: P.newSegment,
+              addSegment: P.addSegment, rename: P.rename, save: P.save,
+              move: P.move, moveTo: P.moveTo, searchPartidas: P.searchPartidas, optional: t.common.optional,
+              allBlocks: P.allBlocks, filter: P.filter, clear: P.clear,
+              noResults: P.noResults,
+              recordsOne: P.recordsOne, recordsMany: P.recordsMany,
+              statusNotStarted: P.analitica.notStarted, statusInProgress: P.analitica.inProgress,
+              newPartidaButton: P.newPartidaButton, close: P.panelClose,
+              facetTags: P.facetTags, facetProgress: P.facetProgress,
+              facetProgressMin: P.facetProgressMin, facetProgressMax: P.facetProgressMax,
+              facetOpenCambios: P.facetOpenCambios, facetCreated: P.facetCreated,
+              facetCreatedFrom: t.notifications.filters.fromLabel, facetCreatedTo: t.notifications.filters.toLabel,
+              blockClosedNoCreate: t.lifecycle.blockClosedNoCreate,
+              emptyBlockTitle: P.emptyBlockTitle, emptyBlockHint: P.emptyBlockHint,
+              emptyBlockViewerHint: P.emptyBlockViewerHint, emptyBlockBack: P.emptyBlockBack,
+              concluded: t.lifecycle.concluded, aging7: P.aging7, aging14: P.aging14, noActivity: P.noActivity,
+              dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
+            }}
+            panelT={{
+              empty: P.summaryEmpty, noEntries: P.summaryNoEntries,
+              newRegistro: P.newRegistro, openCuaderno: P.openCuaderno, editPartida: P.editPartida,
+              panelOffline: P.panelOffline, panelClose: P.panelClose,
+              progress: t.partida.progress, save: P.save,
+              conclude: t.lifecycle.concludePartida, reopen: t.lifecycle.reopenPartida,
+              concluded: t.lifecycle.concluded, concludedOn: t.lifecycle.concludedOn,
+              rename: P.rename, move: P.move, moveTo: P.moveTo, ungrouped: P.ungrouped,
+              tagsLabel: P.tagsLabel, categories: t.composer.categories,
+              dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
+              signatures: t.signatures.title, noSignatures: t.signatures.none,
+            }}
           />
-        ) : null}
-        canUpload={canEditStructure}
-        canResolve={canEditStructure}
-        canManageLifecycle={canEditStructure}
-        preserved={remindersPreserved}
-        lang={lang}
-        t={{
-          emptyDocs: t.planos.empty, upload: t.planos.upload, file: t.planos.file, uploadByKind: t.planos.uploadByKind, title: t.planos.title, error: t.planos.error, uploadedBy: t.planos.uploadedBy, view: t.planos.view, resolve: P.resolveReminder,
-          blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock,
-          remindersOpen: P.remindersOpen, remindersResolved: P.remindersResolved,
-          remindersResolvedEmpty: P.remindersResolvedEmpty, reminderResolvedAt: P.reminderResolvedAt,
-        }}
-      />
+        </div>
+        <BloqueSpacesPanel
+          projectId={project.id}
+          segments={segmentSummaries}
+          selectedSegmentId={selectedSpaceBlock}
+          selectedSpace={selectedSpace}
+          docs={spaceDocs}
+          notes={spaceNotes}
+          media={spaceMedia}
+          reminders={spaceReminders}
+          remindersShowResolved={showResolvedReminders}
+          remindersOpenHref={projectHrefWithParams(project.id, {
+            ...remindersPreserved, block: blockParam, space: "recordatorios",
+          })}
+          remindersResolvedHref={projectHrefWithParams(project.id, {
+            ...remindersPreserved, block: blockParam, space: "recordatorios", rem: "resolved",
+          })}
+          requestsContent={selectedSpaceBlock ? (
+            <CambiosList
+              projectId={project.id}
+              rows={blockChangeRows}
+              partidas={segmentOptions}
+              fixedSegment={{
+                id: selectedSpaceBlock,
+                name: segmentOptions.find((s) => s.id === selectedSpaceBlock)?.name ?? "",
+              }}
+              lang={lang}
+              t={requestListT}
+            />
+          ) : null}
+          canUpload={canEditStructure}
+          canResolve={canEditStructure}
+          canManageLifecycle={canEditStructure}
+          preserved={remindersPreserved}
+          lang={lang}
+          t={{
+            emptyDocs: t.planos.empty, upload: t.planos.upload, file: t.planos.file, choose: t.planos.choose, fileRequired: t.serverErrors.fileRequired, uploadByKind: t.planos.uploadByKind, title: t.planos.title, error: t.planos.error, uploadedBy: t.planos.uploadedBy, view: t.planos.view, resolve: P.resolveReminder,
+            blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock,
+            remindersOpen: P.remindersOpen, remindersResolved: P.remindersResolved,
+            remindersResolvedEmpty: P.remindersResolvedEmpty, reminderResolvedAt: P.reminderResolvedAt,
+            spacesNav: P.spacesNav, blocksNav: P.bloquesTitle,
+            spaceLog: P.spaceLog, spaceRequests: P.spaceRequests, spaceIdeas: P.spaceIdeas, spaceMedia: P.spaceMedia, spaceReminders: P.spaceReminders,
+            notesEmptyBlock: P.notesEmptyBlock, entryNoText: P.entryNoText, remindersNoneDue: P.remindersNoneDue, mediaNone: P.mediaNone,
+            spaceTrail: P.spaceTrail, partidasWord: P.partidasWord, mediaKinds: P.mediaKinds, sealWord: t.signatures.sealLabel,
+          }}
+        />
+      </div>
       <PartidaRecycle
         rows={deletedPartidas}
         deleterMap={deleterMap}
         lang={lang}
         canPurge={sessionUser.role === "ADMIN"}
-        t={{ recycleTitle: P.recycleTitle, restore: P.restore, deleteForever: P.deleteForever, deletedBy: P.deletedBy, hasRecords: P.hasRecords }}
+        t={{ recycleTitle: P.recycleTitle, restore: P.restore, deleteForever: P.deleteForever, deletedBy: P.deletedBy, hasRecords: P.hasRecords, unknownName: t.common.unknownName }}
       />
     </>
   ) : (
@@ -442,6 +456,8 @@ export default async function ProjectPage({
           bloquesTitle: P.bloquesTitle, bloqueCard: P.bloqueCard, openBloque: P.openBloque, ungrouped: P.ungrouped, newSegment: P.newSegment, addSegment: P.addSegment, deleteBloque: P.deleteBloque, deleteBloqueConfirm: P.deleteBloqueConfirm, yes: P.yes, no: P.no,
           blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock,
           newBloque: P.newBloque, add: P.add, close: P.panelClose,
+          emptyBlocks: P.emptyBlocks, emptyBlocksHint: P.emptyBlocksHint, emptyBlocksView: P.emptyBlocksView,
+          emptyBlocksViewerHint: P.emptyBlocksViewerHint, emptyBlocksOther: P.emptyBlocksOther,
         }}
       />
       <ObraSearch
@@ -460,7 +476,8 @@ export default async function ProjectPage({
         items={mediaItems}
         page={mediaPage}
         hasMore={mediaHasMore}
-        t={{ mediaTitle: P.mediaTitle, mediaFotos: P.mediaFotos, mediaVideos: P.mediaVideos, mediaDocumentos: P.mediaDocumentos, mediaAudio: P.mediaAudio, mediaEmpty: P.mediaEmpty, older: t.pager.older, newer: t.pager.newer }}
+        partidasHref={partidasWorkspaceHref(project.id, segmentSummaries, project.partidas.length)}
+        t={{ mediaTitle: P.mediaTitle, mediaFotos: P.mediaFotos, mediaVideos: P.mediaVideos, mediaDocumentos: P.mediaDocumentos, mediaAudio: P.mediaAudio, mediaEmpty: P.mediaEmpty, mediaEmptyHint: P.mediaEmptyHint, mediaEmptyAction: P.mediaEmptyAction, older: t.pager.older, newer: t.pager.newer }}
       />
     </>
   );

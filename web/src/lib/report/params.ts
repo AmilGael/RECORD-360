@@ -42,15 +42,23 @@ export function sanitizeFilename(s: string): string {
 }
 
 export const SEAL_WARNING_HEADER = "X-Seal-Warning";
-export const SEAL_WARNING_MESSAGE = "Configura un sello de la compania valido antes de exportar el documento.";
+
+/** Fold diacritics and non-ASCII bytes so an HTTP header value stays printable ASCII (RFC 9110). */
+export function asciiHeaderValue(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7e]+/g, " ")
+    .trim();
+}
 
 /** Production invariant: an exported PDF may never be emitted without its seal. */
-export function missingSealResponse(): Response {
-  return new Response(SEAL_WARNING_MESSAGE, {
+export function missingSealResponse(message: string): Response {
+  return new Response(message, {
     status: 409,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      [SEAL_WARNING_HEADER]: SEAL_WARNING_MESSAGE,
+      [SEAL_WARNING_HEADER]: asciiHeaderValue(message),
     },
   });
 }

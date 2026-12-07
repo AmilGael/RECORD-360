@@ -11,9 +11,11 @@ export interface SyncDeps {
   // the only proof of a seal: an item can also leave the queue by a discard.
   onAccepted?: (id: string) => void;
   // "blocked" (401) items are only worth retrying once the session may have
-  // changed — pass true on the app-load kick (which follows a login), never on
-  // online/queue-changed kicks. "error" items are terminal regardless.
+  // changed. Retry on app load or an explicit sync, and skip ordinary wakes.
+  // "error" items require a change to their queue state.
   retryBlocked?: boolean;
+  /** User-requested sync may bypass the scheduled delay for pending items. */
+  force?: boolean;
 }
 
 export interface SyncResult {
@@ -31,31 +33,50 @@ export function shouldRefreshAfterSync(result: SyncResult): boolean {
   return result.synced > 0;
 }
 
-let running = false;
-// A pass reads the queue once at its start, so a call that arrives meanwhile
-// (a new capture) asks the running pass to read it again instead of being lost.
+const FIRST_RETRY_MS = 2_000;
+const MAX_RETRY_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 5 * 60_000;
+
+export function syncNeedsAttention(item: QueuedRegistro): boolean {
+  return item.status === "blocked" || item.status === "error" || item.attempts >= 3;
+}
+
+let running: Promise<SyncResult> | undefined;
+// A pass reads the queue once at its start. Merge kicks received while it runs
+// so a new capture or a manual sync is still picked up before leaving the pass.
 let rerunRequested = false;
+let rerunForce = false;
+let rerunBlocked = false;
 
 export async function syncQueue(deps: SyncDeps): Promise<SyncResult> {
   const fetchFn = deps.fetchFn ?? fetch;
-  const isOnline = deps.isOnline ?? (() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const isOnline = deps.isOnline ?? (() => typeof navigator === "undefined" || navigator.onLine !== false);
   const endpoint = deps.endpoint ?? "/api/offline/registros";
-  let synced = 0;
-  if (!isOnline()) return { synced };
+  if (!isOnline()) return { synced: 0 };
   if (running) {
     rerunRequested = true;
-    return { synced };
+    rerunForce ||= deps.force === true;
+    rerunBlocked ||= deps.retryBlocked === true;
+    return running;
   }
-  running = true;
-  let retryBlocked = deps.retryBlocked === true;
-  try {
+
+  const drain = async (): Promise<SyncResult> => {
+    let synced = 0;
+    let force = deps.force === true || rerunForce;
+    let retryBlocked = deps.retryBlocked === true || rerunBlocked;
     do {
       rerunRequested = false;
+      rerunForce = false;
+      rerunBlocked = false;
       const items = (await deps.queue.all())
-        .filter((i) => i.status === "pending" || (i.status === "blocked" && retryBlocked))
+        .filter((item) =>
+          item.status === "syncing" ||
+          (item.status === "pending" && (force || (item.nextAttemptAt ?? 0) <= Date.now())) ||
+          (item.status === "blocked" && retryBlocked),
+        )
         .sort((a, b) => a.clientCapturedAt.localeCompare(b.clientCapturedAt));
-      retryBlocked = false;
       for (const item of items) {
+        if (!isOnline()) break;
         await deps.queue.update(item.id, { status: "syncing" });
         deps.onChange?.();
         if (await sendItem(deps.queue, item, fetchFn, endpoint)) {
@@ -64,47 +85,64 @@ export async function syncQueue(deps: SyncDeps): Promise<SyncResult> {
         }
         deps.onChange?.();
       }
+      force = rerunForce;
+      retryBlocked = rerunBlocked;
     } while (rerunRequested && isOnline());
-  } finally {
-    running = false;
+    return { synced };
+  };
+
+  // Across tabs a browser lock distinguishes a live upload from a row left
+  // "syncing" after a crash. Older browsers fall back to server idempotency.
+  const locks = typeof window === "undefined" ? undefined : navigator.locks;
+  running = Promise.resolve(locks ? locks.request("raphl:offline-sync", drain) : drain()).finally(() => {
+    running = undefined;
     rerunRequested = false;
-  }
-  return { synced };
+    rerunForce = false;
+    rerunBlocked = false;
+  });
+  return running;
 }
 
-/** Posts one item and records the outcome on the queue. True when the server accepted it. */
+function postpone(queue: OfflineQueue, item: QueuedRegistro, errorCode?: SyncErrorCode) {
+  const attempts = item.attempts + 1;
+  const delay = Math.min(MAX_RETRY_MS, FIRST_RETRY_MS * 2 ** (attempts - 1));
+  return queue.update(item.id, {
+    status: "pending", attempts, nextAttemptAt: Date.now() + delay, errorCode, error: undefined,
+  });
+}
+
+/** Posts one item and records the outcome on the queue. True only with a receipt. */
 async function sendItem(queue: OfflineQueue, item: QueuedRegistro, fetchFn: typeof fetch, endpoint: string): Promise<boolean> {
   try {
-    const res = await fetchFn(endpoint, { method: "POST", body: toFormData(item) });
+    const res = await fetchFn(endpoint, {
+      method: "POST", body: toFormData(item), redirect: "error",
+      signal: AbortSignal.timeout?.(REQUEST_TIMEOUT_MS),
+    });
     if (res.ok) {
+      const receipt = await res.json();
+      if (typeof receipt?.id !== "string" || !receipt.id) throw new Error("Missing sync receipt");
       await queue.remove(item.id);
       return true;
     }
+
     if (res.status === 401) {
-      // Session expired. Not the user's fault and not fixable by retrying
-      // the same request — the offline provider already re-runs syncQueue
-      // on the next login/app load, so this clears itself automatically.
+      // The next app load or an explicit retry can send this again after login.
       await queue.update(item.id, { status: "blocked", errorCode: "session_expired", error: undefined });
     } else if (res.status === 403) {
-      // Terminal: the caller lost access to the project. Retrying changes
-      // nothing until an admin restores access, so don't auto-retry.
       await queue.update(item.id, { status: "error", errorCode: "forbidden", error: undefined });
-    } else if (res.status >= 500) {
-      // Server-side failure — transient by nature, keep retrying.
-      await queue.update(item.id, { status: "pending", attempts: item.attempts + 1 });
+    } else if (res.status >= 500 || res.status === 408 || res.status === 429) {
+      const body = await res.json().catch(() => null);
+      await postpone(queue, item, isSyncErrorCode(body?.errorCode) ? body.errorCode : undefined);
     } else {
-      // 400 and other 4xx: the server rejected the payload. Terminal. Store the
-      // code only — a raw body string can be a database message.
-      let code: SyncErrorCode = "generic";
-      try {
-        const body = await res.json();
-        if (isSyncErrorCode(body?.errorCode)) code = body.errorCode;
-      } catch { /* body was not JSON; generic is the safe label */ }
+      // Keep rejected payloads for inspection and explicit retry or discard.
+      const body = await res.json().catch(() => null);
+      const code = isSyncErrorCode(body?.errorCode) ? body.errorCode : "generic";
       await queue.update(item.id, { status: "error", errorCode: code, error: undefined });
     }
   } catch {
-    // Network failure (offline, DNS, timeout…) — retryable.
-    await queue.update(item.id, { status: "pending", attempts: item.attempts + 1 });
+    // Keep the original payload, including attachments, through network
+    // failures and ambiguous responses. Replays use the original key.
+    await postpone(queue, item);
   }
   return false;
 }

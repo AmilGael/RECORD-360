@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InMemoryQueue } from "@/lib/offline/queue";
 import { shouldRefreshAfterSync, syncQueue } from "@/lib/offline/sync";
 import type { QueuedRegistro } from "@/lib/offline/types";
@@ -177,7 +177,7 @@ describe("syncQueue: onAccepted", () => {
 });
 
 describe("syncQueue: a capture queued while a pass is running", () => {
-  it("is sent by the running pass and counted there", async () => {
+  it("lets a new caller await the active upload and its follow-up pass", async () => {
     const q = new InMemoryQueue();
     await q.enqueue(item("a"));
     let release!: () => void;
@@ -186,9 +186,10 @@ describe("syncQueue: a capture queued while a pass is running", () => {
     const slow = async () => { if (++calls === 1) await gate; return ok(); };
     const first = syncQueue({ queue: q, fetchFn: slow, isOnline: () => true });
     await q.enqueue(item("b"));
-    await expect(syncQueue({ queue: q, fetchFn: slow, isOnline: () => true })).resolves.toEqual({ synced: 0 });
+    const joined = syncQueue({ queue: q, fetchFn: slow, isOnline: () => true });
     release();
     await expect(first).resolves.toEqual({ synced: 2 });
+    await expect(joined).resolves.toEqual({ synced: 2 });
     expect(await q.all()).toHaveLength(0);
   });
 });
@@ -198,5 +199,52 @@ describe("shouldRefreshAfterSync", () => {
     expect(shouldRefreshAfterSync({ synced: 0 })).toBe(false);
     expect(shouldRefreshAfterSync({ synced: 1 })).toBe(true);
     expect(shouldRefreshAfterSync({ synced: 3 })).toBe(true);
+  });
+});
+
+describe("syncQueue retry durability", () => {
+  it("persists exponential backoff and skips automatic attempts until due", async () => {
+    const q = new InMemoryQueue();
+    const captured = item("a");
+    await q.enqueue(captured);
+    let calls = 0;
+    let time = 10_000;
+    const now = vi.spyOn(Date, "now").mockImplementation(() => time);
+    const fetchFn = () => {
+      calls++;
+      return Promise.resolve(new Response("", { status: 503 }));
+    };
+    const deps = { queue: q, fetchFn, isOnline: () => true };
+    try {
+      await syncQueue(deps);
+      expect((await q.all())[0]).toMatchObject({ id: captured.id, status: "pending", attempts: 1, nextAttemptAt: 12_000 });
+      time += 1_999;
+      await syncQueue(deps);
+      expect(calls).toBe(1);
+      time++;
+      await syncQueue(deps);
+      expect(calls).toBe(2);
+      expect((await q.all())[0]).toMatchObject({ id: captured.id, status: "pending", attempts: 2, nextAttemptAt: 16_000 });
+      await syncQueue({ ...deps, fetchFn: ok, force: true });
+      expect(await q.all()).toEqual([]);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("retries entries left marked syncing by an interrupted page", async () => {
+    const q = new InMemoryQueue();
+    await q.enqueue({ ...item("a"), status: "syncing" });
+    await expect(syncQueue({ queue: q, fetchFn: ok, isOnline: () => true })).resolves.toEqual({ synced: 1 });
+    expect(await q.all()).toEqual([]);
+  });
+
+  it("retains the full entry when a 2xx response has no server receipt", async () => {
+    const q = new InMemoryQueue();
+    const original = { ...item("a"), attachments: [{ blob: new Blob(["photo"]), filename: "a.png", contentType: "image/png" }] };
+    await q.enqueue(original);
+    const fetchFn = () => Promise.resolve(new Response("<html>Sign in</html>", { status: 200 }));
+    await expect(syncQueue({ queue: q, fetchFn, isOnline: () => true })).resolves.toEqual({ synced: 0 });
+    expect((await q.all())[0]).toMatchObject({ ...original, attempts: 1 });
   });
 });
