@@ -38,10 +38,20 @@ for (const lang of ["es", "en"] as Lang[]) {
     await expect(concluded).toHaveAttribute("open", "");
     await page.keyboard.press("Enter");
     await expect(concluded).not.toHaveAttribute("open", "");
-    await page.waitForTimeout(300); // let the toggle event reach React before the next step
 
-    // A search opens it.
+    // Open, search, clear: the search holds it open and clearing returns the user's own choice (open).
+    await concluded.locator("summary").click();
+    await expect(concluded).toHaveAttribute("open", "");
+    await page.getByPlaceholder(t.project.searchPartidas).fill("a");
+    await page.getByPlaceholder(t.project.searchPartidas).fill("");
+    await expect(concluded).toHaveAttribute("open", "");
+    await concluded.locator("summary").click();
+    await expect(concluded).not.toHaveAttribute("open", "");
+
+    // A search opens it, even right after a close.
     await page.getByPlaceholder(t.project.searchPartidas).fill("a");
     await expect(concluded).toHaveAttribute("open", "");
+    // The summary carries a visible disclosure marker (not display:flex).
+    expect(await concluded.locator("summary").evaluate((el) => getComputedStyle(el).display)).toBe("list-item");
   });
 }

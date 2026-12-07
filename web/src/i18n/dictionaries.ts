@@ -1212,7 +1212,7 @@ export const dictionaries = {
       aging14: "More than 14 days",
       noActivity: "No activity",
       groupNotStarted: "Not started",
-      groupConcluded: "Concluded",
+      groupConcluded: "Completed",
       tagsLabel: "Tags (optional)",
       dueDateLabel: "Due date (optional)",
       yes: "Yes",

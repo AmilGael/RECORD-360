@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { dictionaries, type Lang } from "@/i18n/dictionaries";
-import { PartidaPanelView, type PanelCopy } from "@/components/partida-panel";
+import { PanelMoreItems, PartidaPanelView, type PanelCopy } from "@/components/partida-panel";
 import { PartidaCardGrid } from "@/components/partida-card-grid";
 import { partidaCardModel } from "@/lib/partida/card-model";
 import { formatDueDate } from "@/lib/partida/due-date";
@@ -48,11 +48,18 @@ describe.each(["es", "en"] as Lang[])("due date on the partida (%s)", (lang) => 
     expect(panel(lang, "2020-03-09", "2020-03-01T00:00:00Z")).not.toContain(t.pendingWork.overdue);
   });
 
-  it("shows no date line when cleared; the editor sits in the Más acciones menu (opened in e2e/partida-due-date)", () => {
-    const html = panel(lang, null);
-    expect(html).not.toContain(`${t.pendingWork.dueLabel}:`);
-    expect(html).toContain(`aria-label="${t.project.moreActions}"`);
+  it("can be edited and cleared under Editar partida (the open menu's items)", () => {
+    const html = renderToStaticMarkup(createElement(PanelMoreItems, {
+      partidaId: "p1", name: "N", concluded: false, segmentClosed: false, dueDate: null, tags: [], segmentId: "", lang,
+      t: { categories: {}, editPartida: t.project.editPartida, dueDateLabel: t.project.dueDateLabel } as unknown as PanelCopy,
+      busy: false, segments: [],
+      onConclude() {}, onReopen() {}, onRename() {}, onMove() {}, onTags() {}, onDueDate() {},
+    }));
+    expect(html).toContain(t.project.dueDateLabel);
+    expect(html).toContain('name="dueDate"');
+    expect(panel(lang, null)).not.toContain(`${t.pendingWork.dueLabel}:`);
   });
+
 
   it("shows on the card", () => {
     const now = new Date("2026-12-05T12:00:00Z");

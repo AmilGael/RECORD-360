@@ -166,6 +166,27 @@ export function PartidaWorkspace({
   const select = useCallback((id: string) => setSelectedId(id), []);
   const closePanel = useCallback(() => setSelectedId(undefined), []);
 
+  // The sheet hands focus back to the button that opened it. When concluding or
+  // reopening moved that row to another group the button is gone, so focus
+  // would drop to the page: fall back to the row now, else its group, else the list.
+  const prevSelected = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const was = prevSelected.current;
+    prevSelected.current = selectedId;
+    if (!was || selectedId) return;
+    const id = window.setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      const target =
+        document.querySelector<HTMLElement>(`[data-partida-id="${CSS.escape(was)}"]`)
+        ?? document.querySelector<HTMLElement>("details.partida-group > summary")
+        ?? document.querySelector<HTMLElement>(".partida-card-btn");
+      if (target && target.offsetParent !== null) target.focus();
+      else document.querySelector<HTMLElement>("details.partida-group > summary")?.focus();
+    }, 50);
+    return () => window.clearTimeout(id);
+  }, [selectedId]);
+
   // Browser Forward onto the sheet's own entry (it carries `?p=`) opens that
   // partida again; the sheet adopts the entry instead of pushing another
   // (lib/ui/sheet-history.ts). Pops onto an entry without `p` are the sheet's

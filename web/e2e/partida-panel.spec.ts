@@ -99,6 +99,23 @@ for (const lang of langs) {
     await expect(page.getByRole("button", { name: startsWith(PARTIDA_A) })).toBeFocused();
   });
 
+  test(`Escape in Más acciones closes the menu only; the sheet stays and focus is on the trigger (${lang})`, async ({ page }) => {
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, t);
+    await selectPartida(page, PARTIDA_A);
+    const open = sheet(page, PARTIDA_A);
+    const trigger = open.getByRole("button", { name: t.project.moreActions, exact: true });
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(open).toBeVisible();
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(open).toHaveCount(0);
+  });
+
   test(`Back closes the sheet in place, keeping the search (${lang})`, async ({ page }) => {
     await prepare(page, lang);
     await loginAs(page, "admin");
@@ -248,6 +265,23 @@ for (const lang of langs) {
     await expect(page.getByRole("button", { name: startsWith(name) })).toContainText("37%");
     await expect(sheet(page, name)).toBeVisible();
     await expect(input).toHaveValue("37");
+  });
+}
+
+for (const [lang, width] of [["es", 390], ["en", 390], ["es", 344]] as const) {
+  test(`the Más acciones popover stays inside the viewport at ${width}px (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, dictionaries[lang]);
+    await selectPartida(page, PARTIDA_A);
+    const open = sheet(page, PARTIDA_A);
+    await open.getByRole("button", { name: dictionaries[lang].project.moreActions, exact: true }).click();
+    const panel = open.locator(".overflow-panel");
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x, "left edge inside").toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, "right edge inside").toBeLessThanOrEqual(width);
   });
 }
 

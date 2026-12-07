@@ -96,6 +96,15 @@ describe("PartidaCardGrid layout threshold", () => {
   });
 });
 
+describe("PartidaCardGrid compact rows keep the aging alarm", () => {
+  it("shows the aging text beside the accent edge in rows", () => {
+    const old = Array.from({ length: 13 }, (_, i) => card(`o${i}`, "inProgress", { aging: "aging14" }));
+    const html = render(old);
+    expect(html).toContain("partida-card is-row");
+    expect(html).toContain(P.aging14);
+  });
+});
+
 describe("PartidaCardGrid activity line", () => {
   it("never shows 0 registros or Sin actividad for a partida with no registro", () => {
     const html = render([card("n", "notStarted")]);

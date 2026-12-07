@@ -90,18 +90,16 @@ for (const lang of langs) {
 
       await page.getByRole("link", { name: t.project.clear, exact: true }).click();
       await page.waitForLoadState("networkidle");
-      // Concluidas starts collapsed: its summary is a native disclosure and a 44px target on a phone.
+      // Concluidas starts collapsed (the search above is cleared): its summary is a native disclosure and a 44px target on a phone.
       const group = page.locator("details.partida-group > summary");
       await expect(group).toContainText(t.project.groupConcluded);
+      await expect(page.locator("details.partida-group")).not.toHaveAttribute("open", "");
       if (phone) await expectTarget(group, "Concluidas");
-      // The search above opened it; clearing leaves it as the user had it.
-      if (!(await group.evaluate((el) => (el.parentElement as HTMLDetailsElement).open))) await group.click();
-      const concluded = page.locator('button[aria-label$="100%"]').first();
+      await group.click();
+      const concluded = page.getByRole("button", { name: startsWith(CONCLUDED) });
       await expect(concluded).toBeVisible();
       // A long bloque shows one-line rows; they are still 44px tall on a phone.
-      if (phone && (await page.locator(".partida-card.is-row").count()) > 0) {
-        await expectTarget(page.locator(".partida-card.is-row .partida-card-btn").first(), "Fila de partida");
-      }
+      if (phone) await expectTarget(page.locator(".partida-card.is-row .partida-card-btn").first(), "Fila de partida");
       await concluded.click();
       const panel = page.getByRole("dialog");
       const menu = panel.getByRole("button", { name: t.project.moreActions, exact: true });
@@ -111,14 +109,15 @@ for (const lang of langs) {
       const reopen = panel.getByRole("button", { name: t.lifecycle.reopenPartida, exact: true });
       // A native disclosure, not role="button": ARIA in HTML allows no role on a summary.
       const edit = page.locator("details.inline-edit > summary", { hasText: t.project.editPartida });
+      const sign = panel.getByRole("link", { name: t.signatures.sign, exact: true });
       if (phone) {
         await expectTarget(reopen, "Reabrir partida");
         await expectTarget(edit, "Editar partida");
-        const sign = panel.getByRole("link", { name: t.signatures.sign, exact: true });
-        if (await sign.count()) await expectTarget(sign, "Firmar");
+        await expectTarget(sign, "Firmar");
       } else {
         await expect(reopen).toBeVisible();
         await expect(edit).toBeVisible();
+        await expect(sign).toBeVisible();
       }
       await expect(edit).not.toHaveAttribute("role");
       expect(await disclosureState(edit)).toEqual({ role: "DisclosureTriangle", name: t.project.editPartida, expanded: false });

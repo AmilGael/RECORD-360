@@ -26,14 +26,17 @@ export function OverflowMenu({ label, children, closeOnSubmit = false }: {
       // A dialog opened from the menu closes itself first.
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (root.current?.querySelector("dialog[open]")) return;
+      // Claim the press so an enclosing sheet's own Escape handler leaves it alone.
+      event.preventDefault();
       setOpen(false);
       trigger.current?.focus();
     };
     document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", key);
+    // Capture phase: runs before the sheet's bubble-phase listener on the same node.
+    document.addEventListener("keydown", key, true);
     return () => {
       document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", key);
+      document.removeEventListener("keydown", key, true);
     };
   }, [open]);
 

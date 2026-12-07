@@ -54,6 +54,128 @@ export type PanelCopy = {
 type SegmentOption = { id: string; name: string };
 
 /**
+ * What sits inside the "Más acciones" menu. Each action keeps its own form and
+ * server action; only where it sits changed. Exported so tests can render the
+ * items without opening the menu.
+ */
+export function PanelMoreItems({
+  partidaId, name, concluded, segmentClosed, dueDate, tags, segmentId, lang, t, busy, segments,
+  onConclude, onReopen, onRename, onMove, onTags, onDueDate,
+}: {
+  partidaId: string;
+  name: string;
+  concluded: boolean;
+  segmentClosed: boolean;
+  dueDate: string | null;
+  tags: string[];
+  segmentId: string;
+  lang: Lang;
+  t: PanelCopy;
+  busy: boolean;
+  segments: SegmentOption[];
+  onConclude: (partidaId: string) => void;
+  onReopen: (partidaId: string) => void;
+  onRename: (partidaId: string, name: string) => void;
+  onMove: (partidaId: string, segmentId: string) => void;
+  onTags: (partidaId: string, tags: string) => void;
+  onDueDate: (partidaId: string, dueDate: string) => void;
+}) {
+  return (
+    <>
+      {!concluded && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onConclude(partidaId);
+          }}
+        >
+          <button type="submit" className="btn btn-ghost partida-detail-action" disabled={busy}>
+            {t.conclude}
+          </button>
+        </form>
+      )}
+      {concluded && !segmentClosed && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onReopen(partidaId);
+          }}
+        >
+          <button type="submit" className="btn btn-ghost partida-detail-action" disabled={busy}>
+            {t.reopen}
+          </button>
+        </form>
+      )}
+      <details className="inline-edit">
+        <summary className="btn btn-ghost partida-detail-action">{t.editPartida}</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onRename(partidaId, String(new FormData(e.currentTarget).get("name") ?? ""));
+          }}
+        >
+          <label className="form-label" htmlFor={`rename-${partidaId}`}>{t.rename}</label>
+          <input id={`rename-${partidaId}`} name="name" defaultValue={name} required className="input" key={`name-${partidaId}-${name}`} />
+          <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
+        </form>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onDueDate(partidaId, String(new FormData(e.currentTarget).get("dueDate") ?? ""));
+          }}
+        >
+          <label className="form-label" htmlFor={`due-${partidaId}`}>{t.dueDateLabel}</label>
+          <LocaleDateInput
+            id={`due-${partidaId}`}
+            name="dueDate"
+            lang={lang}
+            defaultValue={dueDate ?? ""}
+            className="input"
+            key={`due-${partidaId}-${dueDate ?? ""}`}
+          />
+          <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
+        </form>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onMove(partidaId, String(new FormData(e.currentTarget).get("segmentId") ?? ""));
+          }}
+        >
+          <label className="form-label" htmlFor={`move-${partidaId}`}>{t.moveTo}</label>
+          <select
+            id={`move-${partidaId}`}
+            name="segmentId"
+            defaultValue={segmentId}
+            className="input"
+            key={`seg-${partidaId}-${segmentId}`}
+          >
+            <option value="">{t.ungrouped}</option>
+            {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
+        </form>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onTags(partidaId, String(new FormData(e.currentTarget).get("tags") ?? ""));
+          }}
+        >
+          <label className="form-label" htmlFor={`tags-${partidaId}`}>{t.tagsLabel}</label>
+          <input
+            id={`tags-${partidaId}`}
+            name="tags"
+            defaultValue={tags.join(", ")}
+            className="input"
+            key={`tags-${partidaId}-${tags.join(",")}`}
+          />
+          <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
+        </form>
+      </details>
+    </>
+  );
+}
+
+/**
  * The partida preview's body. The workspace renders it inside the side sheet,
  * which carries the title (the partida name) and the close button.
  */
@@ -109,209 +231,119 @@ export function PartidaPanelView({
   // Firmas only matter once the partida is concluded or already carries one.
   const showSignatures = concluded || (preview?.signatures.length ?? 0) > 0;
 
-  // Secondary actions live in one disclosure so the panel leads with the
-  // registro, the cuaderno and the avance. Each keeps its own form and
-  // server action; only where it sits changed.
+  const needsSignature = concluded && Boolean(completedAt)
+    && !(preview?.signatures ?? []).some((sig) => new Date(sig.signedAt).getTime() >= new Date(completedAt as string).getTime());
   const moreMenu = (
     <OverflowMenu label={t.moreActions} closeOnSubmit>
-      {!concluded && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                onConclude(shell.id);
-              }}
-            >
-              <button type="submit" className="btn btn-ghost partida-detail-action" disabled={busy}>
-                {t.conclude}
-              </button>
-            </form>
-      )}
-      {concluded && !segmentClosed && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onReopen(shell.id);
-                }}
-              >
-                <button type="submit" className="btn btn-ghost partida-detail-action" disabled={busy}>
-                  {t.reopen}
-                </button>
-              </form>
-      )}
-          <details className="inline-edit">
-            <summary className="btn btn-ghost partida-detail-action">{t.editPartida}</summary>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                onRename(shell.id, String(new FormData(e.currentTarget).get("name") ?? ""));
-              }}
-            >
-              <label className="form-label" htmlFor={`rename-${shell.id}`}>{t.rename}</label>
-              <input id={`rename-${shell.id}`} name="name" defaultValue={name} required className="input" key={`name-${shell.id}-${name}`} />
-              <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
-            </form>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                onDueDate(shell.id, String(new FormData(e.currentTarget).get("dueDate") ?? ""));
-              }}
-            >
-              <label className="form-label" htmlFor={`due-${shell.id}`}>{t.dueDateLabel}</label>
-              <LocaleDateInput
-                id={`due-${shell.id}`}
-                name="dueDate"
-                lang={lang}
-                defaultValue={dueDate ?? ""}
-                className="input"
-                key={`due-${shell.id}-${dueDate ?? ""}`}
-              />
-              <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
-            </form>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                onMove(shell.id, String(new FormData(e.currentTarget).get("segmentId") ?? ""));
-              }}
-            >
-              <label className="form-label" htmlFor={`move-${shell.id}`}>{t.moveTo}</label>
-              <select
-                id={`move-${shell.id}`}
-                name="segmentId"
-                defaultValue={preview?.segment?.id ?? ""}
-                className="input"
-                key={`seg-${shell.id}-${preview?.segment?.id ?? ""}`}
-              >
-                <option value="">{t.ungrouped}</option>
-                {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-              <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
-            </form>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                onTags(shell.id, String(new FormData(e.currentTarget).get("tags") ?? ""));
-              }}
-            >
-              <label className="form-label" htmlFor={`tags-${shell.id}`}>{t.tagsLabel}</label>
-              <input
-                id={`tags-${shell.id}`}
-                name="tags"
-                defaultValue={tags.join(", ")}
-                className="input"
-                key={`tags-${shell.id}-${tags.join(",")}`}
-              />
-              <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
-            </form>
-          </details>
+      <PanelMoreItems
+        partidaId={shell.id} name={name} concluded={concluded} segmentClosed={segmentClosed}
+        dueDate={dueDate} tags={tags} segmentId={preview?.segment?.id ?? ""} lang={lang} t={t} busy={busy} segments={segments}
+        onConclude={onConclude} onReopen={onReopen} onRename={onRename} onMove={onMove} onTags={onTags} onDueDate={onDueDate}
+      />
     </OverflowMenu>
   );
 
   return (
     <div className="partida-preview">
-        <div className="partida-preview-head">
-          {segmentName && <BloqueLabel name={segmentName} />}
-          {concluded
-            ? <span className="state-badge is-concluded">{t.concluded}</span>
-            : <span className="state-badge is-active">{progressPct}%</span>}
-        </div>
-        {dueDate && (
-          <p className="partida-due mono">
-            {t.dueLabel}: {formatDueDate(dueDate, lang)}
-            {!concluded && isPastDue(dueDate, now) && <span className="pending-status is-overdue">{t.overdue}</span>}
-          </p>
-        )}
-        <div className="panel-progress-track" aria-hidden="true">
-          <i className={`panel-progress-band${concluded ? " is-done" : ""}`} style={{ width: `${Math.min(Math.max(progressPct, 0), 100)}%` }} />
-        </div>
-        <div className="panel-actions">
-          <Link href={`/app/partidas/${shell.id}#composer`} className="btn btn-accent">{t.newRegistro}</Link>
-          <Link href={`/app/partidas/${shell.id}`} className="btn btn-ink">{t.openCuaderno}</Link>
-          {showEdit && moreMenu}
-        </div>
-        {offline && (
-          <p role="alert" className="capture-notice is-failed">
-            {t.panelOffline}
-            <Link href={`/app/partidas/${shell.id}`} className="btn btn-ghost" style={{ marginTop: 8, display: "inline-flex" }}>{t.openCuaderno}</Link>
-          </p>
-        )}
-        {formError && (
-          <p role="alert" className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", margin: "0 0 10px" }}>{formError}</p>
-        )}
-        {concluded && (
-          <div style={{ marginBottom: 8 }}>
-            <div>
-              <div className="mono" style={{ fontSize: "0.8rem" }}>{t.concluded} · 100%</div>
-              {completedAt && (
-                <div className="kicker" style={{ color: "var(--steel)" }}>
-                  {t.concludedOn} {formatRecordTime(new Date(completedAt), lang)}
-                </div>
-              )}
+      <div className="partida-preview-head">
+        {segmentName && <BloqueLabel name={segmentName} />}
+        {concluded
+          ? <span className="state-badge is-concluded">{t.concluded}</span>
+          : <span className="state-badge is-active">{progressPct}%</span>}
+      </div>
+      {dueDate && (
+        <p className="partida-due mono">
+          {t.dueLabel}: {formatDueDate(dueDate, lang)}
+          {!concluded && isPastDue(dueDate, now) && <span className="pending-status is-overdue">{t.overdue}</span>}
+        </p>
+      )}
+      <div className="panel-progress-track" aria-hidden="true">
+        <i className={`panel-progress-band${concluded ? " is-done" : ""}`} style={{ width: `${Math.min(Math.max(progressPct, 0), 100)}%` }} />
+      </div>
+      <div className="panel-actions">
+        {/* On a concluded partida the signature is the one primary action. */}
+        <Link href={`/app/partidas/${shell.id}#composer`} className={concluded ? "btn btn-ghost" : "btn btn-accent"}>{t.newRegistro}</Link>
+        <Link href={`/app/partidas/${shell.id}`} className="btn btn-ink">{t.openCuaderno}</Link>
+        {showEdit && moreMenu}
+      </div>
+      {offline && (
+        <p role="alert" className="capture-notice is-failed">
+          {t.panelOffline}
+          <Link href={`/app/partidas/${shell.id}`} className="btn btn-ghost" style={{ marginTop: 8, display: "inline-flex" }}>{t.openCuaderno}</Link>
+        </p>
+      )}
+      {formError && (
+        <p role="alert" className="mono" style={{ fontSize: "0.75rem", color: "var(--accent-text, var(--accent-deep))", margin: "0 0 10px" }}>{formError}</p>
+      )}
+      {concluded && (
+        <div style={{ marginBottom: 8 }}>
+          <div className="mono" style={{ fontSize: "0.8rem" }}>{t.concluded} · 100%</div>
+          {completedAt && (
+            <div className="kicker" style={{ color: "var(--steel)" }}>
+              {t.concludedOn} {formatRecordTime(new Date(completedAt), lang)}
             </div>
-          </div>
-        )}
-        {preview && preview.registros.length === 0 && <p className="text-steel" style={{ fontSize: "0.88rem" }}>{t.noEntries}</p>}
-        {preview?.registros.map((r) => (
-          <div key={r.id} className="panel-entry">
-            {r.firstImageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={r.firstImageUrl} alt="" className="panel-thumb" />
-            )}
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="mono text-steel" style={{ fontSize: "0.75rem", display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 4 }}>
-                {r.category && <span style={{ textTransform: "uppercase" }}>{t.categories[r.category] ?? r.category}</span>}
-                {r.locationLabel && <span><Pin size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{r.locationLabel}</span>}
-                <span>{formatRecordTime(new Date(r.serverCreatedAt), lang)}</span>
-                {r.authorName && <span>{r.authorName}</span>}
-              </div>
-              {r.text && <p style={{ fontSize: "0.88rem", margin: 0 }}>{r.text}</p>}
+          )}
+        </div>
+      )}
+      {preview && preview.registros.length === 0 && <p className="text-steel" style={{ fontSize: "0.88rem" }}>{t.noEntries}</p>}
+      {preview?.registros.map((r) => (
+        <div key={r.id} className="panel-entry">
+          {r.firstImageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={r.firstImageUrl} alt="" className="panel-thumb" />
+          )}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="mono text-steel" style={{ fontSize: "0.75rem", display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 4 }}>
+              {r.category && <span style={{ textTransform: "uppercase" }}>{t.categories[r.category] ?? r.category}</span>}
+              {r.locationLabel && <span><Pin size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{r.locationLabel}</span>}
+              <span>{formatRecordTime(new Date(r.serverCreatedAt), lang)}</span>
+              {r.authorName && <span>{r.authorName}</span>}
             </div>
+            {r.text && <p style={{ fontSize: "0.88rem", margin: 0 }}>{r.text}</p>}
           </div>
-        ))}
-        {showEdit && !concluded && (
-          <>
-            <form
-              className="progress-edit"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const fd = new FormData(e.currentTarget);
-                const n = Number(fd.get("progressPct"));
-                if (!Number.isFinite(n)) return;
-                onProgress(shell.id, n);
-              }}
-            >
-              <label className="form-label" htmlFor={`panel-progress-${shell.id}`}>{t.progress}</label>
-              <input
-                id={`panel-progress-${shell.id}`}
-                type="number"
-                name="progressPct"
-                min={0}
-                max={99}
-                step={1}
-                defaultValue={Math.min(progressPct, 99)}
-                key={`progress-${shell.id}-${progressPct}`}
-                className="input"
-              />
-              <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
-            </form>
-          </>
-        )}
-        {preview && showSignatures && (
-          <section className="panel-signatures" aria-label={t.signatures}>
-            <h3 className="kicker">{t.signatures}</h3>
-            {preview.signatures.length === 0 && (
-              <>
-                <p className="text-steel">{t.noSignatures}</p>
-                {/* Every concluded partida needs a signature: the way to it stays in plain sight. */}
-                <Link href={`/app/partidas/${shell.id}#firma`} className="btn btn-accent partida-detail-action">{t.sign}</Link>
-              </>
-            )}
-            {preview.signatures.map((s) => (
-              <p key={s.id} className="panel-signature">
-                {signatureCaption(s.signerName, s.signerRole, new Date(s.signedAt), lang)}
-              </p>
-            ))}
-          </section>
-        )}
+        </div>
+      ))}
+      {showEdit && !concluded && (
+        <form
+          className="progress-edit"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            const n = Number(fd.get("progressPct"));
+            if (!Number.isFinite(n)) return;
+            onProgress(shell.id, n);
+          }}
+        >
+          <label className="form-label" htmlFor={`panel-progress-${shell.id}`}>{t.progress}</label>
+          <input
+            id={`panel-progress-${shell.id}`}
+            type="number"
+            name="progressPct"
+            min={0}
+            max={99}
+            step={1}
+            defaultValue={Math.min(progressPct, 99)}
+            key={`progress-${shell.id}-${progressPct}`}
+            className="input"
+          />
+          <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
+        </form>
+      )}
+      {preview && showSignatures && (
+        <section className="panel-signatures" aria-label={t.signatures}>
+          <h3 className="kicker">{t.signatures}</h3>
+          {preview.signatures.length === 0 && <p className="text-steel">{t.noSignatures}</p>}
+          {preview.signatures.map((s) => (
+            <p key={s.id} className="panel-signature">
+              {signatureCaption(s.signerName, s.signerRole, new Date(s.signedAt), lang)}
+            </p>
+          ))}
+          {/* Every concluded partida needs a signature made after it was concluded, so the way to it stays in plain sight. */}
+          {needsSignature && (
+            <Link href={`/app/partidas/${shell.id}#firma`} className="btn btn-accent partida-detail-action">{t.sign}</Link>
+          )}
+        </section>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { PartidaCard } from "@/lib/partida/card-model";
 
 export type PartidaCardGridT = {
@@ -60,10 +60,12 @@ export function PartidaCardGrid({
   compact?: boolean;
 }) {
   const forcedOpen = concludedStartsOpen(cards, selectedId, searchActive);
-  const [concludedOpen, setConcludedOpen] = useState(forcedOpen);
-  useEffect(() => {
-    if (forcedOpen) setConcludedOpen(true);
-  }, [forcedOpen]);
+  // The user's own choice and the forced state are kept apart: a search or
+  // the open partida holds the group open, and clearing it returns the group
+  // to what the user had. React owns `open`; the summary's click is the only
+  // way it changes, so there is no async toggle event to fall out of step.
+  const [userOpen, setUserOpen] = useState(false);
+  const concludedOpen = forcedOpen || userOpen;
 
   if (cards.length === 0) return <p className="partida-grid-empty">{emptyLabel}</p>;
 
@@ -84,6 +86,7 @@ export function PartidaCardGrid({
               aria-pressed={selected}
               aria-label={`${c.name} · ${c.progressPct}%`}
               title={c.name}
+              data-partida-id={c.id}
               onClick={() => onSelect(c.id)}
               ref={cardRef ? (el) => cardRef(c.id, el) : undefined}
             >
@@ -99,7 +102,7 @@ export function PartidaCardGrid({
                 <span className="partida-card-status">
                   <span className={`state-badge ${STATUS_CLASS[c.status]}`}>{statusText[c.status]}</span>
                   <span className="mono">{c.progressPct}%</span>
-                  {aging && !compact && (
+                  {aging && (
                     <span className={`aging-mark is-${c.aging === "aging14" ? "14" : "7"}`}>
                       {c.aging === "aging14" ? t.aging14 : t.aging7}
                     </span>
@@ -132,9 +135,16 @@ export function PartidaCardGrid({
               key={g.key}
               className="partida-group is-concluded"
               open={concludedOpen}
-              onToggle={(e) => setConcludedOpen(e.currentTarget.open)}
             >
-              <summary className="partida-group-title kicker">{label}</summary>
+              <summary
+                className="partida-group-title kicker"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setUserOpen(!concludedOpen);
+                }}
+              >
+                {label}
+              </summary>
               {list(g.cards)}
             </details>
           );

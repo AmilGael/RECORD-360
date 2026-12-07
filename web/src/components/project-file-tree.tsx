@@ -162,6 +162,7 @@ export function ProjectFileTree({
         />
       ) : (
         <PartidaCardGrid
+          key={activeBlock?.id ?? "all"}
           cards={cards}
           selectedId={selectedId}
           onSelect={onSelect}
