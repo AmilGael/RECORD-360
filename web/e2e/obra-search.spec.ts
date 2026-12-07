@@ -80,6 +80,9 @@ for (const lang of langs) {
       let closed = false;
       for (const name of names) {
         const card = page.locator(".card", { hasText: name }).first();
+        const menu = card.getByRole("button", { name: t.project.moreActions, exact: true });
+        if (await menu.count() === 0) continue;
+        await menu.click();
         const button = card.getByRole("button", { name: t.lifecycle.closeBlock });
         if (await button.count() === 0) continue;
         await button.click();

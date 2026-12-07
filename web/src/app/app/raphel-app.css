@@ -170,10 +170,31 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .partida-detail-actions > a.btn,
 .raphel-app .partida-detail-actions .overflow-trigger { min-height: 44px; font-size: 0.85rem; }
 
-.raphel-app .bloque-card-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-top: 10px; }
-.raphel-app .bloque-card-actions > div { display: flex; align-items: center; gap: 12px; }
-.raphel-app .bloque-open { padding: 0.25rem 0.7rem; font-size: 0.75rem; text-decoration: none; }
-@media (pointer: coarse) { .raphel-app .bloque-card-actions .icon-action { min-height: 44px; min-width: 44px; } }
+.raphel-app .bloque-card { display: flex; flex-direction: column; padding: 14px; min-width: 0; }
+.raphel-app .bloque-card-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px; }
+.raphel-app .bloque-open { padding: 0.25rem 0.7rem; font-size: 0.75rem; text-decoration: none; min-height: 36px; }
+.raphel-app .bloque-card-actions .overflow-trigger { min-height: 36px; }
+@media (pointer: coarse) { .raphel-app .bloque-open, .raphel-app .bloque-card-actions .overflow-trigger { min-height: 44px; } }
+/* Menu items are full-width rows, whichever of the two menus holds them. */
+.raphel-app .bloque-card-actions .overflow-panel,
+.raphel-app .space-head-side .overflow-panel { justify-items: stretch; }
+.raphel-app .overflow-panel form { width: 100%; }
+.raphel-app .overflow-panel .bloque-menu-item,
+.raphel-app .bloque-card-actions .overflow-panel .btn-danger-soft { width: 100%; justify-content: flex-start; min-height: 44px; }
+.raphel-app .bloque-card-actions .overflow-panel .inline-confirm { gap: 6px; }
+.raphel-app .bloque-card-actions .overflow-panel .inline-confirm > span { flex-basis: 100%; overflow-wrap: anywhere; }
+.raphel-app .bloque-card-actions .overflow-panel .btn-danger-soft { white-space: normal; text-align: start; }
+
+/* Cuaderno header: the meter and the menu are one centred group. */
+.raphel-app .space-head-side { display: flex; align-items: center; gap: 10px; }
+.raphel-app .space-head-side .overflow-trigger { min-height: 44px; }
+.raphel-app .space-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.raphel-app .space-title .state-badge { white-space: nowrap; }
+
+/* Bloque title row: Renombrar is a button the height of Nueva partida. */
+.raphel-app .partida-grid-actions > .inline-edit { position: relative; display: block; max-width: none; }
+.raphel-app .partida-grid-actions > .inline-edit > summary.btn { display: inline-flex; min-height: 43px; font-size: 0.85rem; }
+.raphel-app .partida-grid-actions > .inline-edit > form { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; width: min(20rem, calc(100vw - 80px)); max-width: none; flex-basis: auto; padding: 10px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); box-shadow: var(--shadow-card); }
 
 /* Three audiences sit in one row or one column, never two and a leftover. */
 @media (min-width: 601px) { .raphel-app .audience-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

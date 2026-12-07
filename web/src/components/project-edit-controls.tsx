@@ -28,7 +28,7 @@ export function RenameProjectForm({ projectId, currentName, t }: { projectId: st
 export function RenameSegmentForm({ segmentId, currentName, t }: { segmentId: string; currentName: string; t: EditT }) {
   return (
     <details className="inline-edit tree-edit">
-      <summary><Pencil size={11} />{t.rename}</summary>
+      <summary className="btn btn-ghost"><Pencil size={11} />{t.rename}</summary>
       <InlineActionForm action={renameSegmentForm}>
         <input type="hidden" name="segmentId" value={segmentId} />
         <label className="form-label" htmlFor={`rename-segment-${segmentId}`}>{t.rename}</label>

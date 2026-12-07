@@ -428,7 +428,7 @@ export default async function ProjectPage({
           lang={lang}
           t={{
             emptyDocs: t.planos.empty, upload: t.planos.upload, file: t.planos.file, choose: t.planos.choose, fileRequired: t.serverErrors.fileRequired, uploadByKind: t.planos.uploadByKind, title: t.planos.title, error: t.planos.error, uploadedBy: t.planos.uploadedBy, view: t.planos.view, resolve: P.resolveReminder,
-            blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock,
+            blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock, moreActions: P.moreActions,
             remindersOpen: P.remindersOpen, remindersResolved: P.remindersResolved,
             remindersResolvedEmpty: P.remindersResolvedEmpty, reminderResolvedAt: P.reminderResolvedAt,
             spacesNav: P.spacesNav, blocksNav: P.bloquesTitle,
@@ -456,7 +456,7 @@ export default async function ProjectPage({
         isOwner={isOwner}
         t={{
           bloquesTitle: P.bloquesTitle, bloqueCard: P.bloqueCard, openBloque: P.openBloque, ungrouped: P.ungrouped, newSegment: P.newSegment, addSegment: P.addSegment, deleteBloque: P.deleteBloque, deleteBloqueConfirm: P.deleteBloqueConfirm, yes: P.yes, no: P.no,
-          blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock,
+          blockClosed: t.lifecycle.blockClosed, closeBlock: t.lifecycle.closeBlock, reopenBlock: t.lifecycle.reopenBlock, moreActions: P.moreActions,
           newBloque: P.newBloque, add: P.add, close: P.panelClose,
           emptyBlocks: P.emptyBlocks, emptyBlocksHint: P.emptyBlocksHint, emptyBlocksView: P.emptyBlocksView,
           emptyBlocksViewerHint: P.emptyBlocksViewerHint, emptyBlocksOther: P.emptyBlocksOther,
