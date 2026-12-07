@@ -172,9 +172,11 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 
 .raphel-app .bloque-card { display: flex; flex-direction: column; padding: 14px; min-width: 0; }
 .raphel-app .bloque-card-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px; }
-.raphel-app .bloque-open { padding: 0.25rem 0.7rem; font-size: 0.75rem; text-decoration: none; min-height: 36px; }
-.raphel-app .bloque-card-actions .overflow-trigger { min-height: 36px; }
-@media (pointer: coarse) { .raphel-app .bloque-open, .raphel-app .bloque-card-actions .overflow-trigger { min-height: 44px; } }
+.raphel-app .bloque-open { padding: 0.25rem 0.7rem; font-size: 0.75rem; text-decoration: none; }
+/* Ver bloque and the menu button share one height, so their edges line up. */
+.raphel-app .bloque-open,
+.raphel-app .bloque-card-actions .overflow-trigger { box-sizing: border-box; height: 40px; min-height: 40px; padding-block: 0; }
+@media (pointer: coarse) { .raphel-app .bloque-open, .raphel-app .bloque-card-actions .overflow-trigger { height: 44px; min-height: 44px; } }
 /* Menu items are full-width rows, whichever of the two menus holds them. */
 .raphel-app .bloque-card-actions .overflow-panel,
 .raphel-app .space-head-side .overflow-panel { justify-items: stretch; }
