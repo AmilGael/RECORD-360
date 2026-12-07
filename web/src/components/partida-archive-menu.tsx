@@ -27,6 +27,7 @@ export function PartidaArchiveMenu({ partidaId, projectId, t }: {
         confirmLabel={t.archive}
         cancelLabel={t.cancel}
         typedConfirmation={{ label: t.typeLabel, value: t.archive }}
+        variant="danger"
       />
     </OverflowMenu>
   );

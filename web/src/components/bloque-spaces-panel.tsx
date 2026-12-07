@@ -92,9 +92,18 @@ export function BloqueSpacesPanel({
   }, { IMAGE: [], VIDEO: [], PDF: [], AUDIO: [] });
 
   return (
-    // Spaces first, then the open space, then the other bloques: the Cuaderno
-    // is never under a long bloque list.
+    // Bloque switcher and spaces sit above the open space so users never have to
+    // scroll past dozens of items to switch bloques.
     <section className="space-panel" id="bloque-cuaderno" tabIndex={-1}>
+      <nav className="space-nav space-bloques" aria-label={t.blocksNav}>
+        <div className="space-nav-title">{t.blocksNav}</div>
+        {segments.map((s) => (
+          <Link key={s.id} href={spaceHref(projectId, preserved, s.id, selectedSpace)} className={`space-block${s.id === selected.id ? " is-on" : ""}`}>
+            <span>{s.name}</span>
+            <span className="tabular">{s.progress}%</span>
+          </Link>
+        ))}
+      </nav>
       <nav className="space-nav space-spaces" aria-label={t.spacesNav}>
         <div className="space-nav-title">{t.spacesNav}</div>
         {SPACES.map((s) => (
@@ -104,14 +113,14 @@ export function BloqueSpacesPanel({
       <div className="space-main">
         <div className="space-head">
           <div>
-            <div className="mono text-steel" style={{ fontSize: 12 }}>{t.spaceTrail} / {spaceLabel(space.key, t)}</div>
+            <div className="mono text-steel text-xs">{t.spaceTrail} / {spaceLabel(space.key, t)}</div>
             <h2 className="h-md space-title">
               {selected.name}
               {isClosed && <span className="state-badge is-archived">{t.blockClosed}</span>}
             </h2>
           </div>
           <div className="space-head-side">
-            <div className="space-meter"><span>{selected.progress}%</span><small>{selected.count} {t.partidasWord}</small></div>
+            <div className="space-meter"><span className="tabular">{selected.progress}%</span><small className="tabular">{selected.count} {t.partidasWord}</small></div>
             {canManageLifecycle && (
               <OverflowMenu label={t.moreActions}>
                 <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
@@ -155,15 +164,6 @@ export function BloqueSpacesPanel({
           />
         )}
       </div>
-      <nav className="space-nav space-bloques" aria-label={t.blocksNav}>
-        <div className="space-nav-title">{t.blocksNav}</div>
-        {segments.map((s) => (
-          <Link key={s.id} href={spaceHref(projectId, preserved, s.id, selectedSpace)} className={`space-block${s.id === selected.id ? " is-on" : ""}`}>
-            <span>{s.name}</span>
-            <span>{s.progress}%</span>
-          </Link>
-        ))}
-      </nav>
     </section>
   );
 }
@@ -173,12 +173,12 @@ function DocList({ docs, lang, t }: { docs: Document[]; lang: Lang; t: { emptyDo
     <div className="repo-list">
       {docs.length === 0 && <div className="repo-list-empty">{t.emptyDocs}</div>}
       {docs.map((d) => (
-        <div key={d.id} className="cr-row" style={{ justifyContent: "space-between" }}>
+        <div key={d.id} className="cr-row justify-between items-center">
           <span className="cr-main">
             <span className="cr-title">{d.title || d.url.split("/").pop()}</span>
             <span className="cr-meta">{formatTimestamp(d.createdAt, lang)}</span>
           </span>
-          <a href={d.url} target="_blank" rel="noopener noreferrer" className="mono" style={{ fontSize: 12, color: "var(--accent-text, var(--accent-deep))", textDecoration: "none", border: "1px solid var(--line-strong)", borderRadius: "var(--radius-sm)", padding: "6px 10px", maxWidth: "100%", lineHeight: 1.25, overflowWrap: "anywhere" }}>
+          <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm shrink-0">
             {t.view}
           </a>
         </div>
@@ -197,7 +197,7 @@ function NotesList({ notes, lang, empty, entryNoText, sealWord }: { notes: NoteI
             <Link href={`/app/partidas/${n.partidaId}`} className="cr-link">
               <span className="cr-title">{n.partidaName}</span>
               <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)}</span>
-              <span style={{ display: "block", marginTop: 5 }}>{n.text ?? entryNoText}</span>
+              <span className="block mt-1.5">{n.text ?? entryNoText}</span>
             </Link>
             <SealChip app label={sealWord} hash={n.hash} />
           </div>
@@ -234,25 +234,25 @@ function RemindersList({
           </div>
         )}
         {reminders.map((n) => (
-          <div key={n.id} className="cr-row" style={{ justifyContent: "space-between" }}>
+          <div key={n.id} className="cr-row justify-between items-start">
             <div className="cr-main">
               <Link href={`/app/partidas/${n.partidaId}`} className="cr-link">
                 <span className="cr-title">{n.partidaName}</span>
                 <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)}</span>
-                <span style={{ display: "block", marginTop: 5 }}>{n.text ?? t.entryNoText}</span>
+                <span className="block mt-1.5">{n.text ?? t.entryNoText}</span>
               </Link>
               <SealChip app label={t.sealWord} hash={n.hash} />
             </div>
             {/* Resolved rows show WHEN they were resolved instead of an action:
                 the state is terminal, so offering the button would be a no-op. */}
             {n.resolvedAt ? (
-              <span className="state-badge is-active">
+              <span className="state-badge is-active shrink-0">
                 {t.resolvedAt} {formatTimestamp(n.resolvedAt, lang)}
               </span>
             ) : canResolve ? (
-              <InlineActionForm action={resolveReminderForm} className="inline-confirm">
+              <InlineActionForm action={resolveReminderForm} className="inline-confirm shrink-0">
                 <input type="hidden" name="registroId" value={n.id} />
-                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>{t.resolve}</SubmitButton>
+                <SubmitButton className="btn btn-ghost btn-sm">{t.resolve}</SubmitButton>
               </InlineActionForm>
             ) : null}
           </div>

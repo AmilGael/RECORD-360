@@ -103,7 +103,10 @@ describe("overview empty states", () => {
     const html = renderToStaticMarkup(createElement(MediaGalleries, {
       projectId: "p1", tab: "fotos", items: [], page: 1, hasMore: false,
       partidasHref: "/app/projects/p1?block=b",
-      t: { ...t.project, older: t.pager.older, newer: t.pager.newer },
+      t: {
+        ...t.project, older: t.pager.older, newer: t.pager.newer, close: t.sheet.close, openOriginal: t.ui.openOriginal,
+        download: t.ui.lightboxDownload, zoomIn: t.ui.lightboxZoomIn, zoomOut: t.ui.lightboxZoomOut,
+      },
     }));
     expect(hrefs(html.slice(html.indexOf("empty-state")))).toEqual(["/app/projects/p1?block=b"]);
   });

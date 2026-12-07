@@ -3,13 +3,15 @@ import Link from "next/link";
 import type { Lang } from "@/i18n/dictionaries";
 import { LocaleDateInput } from "@/components/locale-date-input";
 import { SubmitButton } from "@/components/submit-button";
-import { Search } from "@/components/icons";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Filter, Search, X } from "@/components/icons";
 import { projectTabHref } from "@/lib/project/tabs";
 
 export type PartidaFilterBarT = {
   searchPartidas: string; filter: string; clear: string; optional: string;
   facetTags: string; facetProgress: string; facetProgressMin: string; facetProgressMax: string;
   facetOpenCambios: string; facetCreated: string; facetCreatedFrom: string; facetCreatedTo: string;
+  clearSearch?: string;
 };
 
 export type PartidaFacets = {
@@ -39,12 +41,20 @@ export function PartidaFilterBar({
   lang: Lang;
   t: PartidaFilterBarT;
 }) {
+  const activeFacetCount =
+    facets.selected.tags.length +
+    (facets.selected.progressMin != null ? 1 : 0) +
+    (facets.selected.progressMax != null ? 1 : 0) +
+    (facets.selected.openCambios ? 1 : 0) +
+    (facets.selected.createdFrom ? 1 : 0) +
+    (facets.selected.createdTo ? 1 : 0);
+
   return (
-    <form action={projectTabHref(projectId, "partidas")} className="tree-filter partida-filter-bar">
-      <div className="form-group" style={{ marginBottom: 0 }}>
+    <form action={projectTabHref(projectId, "partidas")} className="tree-filter partida-filter-bar grid gap-3">
+      <div className="form-group m-0">
         <label className="form-label" htmlFor={`partida-q-${projectId}`}>{t.searchPartidas}</label>
-        <div className="search-wrap" style={{ marginBottom: 0 }}>
-          <span className="icon" aria-hidden="true"><Search size={13} /></span>
+        <div className="search-wrap m-0">
+          <Search size={14} className="icon" />
           <input
             id={`partida-q-${projectId}`}
             name="q"
@@ -53,6 +63,16 @@ export function PartidaFilterBar({
             placeholder={t.searchPartidas}
             className="search-input"
           />
+          {q && (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label={t.clearSearch ?? t.clear}
+              onClick={() => onQueryChange("")}
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
       </div>
       {/* WS4F: the active block is fixed by the workspace context (Bloques
@@ -60,77 +80,98 @@ export function PartidaFilterBar({
           inside this filter form — a hidden field just preserves it across
           facet-only submissions. */}
       <input type="hidden" name="block" value={block} />
-      <details className="facet-panel" open={facets.hasActive}>
-        <summary className="form-label" style={{ cursor: "pointer" }}>{t.filter}</summary>
-        <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+      <Disclosure
+        title={
+          <>
+            <Filter size={14} />
+            <span>{t.filter}</span>
+          </>
+        }
+        count={activeFacetCount > 0 ? activeFacetCount : undefined}
+        defaultOpen={facets.hasActive}
+      >
+        <div className="grid gap-3.5 px-3.5 pb-3.5 pt-1">
           {facets.tagCounts.length > 0 && (
-            <div>
+            <div className="grid gap-1.5">
               <div className="form-label">{t.facetTags}</div>
-              {facets.tagCounts.map(([name, count]) => (
-                <label key={name} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "0.8rem" }}>
-                  <input type="checkbox" name="tags" value={name} defaultChecked={facets.selected.tags.includes(name)} />
-                  {name} <span className="mono text-steel" style={{ fontSize: "0.75rem" }}>({count})</span>
-                </label>
-              ))}
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                {facets.tagCounts.map(([name, count]) => (
+                  <label key={name} className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
+                    <input type="checkbox" name="tags" value={name} defaultChecked={facets.selected.tags.includes(name)} />
+                    <span>{name}</span>
+                    <span className="mono tabular text-steel text-xs">({count})</span>
+                  </label>
+                ))}
+              </div>
             </div>
           )}
-          <div style={{ display: "flex", gap: 6, alignItems: "end", flexWrap: "wrap" }}>
-            <span className="form-label" style={{ margin: 0 }}>{t.facetProgress}</span>
-            <label className="form-group" style={{ margin: 0 }}>
+          <div className="flex flex-wrap items-end gap-3">
+            <span className="form-label mb-2">{t.facetProgress}</span>
+            <label className="form-group m-0">
               <span className="form-label">{t.facetProgressMin} {t.optional}</span>
-              <input name="pmin" type="number" min={0} max={100} defaultValue={facets.selected.progressMin ?? ""} placeholder={t.facetProgressMin} className="input" style={{ width: 80 }} />
+              <input name="pmin" type="number" min={0} max={100} defaultValue={facets.selected.progressMin ?? ""} placeholder={t.facetProgressMin} className="input w-24" />
             </label>
-            <label className="form-group" style={{ margin: 0 }}>
+            <label className="form-group m-0">
               <span className="form-label">{t.facetProgressMax} {t.optional}</span>
-              <input name="pmax" type="number" min={0} max={100} defaultValue={facets.selected.progressMax ?? ""} placeholder={t.facetProgressMax} className="input" style={{ width: 80 }} />
+              <input name="pmax" type="number" min={0} max={100} defaultValue={facets.selected.progressMax ?? ""} placeholder={t.facetProgressMax} className="input w-24" />
             </label>
           </div>
-          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "0.8rem" }}>
+          <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" name="cambios" value="open" defaultChecked={facets.selected.openCambios} />
-            {t.facetOpenCambios}
+            <span>{t.facetOpenCambios}</span>
           </label>
-          <div role="group" aria-label={t.facetCreated} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-            <span className="form-label" style={{ margin: 0 }}>{t.facetCreated}</span>
-            <div className="form-group" style={{ margin: 0 }}>
+          <div role="group" aria-label={t.facetCreated} className="flex flex-wrap items-end gap-3">
+            <span className="form-label mb-2">{t.facetCreated}</span>
+            <div className="form-group m-0">
               <label className="form-label" htmlFor={`partida-ffrom-${projectId}`}>{t.facetCreatedFrom} {t.optional}</label>
               <LocaleDateInput
                 key={`from-${facets.selected.createdFrom}`}
                 id={`partida-ffrom-${projectId}`}
                 name="ffrom"
                 lang={lang}
-                className="input"
-                style={{ width: 170 }}
+                className="input w-44"
                 defaultValue={facets.selected.createdFrom}
               />
             </div>
-            <div className="form-group" style={{ margin: 0 }}>
+            <div className="form-group m-0">
               <label className="form-label" htmlFor={`partida-fto-${projectId}`}>{t.facetCreatedTo} {t.optional}</label>
               <LocaleDateInput
                 key={`to-${facets.selected.createdTo}`}
                 id={`partida-fto-${projectId}`}
                 name="fto"
                 lang={lang}
-                className="input"
-                style={{ width: 170 }}
+                className="input w-44"
                 defaultValue={facets.selected.createdTo}
               />
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <SubmitButton className="btn btn-ink btn-sm">{t.filter}</SubmitButton>
+            {/* One Limpiar at a time: here while a facet is applied, below the
+                disclosure when only the name search is. */}
+            {facets.hasActive && (
+              <Link
+                href={projectTabHref(projectId, "partidas", { block })}
+                onClick={onClear}
+                className="btn btn-ghost btn-sm"
+              >
+                {t.clear}
+              </Link>
+            )}
+          </div>
         </div>
-      </details>
-      <div style={{ display: "flex", gap: 8 }}>
-        <SubmitButton className="btn btn-ghost" style={{ padding: "0.45rem 0.7rem", fontSize: "0.75rem" }}>{t.filter}</SubmitButton>
-        {hasFilters && (
+      </Disclosure>
+      {hasFilters && !facets.hasActive && (
+        <div className="flex items-center gap-2">
           <Link
             href={projectTabHref(projectId, "partidas", { block })}
             onClick={onClear}
-            className="btn btn-ghost"
-            style={{ padding: "0.45rem 0.7rem", fontSize: "0.75rem" }}
+            className="btn btn-ghost btn-sm"
           >
             {t.clear}
           </Link>
-        )}
-      </div>
+        </div>
+      )}
     </form>
   );
 }

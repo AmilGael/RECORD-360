@@ -1,30 +1,77 @@
 "use client";
 import { useActionState } from "react";
+import Link from "next/link";
 import { resetPassword, type ResetPasswordState } from "@/app/actions/password-reset";
 import { PasswordFields } from "@/components/password-fields";
+import { SubmitButton } from "@/components/submit-button";
+import { AlertCircle } from "@/components/icons";
 import type { Dict } from "@/i18n/dictionaries";
 
 const initial: ResetPasswordState = { status: "idle" };
 
-export function ResetPasswordForm({ token, copy }: { token: string; copy: Dict["resetPassword"] }) {
+export function ResetPasswordForm({
+  token,
+  copy,
+  ui,
+}: {
+  token: string;
+  copy: Dict["resetPassword"];
+  ui: Pick<
+    Dict["ui"],
+    | "showPassword"
+    | "hidePassword"
+    | "passwordRule"
+    | "passwordsMatch"
+    | "passwordsDiffer"
+    | "backToLogin"
+    | "requestNewLink"
+  >;
+}) {
   const [state, action, pending] = useActionState(resetPassword, initial);
 
   return (
-    <main className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
-      <form action={action} className="card" style={{ width: "100%", maxWidth: 380, padding: "26px 22px" }}>
-        <div className="kicker">Raphel</div>
-        <h1 className="h-md" style={{ margin: "6px 0 18px" }}>{copy.title}</h1>
+    <form action={action}>
+      <div className="auth-card-body">
+        <div className="auth-kicker">
+          <span className="auth-kicker-dot" aria-hidden="true" />
+          <span>Raphel</span>
+        </div>
+        <h1 className="auth-title">{copy.title}</h1>
+
         {state.status === "error" && (
-          <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text)", padding: "9px 11px", borderRadius: 0, fontSize: "0.84rem", marginBottom: 14 }}>
-            {state.message}
-          </p>
+          <div role="alert" className="auth-alert is-error mt-4">
+            <AlertCircle size={16} />
+            <span>{state.message}</span>
+          </div>
         )}
+
         <input type="hidden" name="token" value={token} />
-        <PasswordFields password={copy.password} confirm={copy.confirm} />
-        <button type="submit" className="btn btn-ink" style={{ width: "100%" }} disabled={pending}>
-          {pending ? copy.pending : copy.submit}
-        </button>
-      </form>
-    </main>
+
+        <div className="auth-form mt-4">
+          <PasswordFields
+            password={copy.password}
+            confirm={copy.confirm}
+            showLabel={ui.showPassword}
+            hideLabel={ui.hidePassword}
+            ruleLabel={ui.passwordRule}
+            matchLabel={ui.passwordsMatch}
+            differLabel={ui.passwordsDiffer}
+          />
+
+          <SubmitButton
+            className="btn btn-ink btn-full"
+            pendingLabel={copy.pending}
+            disabled={pending}
+          >
+            {copy.submit}
+          </SubmitButton>
+        </div>
+      </div>
+
+      <div className="auth-card-foot">
+        <Link href="/forgot-password">{ui.requestNewLink}</Link>
+        <Link href="/login">{ui.backToLogin}</Link>
+      </div>
+    </form>
   );
 }

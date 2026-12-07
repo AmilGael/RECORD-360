@@ -6,11 +6,9 @@ import { getDict } from "@/i18n/server";
 import { formatDate, formatRecordTime } from "@/lib/format/datetime";
 import { requestHoldLine } from "@/lib/project/request-hold";
 import { projectTabHref } from "@/lib/project/tabs";
-import { resolveChangeRequestForm } from "@/app/actions/cambios";
 import { changeRequesterLine } from "@/lib/cambios/requester";
-import { SubmitButton } from "@/components/submit-button";
-import { InlineActionForm } from "@/components/inline-action-form";
-import { Pin } from "@/components/icons";
+import { CambioEvidenceGallery, CambioResolutionForm } from "@/components/cambios-create-sheet";
+import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle, ChevronRight, Clock, Pin } from "@/components/icons";
 import { SealChip } from "@/components/seal-chip";
 import type { Lang } from "@/i18n/dictionaries";
 import { projectAccessWhere } from "@/lib/authz/projects";
@@ -58,93 +56,195 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
   // ADMIN may resolve their own request (small-team reality — single admin who also files requests).
   // MANAGER cannot (4-eyes rule enforced on the server too).
   const canResolve = isManager && cr.status === "OPEN" && (u.role === "ADMIN" || cr.authorId !== u.id);
+  const isSelfReviewBlocked = isManager && cr.status === "OPEN" && !canResolve;
+
   const dot = cr.status === "OPEN" ? "open" : cr.status === "INTEGRATED" ? "merged" : "rej";
+  const badgeClass =
+    cr.status === "INTEGRATED" ? "is-merged" : cr.status === "REJECTED" ? "is-failed" : "is-generating";
+
+  const stepSubmitted = C.stepSubmitted;
+  const stepReview = C.stepReview;
+  const stepFinal =
+    cr.status === "INTEGRATED"
+      ? C.states.INTEGRATED
+      : cr.status === "REJECTED"
+        ? C.states.REJECTED
+        : C.stepResolution;
+
+  const holdText = requestHoldLine(
+    {
+      status: cr.status,
+      resolverName,
+      deadlineText: cr.reminderDueAt ? formatDate(cr.reminderDueAt, lang as Lang) : null,
+    },
+    {
+      open: C.holdOpen,
+      resolvedBy: C.holdResolved,
+      resolvedUnknown: C.holdResolvedUnknown,
+      deadline: C.holdDeadline,
+      noDeadline: C.holdNoDeadline,
+    },
+  );
 
   return (
-    <div className="reveal" style={{ maxWidth: 640, margin: "0 auto" }}>
-      <div className="cr-detail card" style={{ marginTop: 2 }}>
-        <div className="cr-detail-head">
-          <span className="mono" style={{ fontSize: "0.75rem", letterSpacing: "0.1em" }}>{cr.code}</span>
-          <span className="state-badge" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <span className={`pdot ${dot}`} aria-hidden="true" /> {C.states[cr.status]}
+    <div className="tab-stage cr-detail-wrap mx-auto reveal">
+      <Link href={projectTabHref(id, "solicitudes")} className="btn btn-ghost btn-back no-underline">
+        <ArrowLeft size={14} />
+        <span>{R.tab}</span>
+      </Link>
+
+      <div className="cr-detail card">
+        <header className="cr-detail-head">
+          <span className="mono text-xs tracking-widest font-semibold text-[var(--steel)]">{cr.code}</span>
+          <span className={`state-badge ${badgeClass}`}>
+            <span className={`pdot ${dot}`} aria-hidden="true" />
+            <span>{C.states[cr.status]}</span>
           </span>
+        </header>
+
+        <ol className="cr-stepper m-0 list-none" aria-label={C.item}>
+          <li className="cr-step is-done">
+            <CheckCircle size={14} />
+            <span>{stepSubmitted}</span>
+          </li>
+          <li aria-hidden="true" className="text-[var(--steel)] inline-flex">
+            <ChevronRight size={13} />
+          </li>
+          <li className={`cr-step ${cr.status === "OPEN" ? "is-current" : "is-done"}`}>
+            {cr.status === "OPEN" ? <Clock size={14} /> : <CheckCircle size={14} />}
+            <span>{stepReview}</span>
+          </li>
+          <li aria-hidden="true" className="text-[var(--steel)] inline-flex">
+            <ChevronRight size={13} />
+          </li>
+          <li
+            className={`cr-step ${
+              cr.status === "INTEGRATED"
+                ? "is-done"
+                : cr.status === "REJECTED"
+                  ? "is-rejected"
+                  : ""
+            }`}
+          >
+            {cr.status === "INTEGRATED" ? (
+              <CheckCircle size={14} />
+            ) : cr.status === "REJECTED" ? (
+              <AlertTriangle size={14} />
+            ) : (
+              <Clock size={14} />
+            )}
+            <span>{stepFinal}</span>
+          </li>
+        </ol>
+
+        <div className="cr-field">
+          <p className="cr-hold m-0">{holdText}</p>
         </div>
-        <p className="cr-hold">{requestHoldLine(
-          {
-            status: cr.status,
-            resolverName,
-            deadlineText: cr.reminderDueAt ? formatDate(cr.reminderDueAt, lang as Lang) : null,
-          },
-          {
-            open: C.holdOpen,
-            resolvedBy: C.holdResolved,
-            resolvedUnknown: C.holdResolvedUnknown,
-            deadline: C.holdDeadline,
-            noDeadline: C.holdNoDeadline,
-          },
-        )}</p>
+
         <Field label={R.kindLabel}>{cr.kind === "ALERT" ? R.kindAlert : R.kindChange}</Field>
+
         <Field label={R.severityLabel}>
           <span className={`severity-chip ${cr.severity === "CRITICAL" ? "is-critical" : "is-important"}`}>
+            <span className="severity-dot" aria-hidden="true" />
             {cr.severity === "CRITICAL" ? R.severityCritical : R.severityImportant}
           </span>
         </Field>
-        <Field label={C.fieldTitle}><span className="h-md" style={{ fontSize: "1.05rem" }}>{cr.title}</span></Field>
-        {cr.description && <Field label={C.fieldDescription}>{cr.description}</Field>}
+
+        <Field label={C.fieldTitle}>
+          <span className="h-md text-base">{cr.title}</span>
+        </Field>
+
+        {cr.description && (
+          <Field label={C.fieldDescription}>
+            <p className="m-0 whitespace-pre-wrap leading-relaxed">{cr.description}</p>
+          </Field>
+        )}
+
         <Field label={C.fieldPartidas}>
-          {cr.segments.map((s) => (
-            <Link key={s.segmentId} href={projectTabHref(id, "partidas", { block: s.segmentId })} className="chip">{s.segment.name}</Link>
-          ))}
-          {cr.partidas.map((p) => (
-            <Link key={p.partidaId} href={`/app/partidas/${p.partidaId}`} className="chip">{p.partida.name}</Link>
-          ))}
+          <div className="flex flex-wrap gap-1.5">
+            {cr.segments.map((s) => (
+              <Link key={s.segmentId} href={projectTabHref(id, "partidas", { block: s.segmentId })} className="chip">
+                {s.segment.name}
+              </Link>
+            ))}
+            {cr.partidas.map((p) => (
+              <Link key={p.partidaId} href={`/app/partidas/${p.partidaId}`} className="chip">
+                {p.partida.name}
+              </Link>
+            ))}
+          </div>
         </Field>
+
         <Field label={C.requester}>
-          {hasPlace && <Pin size={11} style={{ verticalAlign: -2, marginRight: 3 }} />}
-          {requesterLine}
+          <span className="inline-flex items-center gap-1.5 flex-wrap">
+            {hasPlace && <Pin size={13} className="text-[var(--steel)] shrink-0" />}
+            <span>{requesterLine}</span>
+          </span>
         </Field>
+
         {cr.reminderDueAt && (
           <Field label={C.fieldReminder}>{formatRecordTime(cr.reminderDueAt, lang as Lang)}</Field>
         )}
+
         {cr.attachments.length > 0 && (
           <Field label={C.evidence}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 8 }}>
-              {cr.attachments.map((a, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={a.id} src={a.url} alt={`${C.evidence} ${i + 1}`} style={{ width: "100%", borderRadius: "var(--radius-sm)", display: "block" }} />
-              ))}
-            </div>
+            <CambioEvidenceGallery
+              attachments={cr.attachments.map((a) => ({ id: a.id, url: a.url }))}
+              evidenceLabel={C.evidence}
+              labels={{
+                close: t.sheet.close,
+                prev: t.ui.lightboxPrev,
+                next: t.ui.lightboxNext,
+                open: t.ui.openOriginal,
+                download: t.ui.lightboxDownload,
+                zoomIn: t.ui.lightboxZoomIn,
+                zoomOut: t.ui.lightboxZoomOut,
+              }}
+            />
           </Field>
         )}
+
         {cr.status !== "OPEN" && resolverName && (
           <Field label={C.resolvedBy}>{resolverName}</Field>
         )}
+
         {cr.status === "REJECTED" && (cr.resolutionNote ?? cr.rejectionReason) && (
           <Field label={C.resolutionNote}>{cr.resolutionNote ?? cr.rejectionReason}</Field>
         )}
+
         {cr.status === "INTEGRATED" && cr.resolutionNote && (
           <Field label={C.resolutionNote}>{cr.resolutionNote}</Field>
         )}
+
         {cr.status === "INTEGRATED" && cr.seal && (
-          <Field label={C.seal}>{cr.resolvedAt ? formatRecordTime(cr.resolvedAt, lang as Lang) : ""}<SealChip app label={t.record.sealImmutable} hash={cr.seal} /></Field>
+          <Field label={C.seal}>
+            <div className="flex flex-col gap-1">
+              {cr.resolvedAt && <span>{formatRecordTime(cr.resolvedAt, lang as Lang)}</span>}
+              <SealChip app label={t.record.sealImmutable} hash={cr.seal} />
+            </div>
+          </Field>
         )}
+
         {canResolve && (
+          <CambioResolutionForm
+            changeRequestId={cr.id}
+            t={{
+              resolutionNoteLabel: t.ui.resolutionNoteLabel,
+              resolutionNotePlaceholder: t.ui.resolutionNotePlaceholder,
+              integrate: C.integrate,
+              reject: C.reject,
+              managerOnly: C.managerOnly,
+              savedChanges: t.ui.savedChanges,
+            }}
+          />
+        )}
+
+        {isSelfReviewBlocked && (
           <div className="cr-actions">
-            <InlineActionForm action={resolveChangeRequestForm} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <input type="hidden" name="changeRequestId" value={cr.id} />
-              <input type="hidden" name="action" value="INTEGRATE" />
-              <label className="form-label" htmlFor="integrate-note">{C.resolutionNote}</label>
-              <textarea id="integrate-note" name="resolutionNote" required rows={2} className="input" placeholder={C.resolutionNotePlaceholder} style={{ width: "min(100%, 360px)", resize: "vertical" }} />
-              <SubmitButton className="btn" style={{ background: "var(--state-merged)", color: "var(--on-state-merged)" }}>{C.integrate}</SubmitButton>
-            </InlineActionForm>
-            <InlineActionForm action={resolveChangeRequestForm} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <input type="hidden" name="changeRequestId" value={cr.id} />
-              <input type="hidden" name="action" value="REJECT" />
-              <label className="form-label" htmlFor="reject-note">{C.resolutionNote}</label>
-              <textarea id="reject-note" name="resolutionNote" required rows={2} className="input" placeholder={C.resolutionNotePlaceholder} style={{ width: "min(100%, 360px)", resize: "vertical" }} />
-              <SubmitButton className="btn btn-ghost">{C.reject}</SubmitButton>
-            </InlineActionForm>
-            <span className="mono text-steel" style={{ fontSize: "0.75rem", marginLeft: "auto", alignSelf: "center" }}>{C.managerOnly}</span>
+            <p role="status" className="form-ok m-0 flex items-start gap-2">
+              <AlertCircle size={16} className="shrink-0 mt-0.5" />
+              <span>{t.ui.selfReviewNotice}</span>
+            </p>
           </div>
         )}
       </div>
@@ -156,7 +256,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div className="cr-field">
       <div className="form-label">{label}</div>
-      <div style={{ marginTop: 3, fontSize: "0.88rem" }}>{children}</div>
+      <div className="mt-1 text-sm text-[var(--ink)]">{children}</div>
     </div>
   );
 }

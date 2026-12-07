@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { FileText } from "@/components/icons";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { FileText, Search, X } from "@/components/icons";
 import { PlanoViewer } from "@/components/plano-viewer";
 import { matchesPlanosQuery } from "@/lib/planos/match";
 
@@ -16,8 +17,9 @@ export type PlanoCard = {
   dateText: string;
 };
 
-type T = {
+export type PlanosGridT = {
   empty: string;
+  emptyHint?: string;
   uploadedBy: string;
   search: string;
   searchCount: string;
@@ -30,6 +32,11 @@ type T = {
   viewerLoading: string;
   viewerError: string;
   viewerTruncated: string;
+  fitWidth?: string;
+  pageOf?: string;
+  openOriginal?: string;
+  zoomHint?: string;
+  retry?: string;
   fileTypes: Record<string, string>;
 };
 
@@ -38,12 +45,19 @@ function fill(template: string, vars: Record<string, string | number>): string {
 }
 
 export function PlanosGrid({
-  docs, initialQuery, t, onViewingChange,
+  docs,
+  initialQuery,
+  t,
+  onViewingChange,
+  toolbarAction,
+  emptyAction,
 }: {
   docs: PlanoCard[];
   initialQuery: string;
-  t: T;
+  t: PlanosGridT;
   onViewingChange?: (viewing: boolean) => void;
+  toolbarAction?: ReactNode;
+  emptyAction?: ReactNode;
 }) {
   const [q, setQ] = useState(initialQuery);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -63,47 +77,81 @@ export function PlanosGrid({
     return () => window.clearTimeout(id);
   }, [q]);
 
-  if (docs.length === 0) return <div className="repo-list-empty">{t.empty}</div>;
-
-  if (open) {
+  if (docs.length === 0) {
     return (
-      <PlanoViewer
-        url={open.url}
-        name={open.name}
-        fileType={open.fileType}
-        onClose={() => { setOpenId(null); onViewingChange?.(false); }}
-        t={t}
+      <EmptyState
+        icon={<FileText size={20} />}
+        title={t.empty}
+        hint={t.emptyHint ?? ""}
+        action={emptyAction ?? null}
       />
     );
   }
 
   return (
     <div>
-      <div className="planos-toolbar">
-        <label className="planos-search">
-          <span className="kicker">{t.search}</span>
-          <input
-            type="search"
-            enterKeyHint="search"
-            className="input"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            aria-label={t.search}
-          />
-        </label>
-        <div className="planos-search-meta">
-          <span className="mono">{fill(t.searchCount, { shown: filtered.length, total: docs.length })}</span>
+      <div className="planos-head">
+        <div className="dash-toolbar-search flex-1 min-w-[220px]">
+          <div className="search-wrap m-0">
+            <span className="icon" aria-hidden="true">
+              <Search size={15} />
+            </span>
+            <input
+              type="search"
+              enterKeyHint="search"
+              className="search-input"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t.search}
+              aria-label={t.search}
+            />
+            {q.length > 0 && (
+              <button
+                type="button"
+                className="search-clear"
+                onClick={() => setQ("")}
+                aria-label={t.searchClear}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="page-count-pill">
+            {fill(t.searchCount, { shown: filtered.length, total: docs.length })}
+          </span>
+          {toolbarAction}
         </div>
       </div>
+
       {filtered.length === 0 ? (
-        <div className="repo-list-empty">
-          <p>{t.searchEmpty}</p>
-          <button type="button" className="btn btn-ghost planos-search-clear" onClick={() => setQ("")}>{t.searchClear}</button>
-        </div>
+        <EmptyState
+          icon={<Search size={20} />}
+          title={t.searchEmpty}
+          hint={t.search}
+          action={
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm planos-search-clear"
+              onClick={() => setQ("")}
+            >
+              {t.searchClear}
+            </button>
+          }
+        />
       ) : (
         <div className="planos-grid">
           {filtered.map((d) => (
-            <button key={d.id} type="button" className="planos-card" onClick={() => { setOpenId(d.id); onViewingChange?.(true); }}>
+            <button
+              key={d.id}
+              type="button"
+              className="planos-card"
+              onClick={() => {
+                setOpenId(d.id);
+                onViewingChange?.(true);
+              }}
+            >
               <div className="planos-thumb">
                 {d.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -118,15 +166,30 @@ export function PlanosGrid({
               <div className="planos-card-body">
                 <div className="planos-card-name">{d.name}</div>
                 <div className="planos-card-meta">
-                  {t.uploadedBy} {d.uploader} · {d.dateText}
+                  <span>{t.uploadedBy} {d.uploader}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{d.dateText}</span>
                   {d.kind === "PLANO_ACTUALIZADO" && (
-                    <> · <span className="state-badge is-active">{t.updated}</span></>
+                    <span className="state-badge is-active">{t.updated}</span>
                   )}
                 </div>
               </div>
             </button>
           ))}
         </div>
+      )}
+
+      {open && (
+        <PlanoViewer
+          url={open.url}
+          name={open.name}
+          fileType={open.fileType}
+          onClose={() => {
+            setOpenId(null);
+            onViewingChange?.(false);
+          }}
+          t={t}
+        />
       )}
     </div>
   );

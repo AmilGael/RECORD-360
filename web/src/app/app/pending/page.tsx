@@ -6,11 +6,13 @@ import { projectAccessWhere } from "@/lib/authz/projects";
 import { pageWindow } from "@/lib/feed/paginate";
 import { loadPendingItems, type PendingItem, type PendingKind } from "@/lib/notifications/pending";
 import { formatDueDate } from "@/lib/partida/due-date";
-import { SeverityMarker } from "@/components/severity-marker";
-import { PendingList } from "@/components/pending-list";
-import { FiltersSheet } from "@/components/filters-sheet";
-import { EmptyState } from "@/components/empty-state";
 import { BackButton } from "@/components/back-button";
+import { EmptyState } from "@/components/empty-state";
+import { FiltersSheet } from "@/components/filters-sheet";
+import { CheckCircle, Filter } from "@/components/icons";
+import { AutoSubmitSelect } from "@/components/pending-filters";
+import { PendingList } from "@/components/pending-list";
+import { SeverityMarker } from "@/components/severity-marker";
 import { formatRecordTime } from "@/lib/format/datetime";
 import { prisma } from "@/lib/db";
 
@@ -33,14 +35,20 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
   const kind: PendingKind | undefined = PENDING_KINDS.find((k) => k === sp.kind);
   const projectId = sp.projectId || undefined;
   const severity: NotificationSeverity | undefined =
-    sp.severity && (SEVERITIES as readonly string[]).includes(sp.severity) ? (sp.severity as NotificationSeverity) : undefined;
+    sp.severity && (SEVERITIES as readonly string[]).includes(sp.severity)
+      ? (sp.severity as NotificationSeverity)
+      : undefined;
   const onlyOverdue = sp.due === "overdue";
   const rawPage = parseInt(sp.page ?? "1", 10);
   const hasActiveFilters = Boolean(kind || projectId || severity || onlyOverdue);
 
   const [items, projects] = await Promise.all([
     loadPendingItems(sessionUser, { kind, projectId, severity, onlyOverdue }),
-    prisma.project.findMany({ where: projectAccessWhere(sessionUser), select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.project.findMany({
+      where: projectAccessWhere(sessionUser),
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   const total = items.length;
@@ -48,10 +56,18 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
   const pageItems = items.slice(pagination.skip, pagination.skip + PAGE_SIZE);
 
   const typeLabels: Record<PendingKind, string> = {
-    request: P.typeRequest, alert: P.typeAlert, reminder: P.typeReminder, partida: P.typePartida, signature: P.typeSignature,
+    request: P.typeRequest,
+    alert: P.typeAlert,
+    reminder: P.typeReminder,
+    partida: P.typePartida,
+    signature: P.typeSignature,
   };
   const linkLabels: Record<PendingKind, string> = {
-    request: P.viewRequest, alert: P.viewRequest, reminder: P.resolve, partida: P.viewPartida, signature: t.signatures.sign,
+    request: P.viewRequest,
+    alert: P.viewRequest,
+    reminder: P.resolve,
+    partida: P.viewPartida,
+    signature: t.signatures.sign,
   };
   const dueText = (item: PendingItem) => {
     if (item.concludedAt) return `${t.lifecycle.concludedOn}: ${formatRecordTime(item.concludedAt, lang)}`;
@@ -71,119 +87,190 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
   }
 
   return (
-    <div className="reveal" style={{ maxWidth: 720, margin: "0 auto" }}>
+    <div className="reveal page-narrow">
       <BackButton fallbackHref="/app" labels={{ label: t.nav.back, aria: t.nav.backAria }} />
-      <p className="kicker">{P.title.toUpperCase()}</p>
-      <h1 className="h-lg" style={{ fontSize: "clamp(1.9rem, 4vw, 2.7rem)", margin: "10px 0 20px" }}>{P.title}</h1>
+
+      <header className="page-head">
+        <div className="page-head-copy">
+          <p className="kicker m-0">{t.ui.pendingKicker}</p>
+          <div className="page-head-title">
+            <h1 className="h-lg">{P.title}</h1>
+            <span className="page-count-pill">{total}</span>
+          </div>
+        </div>
+      </header>
 
       <FiltersSheet title={P.sheetTitle}>
-        <form action="/app/pending">
-          <label className="form-group" style={{ margin: 0 }}>
+        <form action="/app/pending" className="filter-bar">
+          <div className="filter-field">
             <span className="form-label">{P.filterTypeLabel}</span>
-            <select name="kind" defaultValue={sp.kind ?? ""} className="input">
-              <option value="">{P.filterTypeAll}</option>
-              <option value="request">{P.typeRequest}</option>
-              <option value="alert">{P.typeAlert}</option>
-              <option value="reminder">{P.typeReminder}</option>
-              <option value="partida">{P.typePartida}</option>
-              <option value="signature">{P.typeSignature}</option>
-            </select>
-          </label>
-          <label className="form-group" style={{ margin: 0 }}>
+            <AutoSubmitSelect
+              key={`kind-${sp.kind ?? ""}`}
+              name="kind"
+              defaultValue={sp.kind ?? ""}
+              ariaLabel={P.filterTypeLabel}
+              options={[
+                { value: "", label: P.filterTypeAll },
+                { value: "request", label: P.typeRequest },
+                { value: "alert", label: P.typeAlert },
+                { value: "reminder", label: P.typeReminder },
+                { value: "partida", label: P.typePartida },
+                { value: "signature", label: P.typeSignature },
+              ]}
+            />
+          </div>
+
+          <div className="filter-field">
             <span className="form-label">{P.filterProjectLabel}</span>
-            <select name="projectId" defaultValue={sp.projectId ?? ""} className="input">
-              <option value="">{P.filterProjectAll}</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="form-group" style={{ margin: 0 }}>
+            <AutoSubmitSelect
+              key={`project-${sp.projectId ?? ""}`}
+              name="projectId"
+              defaultValue={sp.projectId ?? ""}
+              ariaLabel={P.filterProjectLabel}
+              searchable={projects.length > 6}
+              searchPlaceholder={t.dash.search}
+              emptyText={t.ui.noResults}
+              options={[
+                { value: "", label: P.filterProjectAll },
+                ...projects.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
+          </div>
+
+          <div className="filter-field">
             <span className="form-label">{P.filterSeverityLabel}</span>
-            <select name="severity" defaultValue={sp.severity ?? ""} className="input">
-              <option value="">{P.filterSeverityAll}</option>
-              <option value="IMPORTANT">{t.severity.important}</option>
-              <option value="CRITICAL">{t.severity.critical}</option>
-            </select>
-          </label>
-          <label className="form-group" style={{ margin: 0 }}>
+            <AutoSubmitSelect
+              key={`severity-${sp.severity ?? ""}`}
+              name="severity"
+              defaultValue={sp.severity ?? ""}
+              ariaLabel={P.filterSeverityLabel}
+              options={[
+                { value: "", label: P.filterSeverityAll },
+                { value: "IMPORTANT", label: t.severity.important },
+                { value: "CRITICAL", label: t.severity.critical },
+              ]}
+            />
+          </div>
+
+          <div className="filter-field">
             <span className="form-label">{P.filterDueLabel}</span>
-            <select name="due" defaultValue={sp.due ?? ""} className="input">
-              <option value="">{P.filterDueAll}</option>
-              <option value="overdue">{P.filterDueOverdue}</option>
-            </select>
-          </label>
-          <button type="submit" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{P.apply}</button>
-          {hasActiveFilters && total > 0 && (
-            <Link href="/app/pending" className="btn btn-ghost" style={{ fontSize: "0.82rem" }}>{P.clear}</Link>
-          )}
+            <AutoSubmitSelect
+              key={`due-${sp.due ?? ""}`}
+              name="due"
+              defaultValue={sp.due ?? ""}
+              ariaLabel={P.filterDueLabel}
+              options={[
+                { value: "", label: P.filterDueAll },
+                { value: "overdue", label: P.filterDueOverdue },
+              ]}
+            />
+          </div>
+
+          <div className="filter-actions">
+            <button type="submit" className="btn btn-ghost btn-sm">
+              <Filter size={13} />
+              <span>{P.apply}</span>
+            </button>
+            {hasActiveFilters && (
+              <Link href="/app/pending" className="btn btn-ghost btn-sm">
+                {P.clear}
+              </Link>
+            )}
+          </div>
         </form>
       </FiltersSheet>
 
       <PendingList
         empty={
-          hasActiveFilters
-            ? <EmptyState title={P.noResults} hint={P.noResultsHint} action={{ href: "/app/pending", label: P.clear }} />
-            : <EmptyState title={P.empty} hint={P.emptyHint} action={{ href: "/app", label: P.emptyAction }} />
+          hasActiveFilters ? (
+            <EmptyState
+              icon={<Filter size={18} />}
+              title={P.noResults}
+              hint={P.noResultsHint}
+              action={{ href: "/app/pending", label: P.clear }}
+            />
+          ) : (
+            <EmptyState
+              icon={<CheckCircle size={18} />}
+              title={P.empty}
+              hint={P.emptyHint}
+              action={{ href: "/app", label: P.emptyAction }}
+            />
+          )
         }
-        labels={{ resolve: P.resolve, resolveError: P.resolveError }}
+        labels={{
+          resolve: P.resolve,
+          resolveError: P.resolveError,
+          resolvedToast: t.severity.success,
+        }}
         rows={pageItems.map((item) => ({
           id: item.id,
           action:
             item.kind === "reminder"
               ? { kind: "resolve" as const, registroId: item.id.slice("rem:".length) }
-              : { kind: "link" as const, href: item.deepLink, label: linkLabels[item.kind] },
+              : {
+                  kind: "link" as const,
+                  href: item.deepLink,
+                  label: linkLabels[item.kind],
+                  primary: item.kind === "signature",
+                },
           content: (
             <>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <Link href={item.deepLink} className="row-link">{item.title || P.noText}</Link>
+              <div className="inbox-row-head">
+                <Link href={item.deepLink} className="row-link">
+                  {item.title || P.noText}
+                </Link>
                 <SeverityMarker severity={item.severity} t={t.severity} />
                 <span className={`pending-status${item.overdue ? " is-overdue" : ""}`}>
                   {item.overdue ? P.overdue : P.open}
                 </span>
               </div>
-              <p className="text-steel" style={{ margin: "3px 0 0", fontSize: "0.76rem" }}>
-                {typeLabels[item.kind]} · {item.projectName}
-                {item.partidaName ? ` · ${item.partidaName}` : ""}
-                {` · ${dueText(item)}`}
-                {item.authorName ? ` · ${P.authorLabel}: ${item.authorName}` : ""}
-              </p>
+              <div className="inbox-row-meta">
+                <span>{typeLabels[item.kind]}</span>
+                <span>{" · "}</span>
+                <span>{item.projectName}</span>
+                {item.partidaName && (
+                  <>
+                    <span>{" · "}</span>
+                    <span>{item.partidaName}</span>
+                  </>
+                )}
+                <span>{" · "}</span>
+                <span>{dueText(item)}</span>
+                {item.authorName && (
+                  <>
+                    <span>{" · "}</span>
+                    <span>
+                      {P.authorLabel}: {item.authorName}
+                    </span>
+                  </>
+                )}
+              </div>
             </>
           ),
         }))}
       />
 
       {total > 0 && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            marginTop: 24,
-            paddingTop: 16,
-            borderTop: "1px solid var(--line)",
-            flexWrap: "wrap",
-          }}
-        >
+        <nav className="notif-pager" aria-label={P.title}>
           {pagination.hasNewer ? (
-            <Link href={pageHref(pagination.page - 1)} className="btn btn-ghost" style={{ fontSize: "0.82rem", padding: "0.42rem 0.9rem" }}>
+            <Link href={pageHref(pagination.page - 1)} className="btn btn-ghost btn-sm">
               {t.pager.newer}
             </Link>
           ) : (
-            <span style={{ minWidth: 80 }} />
+            <span className="notif-pager-spacer" />
           )}
-          <span className="kicker" style={{ color: "var(--steel)" }}>
+          <span className="kicker text-steel">
             {t.pager.pageLabel} {pagination.page} {t.pager.ofLabel} {pagination.totalPages}
           </span>
           {pagination.hasOlder ? (
-            <Link href={pageHref(pagination.page + 1)} className="btn btn-ghost" style={{ fontSize: "0.82rem", padding: "0.42rem 0.9rem" }}>
+            <Link href={pageHref(pagination.page + 1)} className="btn btn-ghost btn-sm">
               {t.pager.older}
             </Link>
           ) : (
-            <span style={{ minWidth: 80 }} />
+            <span className="notif-pager-spacer" />
           )}
-        </div>
+        </nav>
       )}
     </div>
   );

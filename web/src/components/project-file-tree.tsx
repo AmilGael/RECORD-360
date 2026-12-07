@@ -36,6 +36,7 @@ type TreeT = {
   newPartidaButton: string; close: string;
   dueDateLabel: string; dueLabel: string; overdue: string;
   groupNotStarted: string; groupConcluded: string;
+  clearSearch?: string;
 };
 
 type ActiveBlock = { id: string; name: string; closedAt: Date | string | null } | null;
@@ -148,7 +149,7 @@ export function ProjectFileTree({
             <div className="partida-grid-actions">
               {activeBlock && <RenameSegmentForm segmentId={activeBlock.id} currentName={activeBlock.name} t={t} />}
               {closed
-                ? !isEmpty && <p className="text-steel" style={{ fontSize: "0.8rem", margin: 0 }}>{t.blockClosedNoCreate}</p>
+                ? !isEmpty && <p className="text-steel text-xs m-0">{t.blockClosedNoCreate}</p>
                 : !isEmpty && newPartida}
             </div>
           )}

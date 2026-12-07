@@ -8,13 +8,26 @@ function isLinkAction(action: LinkAction | ReactNode): action is LinkAction {
   return "href" in action && typeof action.href === "string" && "label" in action && typeof action.label === "string";
 }
 
-/** Why the list is empty, what to do about it, and one way to do it. */
-export function EmptyState({ title, hint, action }: { title: string; hint: string; action: LinkAction | ReactNode }) {
+/** Structured empty state explaining why the view is empty, what to do, and one primary action. */
+export function EmptyState({
+  title,
+  hint,
+  action,
+  icon,
+}: {
+  title: string;
+  hint: string;
+  action: LinkAction | ReactNode;
+  icon?: ReactNode;
+}) {
   return (
     <div className="empty-state">
+      {icon && <div className="empty-state-icon" aria-hidden="true">{icon}</div>}
       <p className="empty-state-title">{title}</p>
       <p className="empty-state-hint">{hint}</p>
-      {isLinkAction(action) ? <Link href={action.href} className="btn btn-accent">{action.label}</Link> : action}
+      <div className="empty-state-action">
+        {isLinkAction(action) ? <Link href={action.href} className="btn btn-accent">{action.label}</Link> : action}
+      </div>
     </div>
   );
 }

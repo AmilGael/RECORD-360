@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle, RotateCw } from "@/components/icons";
 import { IndexedDbQueue } from "@/lib/offline/queue";
 import { shouldRefreshAfterSync, syncNeedsAttention, syncQueue } from "@/lib/offline/sync";
 import { SYNC_PROGRESS_EVENT, announceSyncAccepted, announceSyncProgress, listenForOtherTabs } from "@/lib/offline/sync-events";
@@ -98,7 +99,10 @@ export function OfflineProvider({ t }: { t: SyncCopy }) {
   return (
     <div className={`offline-sync-bar${state.attention ? " needs-attention" : ""}`}>
       <div className="offline-sync-inner">
-        <span role="status">{label}</span>
+        <span role="status" className="offline-sync-status">
+          {state.attention ? <AlertTriangle size={15} /> : <RotateCw size={15} />}
+          {label}
+        </span>
         <button
           type="button"
           className="btn btn-ghost"

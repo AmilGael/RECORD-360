@@ -2,42 +2,106 @@
 import { useActionState, useId } from "react";
 import Link from "next/link";
 import { requestPasswordReset, type ForgotPasswordState } from "@/app/actions/password-reset";
+import { SubmitButton } from "@/components/submit-button";
+import { AlertCircle, CheckCircle } from "@/components/icons";
 import type { Dict } from "@/i18n/dictionaries";
 
 const initial: ForgotPasswordState = { status: "idle" };
 
-export function ForgotPasswordForm({ copy }: { copy: Dict["forgotPassword"] }) {
+export function ForgotPasswordForm({
+  copy,
+  backToLogin,
+  goToHome,
+}: {
+  copy: Dict["forgotPassword"];
+  backToLogin: string;
+  goToHome: string;
+}) {
   const [state, action, pending] = useActionState(requestPasswordReset, initial);
   const emailId = useId();
 
+  if (state.status === "sent") {
+    return (
+      <>
+        <div className="auth-card-body">
+          <div className="auth-success-box" role="status">
+            <div className="auth-success-icon" aria-hidden="true">
+              <CheckCircle size={22} />
+            </div>
+            <div className="auth-kicker">
+              <span className="auth-kicker-dot" aria-hidden="true" />
+              <span>Raphel</span>
+            </div>
+            <h1 className="auth-title">{copy.title}</h1>
+            <p className="auth-lead">{copy.sent}</p>
+            <Link href="/login" className="btn btn-ink btn-full">
+              {backToLogin}
+            </Link>
+          </div>
+        </div>
+        <div className="auth-card-foot">
+          <Link href="/">{goToHome}</Link>
+        </div>
+      </>
+    );
+  }
+
   return (
-    <main className="grid-bg" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
-      <form action={action} className="card" style={{ width: "100%", maxWidth: 380, padding: "26px 22px" }}>
-        <div className="kicker">Raphel</div>
-        <h1 className="h-md" style={{ margin: "6px 0 18px" }}>{copy.title}</h1>
-        {state.status === "sent" && (
-          <p style={{ background: "rgba(40,140,60,0.08)", border: "1px solid var(--line-strong)", padding: "9px 11px", borderRadius: 0, fontSize: "0.84rem", marginBottom: 14 }}>
-            {copy.sent}
-          </p>
-        )}
+    <form action={action}>
+      <div className="auth-card-body">
+        <div className="auth-kicker">
+          <span className="auth-kicker-dot" aria-hidden="true" />
+          <span>Raphel</span>
+        </div>
+        <h1 className="auth-title">{copy.title}</h1>
+
         {state.status === "error" && (
-          <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text)", padding: "9px 11px", borderRadius: 0, fontSize: "0.84rem", marginBottom: 14 }}>
-            {state.message}
-          </p>
+          <div role="alert" className="auth-alert is-error mt-4">
+            <AlertCircle size={16} />
+            <span>{state.message}</span>
+          </div>
         )}
-        <div className="form-group" style={{ marginBottom: 18 }}>
-          <label className="form-label" htmlFor={emailId}>{copy.email}</label>
-          <input id={emailId} name="email" type="email" placeholder={copy.email} required className="input" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" autoFocus />
+
+        <div className="auth-form mt-4">
+          <div className="form-group">
+            <label className="form-label" htmlFor={emailId}>{copy.email}</label>
+            <input
+              id={emailId}
+              name="email"
+              type="email"
+              required
+              className="input"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="email"
+              autoFocus
+            />
+          </div>
+
+          {/* Honeypot: hidden from users, bots fill it. */}
+          <input
+            name="company_site"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="auth-honeypot"
+          />
+
+          <SubmitButton
+            className="btn btn-ink btn-full"
+            pendingLabel={copy.pending}
+            disabled={pending}
+          >
+            {copy.submit}
+          </SubmitButton>
         </div>
-        {/* Honeypot: hidden from users, bots fill it. */}
-        <input name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1 }} />
-        <button type="submit" className="btn btn-ink" style={{ width: "100%" }} disabled={pending}>
-          {pending ? copy.pending : copy.submit}
-        </button>
-        <div style={{ marginTop: 14 }}>
-          <Link href="/login" className="mono text-steel" style={{ fontSize: "0.75rem", textDecoration: "none" }}>{copy.back}</Link>
-        </div>
-      </form>
-    </main>
+      </div>
+
+      <div className="auth-card-foot">
+        <Link href="/login">{backToLogin}</Link>
+      </div>
+    </form>
   );
 }

@@ -84,35 +84,35 @@ function block(selector: string): Map<string, string> {
   return merged;
 }
 
-// Global Constraints of the redesign plan, verbatim.
+// Cuaderno Ejecutivo refined tokens (Night obsidian & Day warm alabaster).
 const NIGHT_TOKENS: Record<string, string> = {
-  "--paper": "#171412",
-  "--paper-2": "#1f1b18",
-  "--paper-3": "#292420",
-  "--ink": "#f1e7d8",
-  "--ink-soft": "#d4c7b7",
-  "--steel": "#b5a998",
-  "--accent": "#ff6f43",
-  "--accent-deep": "#e85a2c",
-  "--state-active": "#5bbd8d",
-  "--state-merged": "#a388e4",
-  "--state-blocked": "#e06a54",
-  "--line": "rgba(241,231,216,0.12)",
-  "--line-strong": "rgba(241,231,216,0.22)",
-  "--grid": "rgba(241,231,216,0.03)",
+  "--paper": "#141210",
+  "--paper-2": "#1C1916",
+  "--paper-3": "#25211D",
+  "--ink": "#F2E9DC",
+  "--ink-soft": "#CFC3B3",
+  "--steel": "#A89C8C",
+  "--accent": "#FF6F43",
+  "--accent-deep": "#E85A2C",
+  "--state-active": "#5BBD8D",
+  "--state-merged": "#A388E4",
+  "--state-blocked": "#E06A54",
+  "--line": "rgba(242,233,220,0.09)",
+  "--line-strong": "rgba(242,233,220,0.19)",
+  "--grid": "rgba(242,233,220,0.024)",
 };
 
 const DAY_TOKENS: Record<string, string> = {
-  "--paper": "#ECE7DD",
-  "--paper-2": "#E3DDD0",
-  "--paper-3": "#DBD4C5",
+  "--paper": "#EFECE5",
+  "--paper-2": "#F7F5F0",
+  "--paper-3": "#E6E0D4",
   "--ink": "#19140F",
   "--ink-soft": "#4A433A",
   "--accent": "#E14A1F",
   "--accent-deep": "#B83814",
-  "--line": "rgba(25,20,15,0.14)",
-  "--line-strong": "rgba(25,20,15,0.26)",
-  "--grid": "rgba(25,20,15,0.045)",
+  "--line": "rgba(25,20,15,0.10)",
+  "--line-strong": "rgba(25,20,15,0.21)",
+  "--grid": "rgba(25,20,15,0.032)",
 };
 
 /**
@@ -254,12 +254,12 @@ describe("raphel-app.css scope", () => {
     expect(block('body[data-theme="dark"]:has(.raphel-app)').get("background-color")).toBe(NIGHT_TOKENS["--paper"]);
   });
 
-  it("draws the fine 14px hairline grid on the .raphel-app.grid-bg ground", () => {
+  it("draws the fine 16px hairline grid on the .raphel-app.grid-bg ground", () => {
     const ground = block(".raphel-app.grid-bg");
     const image = norm(ground.get("background-image") ?? "");
     expect(image).toContain("linear-gradient(var(--grid)1px,transparent1px)");
     expect(image).toContain("linear-gradient(90deg,var(--grid)1px,transparent1px)");
-    expect(norm(ground.get("background-size") ?? "")).toBe("14px14px");
+    expect(norm(ground.get("background-size") ?? "")).toBe("16px16px");
     expect(ground.get("background-color")).toBe("var(--paper)");
     expect(ground.get("background-attachment")).toBe("fixed");
   });
@@ -351,8 +351,8 @@ describe("raphel-app.css contrast (WCAG AA, 4.5:1)", () => {
     expect(contrast(color, "#b08a2e")).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("night accent takes dark text #171412", () => {
-    expect(block(NIGHT).get("--on-accent")).toBe("#171412");
+  it("night accent takes dark text #141210", () => {
+    expect(block(NIGHT).get("--on-accent")).toBe("#141210");
   });
 
   it("the primary button paints its text with the on-accent tokens", () => {

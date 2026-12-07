@@ -26,8 +26,8 @@ function SheetCreateForm({ action, close, children }: {
     return result;
   }, null);
   return (
-    <form action={formAction} style={{ display: "grid", gap: 10 }}>
-      {state?.error && <p role="alert" className="form-error">{state.error}</p>}
+    <form action={formAction} className="grid gap-4">
+      {state?.error && <p role="alert" className="form-error m-0">{state.error}</p>}
       {children}
     </form>
   );
@@ -46,14 +46,16 @@ export function NewBloqueSheet({ projectId, t, triggerClassName = "card new-bloq
       label={t.newBloque}
       closeLabel={t.close}
       triggerClassName={triggerClassName}
-      triggerIcon={<Plus size={12} />}
+      triggerIcon={<Plus size={14} />}
     >
       {(close) => (
         <SheetCreateForm action={createSegmentForm} close={close}>
           <input type="hidden" name="projectId" value={projectId} />
-          <label className="form-label" htmlFor={nameId}>{t.newSegment}</label>
-          <input id={nameId} name="name" required placeholder={t.newSegment} className="input" />
-          <SubmitButton className="btn btn-accent" style={{ justifySelf: "start" }}>{t.add}</SubmitButton>
+          <div className="form-group m-0">
+            <label className="form-label" htmlFor={nameId}>{t.newSegment}</label>
+            <input id={nameId} name="name" required placeholder={t.newSegment} className="input w-full" />
+          </div>
+          <SubmitButton className="btn btn-accent justify-self-start">{t.add}</SubmitButton>
         </SheetCreateForm>
       )}
     </CreateSheet>
@@ -70,16 +72,20 @@ export function NewPartidaSheet({ projectId, segmentName, lang, t }: {
   const nameId = useId();
   const dueId = useId();
   return (
-    <CreateSheet label={t.newPartidaButton} closeLabel={t.close} triggerIcon={<Plus size={12} />}>
+    <CreateSheet label={t.newPartidaButton} closeLabel={t.close} triggerIcon={<Plus size={14} />}>
       {(close) => (
         <SheetCreateForm action={createPartidaForm} close={close}>
           <input type="hidden" name="projectId" value={projectId} />
           {segmentName && <input type="hidden" name="segment" value={segmentName} />}
-          <label className="form-label" htmlFor={nameId}>{t.newPartida}</label>
-          <input id={nameId} name="name" placeholder={t.newPartida} required className="input" />
-          <label className="form-label" htmlFor={dueId}>{t.dueDateLabel}</label>
-          <LocaleDateInput id={dueId} name="dueDate" lang={lang} className="input" />
-          <SubmitButton className="btn btn-accent" style={{ justifySelf: "start" }}>{t.add}</SubmitButton>
+          <div className="form-group m-0">
+            <label className="form-label" htmlFor={nameId}>{t.newPartida}</label>
+            <input id={nameId} name="name" placeholder={t.newPartida} required className="input w-full" />
+          </div>
+          <div className="form-group m-0">
+            <label className="form-label" htmlFor={dueId}>{t.dueDateLabel}</label>
+            <LocaleDateInput id={dueId} name="dueDate" lang={lang} className="input w-full" />
+          </div>
+          <SubmitButton className="btn btn-accent justify-self-start">{t.add}</SubmitButton>
         </SheetCreateForm>
       )}
     </CreateSheet>

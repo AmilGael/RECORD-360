@@ -1,10 +1,11 @@
 "use client";
 import { ALLOWED, attachmentKindForType } from "@/lib/storage/upload-types";
 import { FileField } from "@/components/file-field";
-import { useEffect, useRef, useState, useId, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useId, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, FileText, Mic, Trash, Video } from "@/components/icons";
+import { CustomSelect } from "@/components/ui/select";
 import { IndexedDbQueue } from "@/lib/offline/queue";
 import type { QueuedRegistro } from "@/lib/offline/types";
 import { SYNC_PROGRESS_EVENT } from "@/lib/offline/sync-events";
@@ -122,6 +123,8 @@ export function LogComposer({
   const formRef = useRef<HTMLFormElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
+  const categoryId = useId();
+  const [category, setCategory] = useState("");
   const [attachments, setAttachments] = useState<{ id: string; file: File }[]>([]);
   const router = useRouter();
   const gps = useGpsFix();
@@ -135,9 +138,18 @@ export function LogComposer({
   const reminderMin = useDatetimeLocalMin();
 
   const [speechSupported, setSpeechSupported] = useState(false);
+  const [showUnsupportedHint, setShowUnsupportedHint] = useState(false);
   const [listening, setListening] = useState(false);
   const [dictationError, setDictationError] = useState<string | null>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
+
+  const categoryOptions = useMemo(
+    () => [
+      { value: "", label: t.noCategory },
+      ...Object.entries(t.categories).map(([value, label]) => ({ value, label })),
+    ],
+    [t.noCategory, t.categories],
+  );
 
   useEffect(() => {
     const w = window as unknown as WindowWithSpeech;
@@ -236,6 +248,7 @@ export function LogComposer({
     try {
       await getQueue().enqueue(item);
       form.reset();
+      setCategory("");
       setAttachments([]);
       gps.reset();
       setCapture({ id: item.id, state: { kind: "on-device" } });
@@ -284,7 +297,11 @@ export function LogComposer({
     }
     const w = window as unknown as WindowWithSpeech;
     const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    if (!Ctor) return; // feature-detected already; button is disabled in this case
+    if (!Ctor) {
+      setShowUnsupportedHint(true);
+      return;
+    }
+    setShowUnsupportedHint(false);
     setDictationError(null);
     const rec = new Ctor();
     // es-DO is the locale contract for Spanish dictation; browsers without an
@@ -320,36 +337,37 @@ export function LogComposer({
   }
 
   return (
-    <form id="composer" ref={formRef} onSubmit={handleSubmit} {...gps.startProps} className="card" style={{ padding: 16, marginBottom: 28 }}>
+    <form id="composer" ref={formRef} onSubmit={handleSubmit} {...gps.startProps} className="composer-card">
       <div className="partida-capture-bar">
         <button
           type="button"
           className="btn btn-ghost"
-          disabled={!speechSupported}
-          title={speechSupported ? undefined : t.dictateUnsupported}
           aria-pressed={listening}
+          title={speechSupported ? undefined : t.dictateUnsupported}
           onClick={() => {
             formRef.current?.scrollIntoView({ block: "start" });
             toggleDictation();
           }}
         >
-          <Mic size={18} />
-          {t.captureVoice}
+          {listening ? <span className="live-dot" aria-hidden="true" /> : <Mic size={18} />}
+          <span>{listening ? (t.listening ?? t.captureVoice) : t.captureVoice}</span>
         </button>
         <FileField name="capturePhoto" accept="image/*" capture="environment" label={t.capturePhoto} icon={<Camera size={18} />} disabled={pending} onChange={(event) => addAttachments(event, true)} />
         <FileField name="captureVideo" accept="video/*" capture="environment" label={t.captureVideo} icon={<Video size={18} />} disabled={pending} onChange={(event) => addAttachments(event, true)} />
         <button type="button" className="btn btn-ghost" onClick={() => textRef.current?.focus()}>
           <FileText size={18} />
-          {t.captureNote}
+          <span>{t.captureNote}</span>
         </button>
       </div>
-      {listening && <p role="status" className="text-steel">{t.listening}</p>}
-      {!speechSupported && <p className="mono text-steel capture-dictation-hint">{t.dictateUnsupported}</p>}
+      {listening && <p role="status" className="mono text-steel capture-dictation-hint">{t.listening}</p>}
+      {showUnsupportedHint && !speechSupported && (
+        <p role="status" className="mono text-steel capture-dictation-hint">{t.dictateUnsupported}</p>
+      )}
       {correction && <TargetBanner target={correction} href={`/app/partidas/${partidaId}`} />}
       {reply && <TargetBanner target={reply} href={`/app/partidas/${partidaId}`} />}
-      <div className="form-group" style={{ marginBottom: 10 }}>
+      <div className="form-group mb-2.5">
         <label className="form-label" htmlFor={`note-${partidaId}`}>{t.noteLabel}</label>
-        <textarea ref={textRef} id={`note-${partidaId}`} name="text" placeholder={t.placeholder} rows={3} className="input" style={{ resize: "vertical" }} />
+        <textarea ref={textRef} id={`note-${partidaId}`} name="text" placeholder={t.placeholder} rows={3} className="input w-full" />
       </div>
       {attachments.length > 0 && (
         <ul className="capture-attachments">
@@ -365,7 +383,7 @@ export function LogComposer({
         </ul>
       )}
       {error && (
-        <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text, var(--accent-deep))", padding: "8px 11px", borderRadius: "var(--radius-sm)", fontSize: "0.84rem", marginBottom: 10 }}>
+        <p role="alert" className="form-error mb-2.5">
           {error}
         </p>
       )}
@@ -382,7 +400,7 @@ export function LogComposer({
         </p>
       )}
       {dictationError && (
-        <p role="alert" style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid var(--accent)", color: "var(--accent-text, var(--accent-deep))", padding: "8px 11px", borderRadius: "var(--radius-sm)", fontSize: "0.84rem", marginBottom: 10 }}>
+        <p role="alert" className="form-error mb-2.5">
           {dictationError}
         </p>
       )}
@@ -404,25 +422,28 @@ export function LogComposer({
           <button type="button" className="btn btn-ghost" onClick={() => setAskNoLocation(false)}>{gpsCopy.cancel}</button>
         </div>
       )}
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <label className="form-group" style={{ margin: 0 }}>
-          <span className="form-label">{t.category}</span>
-          <select name="category" className="input" defaultValue="" style={{ width: "auto" }}>
-            <option value="">{t.noCategory}</option>
-            {Object.entries(t.categories).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="form-group composer-location" style={{ margin: 0 }}>
+      <div className="composer-meta-grid">
+        <div className="form-group m-0 min-w-[165px]">
+          <label className="form-label" htmlFor={categoryId}>{t.category}</label>
+          <CustomSelect
+            id={categoryId}
+            name="category"
+            value={category}
+            onChange={setCategory}
+            options={categoryOptions}
+            placeholder={t.noCategory}
+            ariaLabel={t.category}
+          />
+        </div>
+        <label className="form-group composer-location m-0">
           <span className="form-label">{t.locationLabel}</span>
-          <input name="location" list={listId} placeholder={t.location} className="input" />
+          <input name="location" list={listId} placeholder={t.location} className="input w-full" />
         </label>
         <datalist id={listId}>
           {locations.map((l) => <option key={l} value={l} />)}
         </datalist>
-        <div className="mono text-steel composer-reminder">
-          <label htmlFor={`reminder-${partidaId}`}>{t.reminder ?? "Reminder"}</label>
+        <div className="form-group m-0 composer-reminder">
+          <label className="form-label" htmlFor={`reminder-${partidaId}`}>{t.reminder ?? "Reminder"}</label>
           <LocaleDateTimeInput
             id={`reminder-${partidaId}`}
             name="reminderDueAt"
@@ -433,9 +454,11 @@ export function LogComposer({
           />
         </div>
         <FileField name="photos" multiple accept={Object.keys(ALLOWED).join(",")} label={t.attach} disabled={pending} onChange={(event) => addAttachments(event)} />
-        <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-accent" style={{ marginLeft: "auto" }}>
-          {pending ? t.sending : <>{t.submit} <span className="arrow">→</span></>}
-        </button>
+        <div className="composer-submit-wrap">
+          <button type="submit" disabled={pending} aria-busy={pending} className="btn btn-accent">
+            {pending ? t.sending : <>{t.submit} <span className="arrow">→</span></>}
+          </button>
+        </div>
       </div>
     </form>
   );

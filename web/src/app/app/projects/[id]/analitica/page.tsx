@@ -52,6 +52,7 @@ export default async function AnaliticaPage({ params }: { params: Promise<{ id: 
     blockClosed: t.lifecycle.blockClosed,
     severityImportant: t.requests.severityImportant,
     severityCritical: t.requests.severityCritical,
+    viewDataTable: t.ui.viewDataTable,
   };
 
   return (

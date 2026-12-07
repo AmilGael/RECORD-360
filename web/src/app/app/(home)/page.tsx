@@ -1,95 +1,222 @@
-import { FileField } from "@/components/file-field";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { getDict } from "@/i18n/server";
-import { createProjectForm, restoreProjectForm } from "@/app/actions/admin";
-import { InlineActionForm } from "@/components/inline-action-form";
-import { PurgeProjectButton } from "@/components/purge-project-button";
-import { SubmitButton } from "@/components/submit-button";
+import { restoreProjectForm } from "@/app/actions/admin";
 import { ArchiveButton } from "@/components/archive-button";
+import { BackButton } from "@/components/back-button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DashboardSearch } from "@/components/dashboard-search";
+import { EmptyState } from "@/components/empty-state";
+import { HomeCreateSheet } from "@/components/home-create-sheet";
+import { AlertCircle, Folder, GridIcon, ListIcon, RotateCw } from "@/components/icons";
+import { OverflowMenu } from "@/components/overflow-menu";
+import { ProjectCover } from "@/components/project-cover";
+import { PurgeProjectButton } from "@/components/purge-project-button";
+import { Disclosure } from "@/components/ui/disclosure";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { projectProgress } from "@/lib/project/progress";
 import { formatDate, formatTimestamp } from "@/lib/format/datetime";
 import type { Lang } from "@/i18n/dictionaries";
-import { DashboardSearch } from "@/components/dashboard-search";
 import { foldForSearch } from "@/lib/text/fold";
-import { BackButton } from "@/components/back-button";
-import { ProjectCover } from "@/components/project-cover";
-import { AlertCircle, Folder, Plus } from "@/components/icons";
 import { hasCompanyWideAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { openReminderWhere, openRequestWhere, overduePartidaWhere } from "@/lib/work/action-rules";
 import { obraRisk, stalePartidaCount, type ObraRisk } from "@/lib/work/obra-risk";
 import type { Role } from "@prisma/client";
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ view?: string; sort?: string; dir?: string }> }) {
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; sort?: string; dir?: string }>;
+}) {
   const session = await auth();
   const u = session!.user as { id: string; companyId: string; role: Role };
   const isAdmin = hasCompanyWideAccess(u.role);
-  const isOwner = u.role === "ADMIN"; // only ADMIN may archive/restore (delete) projects
+  const isOwner = u.role === "ADMIN";
   const { lang, t } = await getDict();
   const D = t.dash;
+  const U = t.ui;
   const { view, sort, dir } = await searchParams;
 
+  const createSheetCopy = {
+    panelTitle: D.panelTitle,
+    panelHint: D.panelHint,
+    requiredHint: D.requiredHint,
+    newSite: D.newSite,
+    newSiteDesc: D.newSiteDesc,
+    siteNamePlaceholder: U.siteNamePlaceholder,
+    siteLocationPlaceholder: U.siteLocationPlaceholder,
+    ownerLabel: `${t.projectFields.owner} ${t.common.optional}`,
+    ownerPlaceholder: t.projectFields.ownerPlaceholder,
+    coverLabel: D.cover,
+    chooseCover: D.chooseCover,
+    coverHint: U.coverHint,
+    create: D.create,
+    close: t.sheet.close,
+    savedChanges: U.savedChanges,
+  };
+
+  const viewSegments = [
+    {
+      value: "cards",
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <GridIcon size={14} />
+          <span>{U.cardsView}</span>
+        </span>
+      ),
+      href: "/app",
+    },
+    {
+      value: "table",
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <ListIcon size={14} />
+          <span>{U.tableView}</span>
+        </span>
+      ),
+      href: "/app?view=activas",
+    },
+  ];
+
   // Table view: sortable general table for activas / archivadas
-  const tableView = view === "activas" ? "activas" : view === "archivadas" && isAdmin ? "archivadas" : null;
+  const tableView =
+    view === "activas" ? "activas" : view === "archivadas" && isAdmin ? "archivadas" : null;
   if (tableView) {
-    let tableRows: { id: string; name: string; code: string; progress: number; resident: string; createdAt: Date }[] = [];
     const rows = await prisma.project.findMany({
-      where: tableView === "activas"
-        ? { ...projectAccessWhere(u), archivedAt: null }
-        : { companyId: u.companyId, archivedAt: { not: null } },
+      where:
+        tableView === "activas"
+          ? { ...projectAccessWhere(u), archivedAt: null }
+          : { companyId: u.companyId, archivedAt: { not: null } },
       include: {
         partidas: { where: { deletedAt: null }, select: { progressPct: true } },
-        assignments: { where: { role: "RESIDENT" }, take: 1, include: { user: { select: { name: true } } } },
+        assignments: {
+          where: { role: "RESIDENT" },
+          take: 1,
+          include: { user: { select: { name: true } } },
+        },
       },
     });
-    tableRows = rows.map((p) => ({
-      id: p.id, name: p.name, code: p.registrationCode,
+
+    const tableRows = rows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      code: p.registrationCode,
       progress: projectProgress(p.partidas),
       resident: p.assignments[0]?.user.name ?? D.noResident,
       createdAt: p.createdAt,
     }));
-    const key = (["name", "code", "progress", "resident", "date"].includes(String(sort)) ? String(sort) : "name") as "name" | "code" | "progress" | "resident" | "date";
-    const mul = dir === "desc" ? -1 : 1;
+
+    const activeSort = (
+      ["name", "code", "progress", "resident", "date"].includes(String(sort))
+        ? String(sort)
+        : "name"
+    ) as "name" | "code" | "progress" | "resident" | "date";
+    const isDesc = dir === "desc";
+    const mul = isDesc ? -1 : 1;
+
     tableRows.sort((a, b) => {
-      if (key === "progress") return (a.progress - b.progress) * mul;
-      if (key === "date") return (a.createdAt.getTime() - b.createdAt.getTime()) * mul;
-      const av = key === "name" ? a.name : key === "code" ? a.code : a.resident;
-      const bv = key === "name" ? b.name : key === "code" ? b.code : b.resident;
+      if (activeSort === "progress") return (a.progress - b.progress) * mul;
+      if (activeSort === "date") return (a.createdAt.getTime() - b.createdAt.getTime()) * mul;
+      const av = activeSort === "name" ? a.name : activeSort === "code" ? a.code : a.resident;
+      const bv = activeSort === "name" ? b.name : activeSort === "code" ? b.code : b.resident;
       return av.localeCompare(bv) * mul;
     });
-    const th = (label: string, key: string) => {
-      const nextDir = sort === key && dir !== "desc" ? "desc" : "asc";
+
+    const renderHeader = (label: string, colKey: typeof activeSort) => {
+      const sorted = activeSort === colKey && (sort !== undefined || colKey === "name");
+      const nextDir = sorted && !isDesc ? "desc" : "asc";
+      const ariaSort: "ascending" | "descending" | "none" = sorted
+        ? isDesc
+          ? "descending"
+          : "ascending"
+        : "none";
+
       return (
-        <th style={{ textAlign: "left", padding: "8px 10px" }}>
-          <Link href={`/app?view=${tableView}&sort=${key}&dir=${nextDir}`} style={{ textDecoration: "none", color: "inherit" }}>
-            {label}{sort === key ? (dir === "desc" ? " ↓" : " ↑") : ""}
+        <th aria-sort={ariaSort}>
+          <Link
+            href={`/app?view=${tableView}&sort=${colKey}&dir=${nextDir}`}
+            className="dash-table-sort"
+          >
+            <span>{label}</span>
+            {sorted && <span aria-hidden="true">{isDesc ? "↓" : "↑"}</span>}
           </Link>
         </th>
       );
     };
+
     return (
       <div className="reveal">
-        <BackButton fallbackHref="/app" labels={{ label: t.nav.back, aria: t.nav.backAria }} />
-        <h1 className="h-lg" style={{ margin: "10px 0 16px" }}>{tableView === "activas" ? D.tableTitleActive : D.tableTitleArchived}</h1>
-        <div className="card" style={{ padding: 0, overflowX: "auto" }}>
-          <table className="dash-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.86rem" }}>
-            <thead><tr className="mono" style={{ fontSize: "0.75rem", borderBottom: "1px solid var(--line-strong)" }}>
-              {th(D.colName, "name")}{th(D.colCode, "code")}{th(D.colProgress, "progress")}{th(D.colResident, "resident")}{th(D.colDate, "date")}
-            </tr></thead>
-            <tbody>
-              {tableRows.map((r) => (
-                <tr key={r.id} style={{ borderBottom: "1px solid var(--line, #8884)" }}>
-                  <td data-label={D.colName} style={{ padding: "8px 10px" }}><Link href={`/app/projects/${r.id}`} style={{ color: "inherit" }}>{r.name}</Link></td>
-                  <td data-label={D.colCode} className="mono" style={{ padding: "8px 10px", fontSize: "0.75rem" }}>{r.code}</td>
-                  <td data-label={D.colProgress} style={{ padding: "8px 10px" }}>{r.progress}%</td>
-                  <td data-label={D.colResident} style={{ padding: "8px 10px" }}>{r.resident}</td>
-                  <td data-label={D.colDate} className="mono" style={{ padding: "8px 10px", fontSize: "0.75rem" }}>{formatDate(r.createdAt, lang as Lang)}</td>
+        {tableView === "archivadas" && (
+          <BackButton fallbackHref="/app" labels={{ label: t.nav.back, aria: t.nav.backAria }} />
+        )}
+        <header className="page-head">
+          <div className="page-head-copy">
+            <div className="kicker">{U.homeKicker}</div>
+            <div className="page-head-title">
+              <h1 className="h-xl">
+                {tableView === "activas" ? D.tableTitleActive : D.tableTitleArchived}
+              </h1>
+              <span className="page-count-pill">{tableRows.length}</span>
+            </div>
+          </div>
+          <div className="page-head-actions">
+            <SegmentedControl
+              items={viewSegments}
+              // Archivadas is neither view, so no segment is marked current there.
+              value={tableView === "activas" ? "table" : "archived"}
+              ariaLabel={U.viewSwitch}
+            />
+            {isAdmin && <HomeCreateSheet t={createSheetCopy} />}
+          </div>
+        </header>
+
+        {tableRows.length === 0 ? (
+          <EmptyState
+            icon={<Folder size={18} />}
+            title={D.empty}
+            hint={D.panelHint}
+            action={{ href: "/app", label: U.cardsView }}
+          />
+        ) : (
+          <div className="data-table-wrap">
+            <table className="dash-table">
+              <thead>
+                <tr>
+                  {renderHeader(D.colName, "name")}
+                  {renderHeader(D.colCode, "code")}
+                  {renderHeader(D.colProgress, "progress")}
+                  {renderHeader(D.colResident, "resident")}
+                  {renderHeader(D.colDate, "date")}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {tableRows.map((r) => (
+                  <tr key={r.id}>
+                    <td data-label={D.colName}>
+                      <Link
+                        href={`/app/projects/${r.id}`}
+                        className="font-semibold text-[var(--ink)] hover:text-[var(--accent-text)] no-underline"
+                      >
+                        {r.name}
+                      </Link>
+                    </td>
+                    <td data-label={D.colCode} className="mono text-[0.75rem] text-[var(--steel)]">
+                      {r.code}
+                    </td>
+                    <td data-label={D.colProgress} className="mono tabular font-semibold">
+                      {r.progress}%
+                    </td>
+                    <td data-label={D.colResident}>{r.resident}</td>
+                    <td data-label={D.colDate} className="mono text-[0.75rem] text-[var(--steel)]">
+                      {formatDate(r.createdAt, lang as Lang)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     );
   }
@@ -125,12 +252,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       where: { ...openReminderWhere(u), reminderDueAt: { lt: now } },
       select: { partida: { select: { projectId: true } } },
     }),
-    prisma.partida.findMany({ where: overduePartidaWhere(u, now), select: { projectId: true } }),
+    prisma.partida.findMany({
+      where: overduePartidaWhere(u, now),
+      select: { projectId: true },
+    }),
   ]);
-  const tally = (ids: string[]) => ids.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>());
-  const critical = tally(openRequests.filter((r) => r.severity === "CRITICAL").map((r) => r.projectId));
+  const tally = (ids: string[]) =>
+    ids.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>());
+  const critical = tally(
+    openRequests.filter((r) => r.severity === "CRITICAL").map((r) => r.projectId),
+  );
   const overdue = tally([
-    ...openRequests.filter((r) => r.severity !== "CRITICAL" && r.reminderDueAt && r.reminderDueAt < now).map((r) => r.projectId),
+    ...openRequests
+      .filter((r) => r.severity !== "CRITICAL" && r.reminderDueAt && r.reminderDueAt < now)
+      .map((r) => r.projectId),
     ...overdueReminders.map((r) => r.partida.projectId),
     ...overduePartidas.map((p) => p.projectId),
   ]);
@@ -150,14 +285,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       if (pa.registros[0]) authorIds.add(pa.registros[0].authorId);
     }
   }
-  const authors = authorIds.size > 0
-    ? await prisma.user.findMany({ where: { id: { in: [...authorIds] }, companyId: u.companyId }, select: { id: true, name: true } })
-    : [];
+  const authors =
+    authorIds.size > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: [...authorIds] }, companyId: u.companyId },
+          select: { id: true, name: true },
+        })
+      : [];
   const authorMap = new Map(authors.map((a) => [a.id, a.name]));
 
   const projectRows = projects.map((p) => {
     const pct = projectProgress(p.partidas);
-    // Find the most recent registro across all partidas.
     let latest: { serverCreatedAt: Date; authorId: string } | null = null;
     for (const pa of p.partidas) {
       const r = pa.registros[0];
@@ -176,7 +314,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         critical: critical.get(p.id) ?? 0,
         overdue: overdue.get(p.id) ?? 0,
         stale: stalePartidaCount(
-          p.partidas.map((pa) => ({ completedAt: pa.completedAt, lastActivityAt: pa.registros[0]?.serverCreatedAt ?? null })),
+          p.partidas.map((pa) => ({
+            completedAt: pa.completedAt,
+            lastActivityAt: pa.registros[0]?.serverCreatedAt ?? null,
+          })),
           now.getTime(),
         ),
       }),
@@ -191,112 +332,177 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       })
     : [];
 
+  const countPillText =
+    isAdmin && archived.length > 0
+      ? `${projectRows.length} ${D.tabActive.toLowerCase()} · ${archived.length} ${D.tabArchived.toLowerCase()}`
+      : `${projectRows.length} ${D.tabActive.toLowerCase()}`;
+
   return (
     <div className="reveal">
-      {/* Header */}
-      <div className="dash-header">
-        <div>
-          <div className="kicker">{D.kicker}</div>
-          <h1 className="h-lg" style={{ fontSize: "clamp(2rem, 4.5vw, 2.8rem)", margin: "6px 0 0" }}>{D.title}</h1>
+      <header className="page-head">
+        <div className="page-head-copy">
+          <div className="kicker">{U.homeKicker}</div>
+          <div className="page-head-title">
+            <h1 className="h-xl">{D.title}</h1>
+            <span className="page-count-pill">{countPillText}</span>
+          </div>
         </div>
-        {/* The one place the obras are counted: the stencil numeral is the
-            active count and the words beside it finish the sentence. */}
-        <span className="counter">
-          <span className="counter-stencil">{String(projectRows.length).padStart(2, "0")}</span>
-          <span>{D.tabActive.toLowerCase()} · {archived.length} {D.tabArchived.toLowerCase()}</span>
-        </span>
+        {isAdmin && (
+          <div className="page-head-actions">
+            <HomeCreateSheet t={createSheetCopy} />
+          </div>
+        )}
+      </header>
+
+      <div className="dash-toolbar">
+        <DashboardSearch
+          placeholder={D.search}
+          label={D.search}
+          noResults={U.noResults}
+          clearSearch={U.clearSearch}
+        />
+        <SegmentedControl
+          items={viewSegments}
+          value="cards"
+          ariaLabel={U.viewSwitch}
+        />
       </div>
 
-      {/* Dual-column layout */}
-      <div className="dash-layout">
-        {/* Left column: project explorer */}
-        <div>
-          <DashboardSearch placeholder={D.search} label={D.search} />
-          <div className="dash-table-link">
-            <Link href="/app?view=activas">{D.openTable}</Link>
-          </div>
+      <div id="dash-search-empty" />
 
-          {/* Active projects */}
-          <div className="repo-list" id="dash-active-list">
-            {projectRows.length === 0 && (
-              <div className="repo-list-empty">{D.empty}</div>
-            )}
-            {projectRows.map((p) => (
-              <div key={p.id} className="repo-card project-card" data-name={foldForSearch(p.name)}>
-                {/* The card link carries the project name as its text; the
-                    cover is decorative (empty alt) and falls back to a
-                    designed placeholder when missing or broken. */}
-                <Link href={`/app/projects/${p.id}`} className="project-card-link">
-                  <ProjectCover coverImageKey={p.coverImageKey} name={p.name} variant="card" />
-                  <div className="project-card-body">
-                    <div className="repo-title">{p.name}</div>
-                    <div className="repo-meta">
-                      <span>{p.partidas} {D.partidas}</span>
-                      <span className="sep">·</span>
-                      {/* The band (bottom edge) is the progress visualization
-                          now — a second track widget here would say it twice.
-                          The number stays as data in the meta voice. */}
-                      <span className="progress-label">{p.progress}%</span>
-                      {p.latestTime && (
-                        <>
-                          <span className="sep">·</span>
-                          <span>{D.lastBy} {p.latestAuthor} · {p.latestTime}</span>
-                        </>
-                      )}
-                      {!p.latestTime && (
-                        <>
-                          <span className="sep">·</span>
-                          <span>{D.noUpdates}</span>
-                        </>
-                      )}
-                    </div>
-                    {p.risk && (
-                      <div className={`project-risk is-${p.risk.kind}`}>
-                        <AlertCircle size={13} /> {riskText(p.risk)}
-                      </div>
+      {projectRows.length === 0 ? (
+        <EmptyState
+          icon={<Folder size={18} />}
+          title={D.empty}
+          hint={D.panelHint}
+          action={
+            isAdmin ? (
+              <HomeCreateSheet t={createSheetCopy} />
+            ) : (
+              { href: "/app/pending", label: t.pendingWork.navLabel }
+            )
+          }
+        />
+      ) : (
+        <div id="dash-active-list" className="project-grid">
+          {projectRows.map((p) => (
+            <article key={p.id} className="project-card" data-name={foldForSearch(p.name)}>
+              <Link href={`/app/projects/${p.id}`} className="project-card-link">
+                <ProjectCover coverImageKey={p.coverImageKey} name={p.name} variant="card" />
+                <div className="project-card-body">
+                  <div className="repo-title">{p.name}</div>
+                  <div className="repo-meta">
+                    <span>
+                      {p.partidas} {D.partidas}
+                    </span>
+                    <span className="sep">·</span>
+                    {p.latestTime ? (
+                      <span>
+                        {D.lastBy} {p.latestAuthor} · <span className="nowrap">{p.latestTime}</span>
+                      </span>
+                    ) : (
+                      <span>{D.noUpdates}</span>
                     )}
                   </div>
-                </Link>
-                {isOwner && (
-                  <div className="project-card-actions">
-                    <ArchiveButton projectId={p.id} name={p.name} t={{ archive: D.archive, title: D.archiveTitle, body: D.archiveBody, cancel: D.cancel }} />
+                  {p.risk && (
+                    <div className={`project-risk is-${p.risk.kind}`}>
+                      <AlertCircle size={13} />
+                      <span>{riskText(p.risk)}</span>
+                    </div>
+                  )}
+                  <div className="project-card-progress">
+                    <span className="project-card-pct">{p.progress}%</span>
                   </div>
-                )}
-                {/* Progress as paint on the card's bottom edge. */}
-                <span className="plate-band-track" aria-hidden="true" />
-                <span className={`plate-band${p.progress >= 100 ? " is-done" : ""}`} style={{ width: `${p.progress}%` }} aria-hidden="true" />
-              </div>
-            ))}
-          </div>
+                </div>
+              </Link>
 
-          {/* Archived section */}
-          {archived.length > 0 && (
-            <div style={{ marginTop: 24 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", marginBottom: 8 }}>
-                <div className="kicker">{D.archived}</div>
-                <Link href="/app?view=archivadas" className="dash-table-link">{D.openTableArchived}</Link>
+              {isOwner && (
+                <div className="project-card-menu">
+                  <OverflowMenu label={t.project.moreActions}>
+                    <ArchiveButton
+                      projectId={p.id}
+                      name={p.name}
+                      t={{
+                        archive: D.archive,
+                        title: D.archiveTitle,
+                        body: D.archiveBody,
+                        cancel: D.cancel,
+                      }}
+                    />
+                  </OverflowMenu>
+                </div>
+              )}
+
+              {/* The band sits inside its track, which rounds and clips it to the card's corners. */}
+              <span className="plate-band-track" aria-hidden="true">
+                <span
+                  className={`plate-band${p.progress >= 100 ? " is-done" : ""}`}
+                  style={{ width: `${p.progress}%` }}
+                />
+              </span>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {archived.length > 0 && (
+        <section id="dash-archived-section" className="mt-7">
+          <Disclosure title={D.archived} count={archived.length}>
+            <div className="border-t border-[var(--line)]">
+              <div className="flex items-center justify-end px-4 py-2.5 border-b border-[var(--line)]">
+                <Link href="/app?view=archivadas" className="btn btn-ghost btn-sm">
+                  {D.openTableArchived}
+                </Link>
               </div>
-              <div className="repo-list">
+              <div id="dash-archived-list">
                 {archived.map((p) => (
-                  <div key={p.id} className="repo-card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <div>
-                      <div className="repo-title">
-                        <span className="folder-icon" style={{ opacity: 0.4 }}><Folder size={14} /></span>
-                        <span style={{ color: "var(--ink-soft)" }}>{p.name}</span>
-                        <span className="state-badge is-archived">{t.project.statusArchived}</span>
-                      </div>
+                  <div
+                    key={p.id}
+                    className="archived-row"
+                    data-name={foldForSearch(p.name)}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                      <span className="text-[var(--steel)] opacity-70 inline-flex" aria-hidden="true">
+                        <Folder size={15} />
+                      </span>
+                      <Link
+                        href={`/app/projects/${p.id}`}
+                        className="font-semibold text-[var(--ink-soft)] hover:text-[var(--ink)] no-underline truncate"
+                      >
+                        {p.name}
+                      </Link>
+                      <span className="state-badge is-archived">
+                        {t.project.statusArchived}
+                      </span>
                     </div>
                     {isOwner && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <InlineActionForm action={restoreProjectForm} className="inline-confirm">
-                          <input type="hidden" name="projectId" value={p.id} />
-                          <SubmitButton className="btn btn-ghost" style={{ padding: "0.35rem 0.8rem", fontSize: "0.75rem" }}>
-                            {D.restore}
-                          </SubmitButton>
-                        </InlineActionForm>
+                      <div className="archived-row-actions">
+                        <ConfirmDialog
+                          action={restoreProjectForm}
+                          fields={{ projectId: p.id }}
+                          trigger={
+                            <>
+                              <RotateCw size={13} />
+                              <span>{D.restore}</span>
+                            </>
+                          }
+                          triggerClassName="btn btn-ghost btn-sm"
+                          title={`${D.restore}: ${p.name}`}
+                          body={D.restoreBody}
+                          confirmLabel={D.restore}
+                          cancelLabel={D.cancel}
+                        />
                         <PurgeProjectButton
                           projectId={p.id}
-                          t={{ purge: D.purge, purgeConfirm: D.purgeConfirm, yes: D.yes, no: D.no }}
+                          name={p.name}
+                          t={{
+                            purge: D.purge,
+                            purgeConfirm: D.purgeConfirm,
+                            yes: D.yes,
+                            no: D.no,
+                            cancel: D.cancel,
+                            confirmTypeLabel: D.newSite,
+                          }}
                         />
                       </div>
                     )}
@@ -304,49 +510,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 ))}
               </div>
             </div>
-          )}
-        </div>
-
-        {/* Right column: create panel */}
-        {isAdmin && (
-          <details className="panel-create" open={projectRows.length === 0}>
-            <summary className="panel-create-summary">
-              <span className="panel-create-icon" aria-hidden="true"><Plus size={17} /></span>
-              <span className="panel-create-copy">
-                <strong>{D.panelTitle}</strong>
-                <span>{D.panelHint}</span>
-              </span>
-              <span className="panel-create-toggle">
-                <span className="when-closed">{D.panelExpand}</span>
-                <span className="when-open">{D.panelCollapse}</span>
-                <span className="panel-create-chevron" aria-hidden="true">⌄</span>
-              </span>
-            </summary>
-            <InlineActionForm action={createProjectForm} className="panel-create-body">
-              <p className="panel-create-required">{D.requiredHint}</p>
-              <div className="form-group">
-                <label className="form-label" htmlFor="dash-name">{D.newSite} *</label>
-                <input id="dash-name" name="name" placeholder="Torre Piantini 05" required className="input" />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="dash-desc">{D.newSiteDesc}</label>
-                <input id="dash-desc" name="description" placeholder="Av. Winston Churchill, Ens. Naco" className="input" />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="dash-owner">{t.projectFields.owner} {t.common.optional}</label>
-                <input id="dash-owner" name="ownerName" placeholder={t.projectFields.ownerPlaceholder} className="input" />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="dash-cover">{D.cover}</label>
-                <FileField id="dash-cover" name="cover" accept="image/jpeg,image/png,image/webp" label={D.chooseCover} />
-              </div>
-              <SubmitButton className="btn btn-accent" style={{ width: "100%", marginTop: 4 }}>
-                {D.create} <span className="arrow">→</span>
-              </SubmitButton>
-            </InlineActionForm>
-          </details>
-        )}
-      </div>
+          </Disclosure>
+        </section>
+      )}
     </div>
   );
 }

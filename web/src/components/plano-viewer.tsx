@@ -1,9 +1,11 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { ArrowLeft } from "@/components/icons";
+import { AlertTriangle, ArrowLeft, ExternalLink, RotateCw, ZoomIn, ZoomOut } from "@/components/icons";
 import { shownPageCount, startPageRender } from "@/lib/planos/render";
 import { stepZoom } from "@/lib/planos/zoom";
+import { focusableIn } from "@/components/ui/focusable";
 
 type T = {
   back: string;
@@ -12,14 +14,29 @@ type T = {
   viewerLoading: string;
   viewerError: string;
   viewerTruncated: string;
+  fitWidth?: string;
+  pageOf?: string;
+  openOriginal?: string;
+  zoomHint?: string;
+  retry?: string;
 };
+
+const subscribe = () => () => {};
 
 /**
  * One sheet of the set. It keeps its place in the scroll at all times and
  * holds a canvas only while it is on or near the screen, so a long set costs
  * the memory of a few pages.
  */
-function PdfPage({ pdf, number, cssWidth, ratio, root, onError }: {
+function PdfPage({
+  pdf,
+  number,
+  cssWidth,
+  ratio,
+  root,
+  onError,
+  onVisible,
+}: {
   pdf: PDFDocumentProxy;
   number: number;
   cssWidth: number;
@@ -27,6 +44,7 @@ function PdfPage({ pdf, number, cssWidth, ratio, root, onError }: {
   ratio: number;
   root: HTMLDivElement;
   onError: () => void;
+  onVisible: (page: number) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
@@ -35,13 +53,23 @@ function PdfPage({ pdf, number, cssWidth, ratio, root, onError }: {
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const observer = new IntersectionObserver(
+    const renderObserver = new IntersectionObserver(
       (entries) => setNear(entries[entries.length - 1].isIntersecting),
       { root, rootMargin: "50% 0px" },
     );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [root]);
+    const activeObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries[entries.length - 1]?.isIntersecting) onVisible(number);
+      },
+      { root, threshold: 0.45 },
+    );
+    renderObserver.observe(node);
+    activeObserver.observe(node);
+    return () => {
+      renderObserver.disconnect();
+      activeObserver.disconnect();
+    };
+  }, [root, number, onVisible]);
 
   useEffect(() => {
     const node = ref.current;
@@ -60,11 +88,22 @@ function PdfPage({ pdf, number, cssWidth, ratio, root, onError }: {
     });
   }, [pdf, number, cssWidth, near, onError]);
 
-  return <div ref={ref} data-page={number} className="plano-page" style={{ width: cssWidth, height: cssWidth * ownRatio }} />;
+  return (
+    <div
+      ref={ref}
+      data-page={number}
+      className="plano-page"
+      style={{ width: cssWidth, height: cssWidth * ownRatio }}
+    />
+  );
 }
 
 export function PlanoViewer({
-  url, name, fileType, onClose, t,
+  url,
+  name,
+  fileType,
+  onClose,
+  t,
 }: {
   url: string;
   name: string;
@@ -72,19 +111,75 @@ export function PlanoViewer({
   onClose: () => void;
   t: T;
 }) {
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   const isPdf = fileType === "PDF";
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [hostWidth, setHostWidth] = useState(0);
   const [doc, setDoc] = useState<{ pdf: PDFDocumentProxy; ratio: number } | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
   const [failed, setFailed] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   const fail = useCallback(() => setFailed(true), []);
+  const handlePageVisible = useCallback((page: number) => setCurrentPage(page), []);
   const status = failed || (!isPdf && fileType !== "IMAGE") ? "error" : isPdf && !doc ? "loading" : "ready";
+
+  // Escape closes the studio overlay; lock body scroll so underlying gallery
+  // preserves its exact scroll position when returning.
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeBtnRef.current?.focus();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Yield Escape and Tab if CommandPalette sits above the viewer.
+      if (document.querySelector(".cmdk-layer")) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key === "Tab" && overlayRef.current) {
+        const nodes = focusableIn(overlayRef.current);
+        if (nodes.length === 0) return;
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        if (event.shiftKey) {
+          if (document.activeElement === first || !overlayRef.current.contains(document.activeElement)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !overlayRef.current.contains(document.activeElement)) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.body.style.overflow = prevOverflow;
+      opener?.focus();
+    };
+  }, []);
 
   // 100% is the sheet fitted to the viewer's width.
   useEffect(() => {
     if (!host) return;
-    const measure = () => setHostWidth(host.clientWidth);
+    const measure = () => {
+      const inner = Math.max(0, host.clientWidth - 40);
+      setHostWidth(inner || host.clientWidth);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(host);
@@ -97,6 +192,7 @@ export function PlanoViewer({
     let taskDestroy = () => {};
     setDoc(null);
     setFailed(false);
+    setCurrentPage(1);
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -126,48 +222,168 @@ export function PlanoViewer({
       cancelled = true;
       taskDestroy();
     };
-  }, [isPdf, url]);
+  }, [isPdf, url, retryKey]);
+
+  const handleRetry = () => {
+    setFailed(false);
+    setRetryKey((k) => k + 1);
+  };
 
   const cssWidth = Math.round(hostWidth * zoom);
   const total = doc?.pdf.numPages ?? 0;
   const shown = shownPageCount(total);
+  const pageCounter =
+    isPdf && shown > 0
+      ? (t.pageOf ?? "Página {current} de {total}")
+          .replace("{current}", String(Math.min(currentPage, shown)))
+          .replace("{total}", String(shown))
+      : null;
 
-  return (
-    <section className="plano-viewer" aria-label={name}>
-      <div className="plano-viewer-bar">
-        <button type="button" className="btn btn-ghost" onClick={onClose}>
-          <ArrowLeft size={14} /> {t.back}
-        </button>
-        <h2 className="plano-viewer-name">{name}</h2>
-        <div className="plano-viewer-zoom">
-          <button type="button" className="btn btn-ghost" onClick={() => setZoom((z) => stepZoom(z, "out"))} disabled={zoom <= 0.5}>
-            {t.zoomOut}
-          </button>
-          <span className="mono">{Math.round(zoom * 100)}%</span>
-          <button type="button" className="btn btn-ghost" onClick={() => setZoom((z) => stepZoom(z, "in"))} disabled={zoom >= 3}>
-            {t.zoomIn}
-          </button>
-        </div>
-      </div>
-      {status === "loading" && <p className="text-steel">{t.viewerLoading}</p>}
-      {status === "error" && <p role="alert" className="text-steel">{t.viewerError}</p>}
-      {status !== "error" && shown < total && (
-        <p role="status" className="text-steel">
-          {t.viewerTruncated.replace("{shown}", String(shown)).replace("{total}", String(total))}
-        </p>
-      )}
-      {status !== "error" && (
-        <div ref={setHost} className="plano-viewer-pages">
-          {isPdf ? (
-            host && doc && cssWidth > 0 && Array.from({ length: shown }, (_, i) => (
-              <PdfPage key={i + 1} pdf={doc.pdf} number={i + 1} cssWidth={cssWidth} ratio={doc.ratio} root={host} onError={fail} />
-            ))
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt={name} className="plano-viewer-image" style={{ width: `${Math.round(zoom * 100)}%` }} onError={fail} />
-          )}
-        </div>
-      )}
-    </section>
+  const content = (
+    <div
+      ref={overlayRef}
+      className="plano-viewer-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={name}
+    >
+      <section className="plano-viewer" aria-label={name}>
+        <header className="plano-viewer-bar">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <button ref={closeBtnRef} type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+              <ArrowLeft size={14} />
+              <span>{t.back}</span>
+            </button>
+            <h2 className="plano-viewer-name">{name}</h2>
+            {pageCounter && <span className="page-count-pill">{pageCounter}</span>}
+          </div>
+
+          <div className="plano-viewer-zoom">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setZoom(1)}
+              aria-pressed={zoom === 1}
+            >
+              {t.fitWidth ?? "Fit"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setZoom((z) => stepZoom(z, "out"))}
+              disabled={zoom <= 0.5}
+              aria-label={t.zoomOut}
+              title={t.zoomOut}
+            >
+              <ZoomOut size={15} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm mono tabular"
+              onClick={() => setZoom(1)}
+              title={t.fitWidth ?? "100%"}
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setZoom((z) => stepZoom(z, "in"))}
+              disabled={zoom >= 3}
+              aria-label={t.zoomIn}
+              title={t.zoomIn}
+            >
+              <ZoomIn size={15} />
+            </button>
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-ghost btn-sm no-underline"
+            >
+              <ExternalLink size={14} />
+              <span>{t.openOriginal ?? "Abrir original"}</span>
+            </a>
+          </div>
+        </header>
+
+        {status === "loading" && (
+          <div className="px-5 py-3 text-sm text-[var(--steel)] bg-[var(--paper-2)] border-b border-[var(--line)]">
+            {t.viewerLoading}
+          </div>
+        )}
+
+        {status !== "error" && shown < total && (
+          <p role="status" className="m-0 px-5 py-2 text-xs font-mono text-[var(--steel)] bg-[var(--paper-2)] border-b border-[var(--line)]">
+            {t.viewerTruncated.replace("{shown}", String(shown)).replace("{total}", String(total))}
+          </p>
+        )}
+
+        {status === "error" ? (
+          <div className="flex-1 grid place-items-center p-8 bg-[var(--paper-3)]">
+            <div role="alert" className="empty-state max-w-md bg-[var(--paper-2)]">
+              <div className="empty-state-icon" aria-hidden="true">
+                <AlertTriangle size={20} />
+              </div>
+              <p className="empty-state-title">{t.viewerError}</p>
+              <div className="empty-state-action flex flex-wrap gap-2">
+                <button type="button" className="btn btn-accent btn-sm" onClick={handleRetry}>
+                  <RotateCw size={14} />
+                  <span>{t.retry ?? "Reintentar"}</span>
+                </button>
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-ghost btn-sm no-underline"
+                >
+                  <ExternalLink size={14} />
+                  <span>{t.openOriginal ?? "Abrir original"}</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div ref={setHost} className="plano-viewer-pages">
+            {isPdf ? (
+              host &&
+              doc &&
+              cssWidth > 0 &&
+              Array.from({ length: shown }, (_, i) => (
+                <PdfPage
+                  key={`${retryKey}-${i + 1}`}
+                  pdf={doc.pdf}
+                  number={i + 1}
+                  cssWidth={cssWidth}
+                  ratio={doc.ratio}
+                  root={host}
+                  onError={fail}
+                  onVisible={handlePageVisible}
+                />
+              ))
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={retryKey}
+                src={url}
+                alt={name}
+                className="plano-viewer-image"
+                style={{ width: `${Math.round(zoom * 100)}%` }}
+                onError={fail}
+              />
+            )}
+          </div>
+        )}
+
+        {t.zoomHint && (
+          <footer className="px-5 py-2 text-xs font-mono text-[var(--steel)] bg-[var(--paper-2)] border-t border-[var(--line)]">
+            {t.zoomHint}
+          </footer>
+        )}
+      </section>
+    </div>
   );
+
+  if (!mounted) return content;
+  return createPortal(content, document.getElementById("sheet-root") ?? document.body);
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Clock } from "@/components/icons";
 import { updatedAgoLabel } from "@/lib/analytics/freshness";
 
 // When this browser first showed each server render. Counting from here, not
@@ -17,5 +18,10 @@ export function UpdatedAgo({ generatedAt, justNow, minutes }: { generatedAt: num
     const timer = window.setInterval(tick, 15_000);
     return () => window.clearInterval(timer);
   }, [generatedAt, justNow, minutes]);
-  return <p className="analitica-updated">{label}</p>;
+  return (
+    <p className="analitica-updated">
+      <Clock size={13} />
+      <span>{label}</span>
+    </p>
+  );
 }

@@ -1,9 +1,13 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getDict } from "@/i18n/server";
 import { isValidRegistrationCode } from "@/lib/project/registration-code";
 import { registrationQrDataUrl } from "@/lib/project/qr";
 import { formatTimestamp } from "@/lib/format/datetime";
 import type { Lang } from "@/i18n/dictionaries";
+import { AuthShell } from "@/components/auth-shell";
+import { CopyTextButton } from "@/components/copy-text-button";
+import { AlertTriangle, CheckCircle, Download } from "@/components/icons";
 
 // PUBLIC certificate page — proves a registration code belongs to a real obra.
 // Leaks nothing beyond obra name, company name and registration date.
@@ -19,32 +23,85 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
       })
     : null;
 
+  const qrDataUrl = project ? await registrationQrDataUrl(code, 160) : null;
+
   return (
-    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
-      <div className="card" style={{ maxWidth: 420, width: "100%", padding: 28, textAlign: "center" }}>
-        <div className="kicker">Raphel</div>
-        <h1 className="h-md" style={{ margin: "6px 0 18px" }}>{V.title}</h1>
-        {project ? (
+    <AuthShell lang={lang} blackBox={t.common.blackBox} wide>
+      <div className="auth-card-body">
+        <div className="auth-kicker">
+          <span className="auth-kicker-dot" aria-hidden="true" />
+          <span>Raphel</span>
+        </div>
+        <h1 className="auth-title">{V.title}</h1>
+
+        {project && qrDataUrl ? (
           <>
-            <span className="state-badge is-active" style={{ marginBottom: 14 }}>{V.valid}</span>
-            <div className="mono" style={{ fontSize: "1.05rem", letterSpacing: "0.12em", margin: "10px 0 18px" }}>{code}</div>
-            <div className="form-label">{V.obra}</div>
-            <div style={{ fontSize: "1rem", marginBottom: 10 }}>{project.name}</div>
-            <div className="form-label">{V.company}</div>
-            <div style={{ fontSize: "0.95rem", marginBottom: 10 }}>{project.company.name}</div>
-            <div className="form-label">{V.validSince}</div>
-            <div style={{ fontSize: "0.9rem", marginBottom: 16 }}>{formatTimestamp(project.createdAt, lang as Lang)}</div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={await registrationQrDataUrl(code, 160)} alt={code} style={{ width: 160, height: 160, margin: "0 auto" }} />
-            <p className="mono text-steel" style={{ fontSize: "0.75rem", marginTop: 14 }}>{V.tagline}</p>
+            <div className="verify-badge is-valid mt-3">
+              <CheckCircle size={14} />
+              <span>{V.valid}</span>
+            </div>
+
+            <div className="mono text-lg font-bold tracking-widest text-[var(--ink)] break-all">
+              {code}
+            </div>
+
+            <dl className="verify-dl">
+              <div className="verify-dl-row">
+                <dt>{V.obra}</dt>
+                <dd>{project.name}</dd>
+              </div>
+              <div className="verify-dl-row">
+                <dt>{V.company}</dt>
+                <dd>{project.company.name}</dd>
+              </div>
+              <div className="verify-dl-row">
+                <dt>{V.validSince}</dt>
+                <dd>{formatTimestamp(project.createdAt, lang as Lang)}</dd>
+              </div>
+            </dl>
+
+            <div className="flex justify-center">
+              <div className="verify-qr-plate">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={qrDataUrl} alt={code} />
+              </div>
+            </div>
+
+            <p className="text-xs leading-relaxed text-[var(--steel)] text-center">
+              {V.tagline}
+            </p>
+
+            <div className="verify-actions">
+              <CopyTextButton
+                text={code}
+                label={t.ui.copyCode}
+                copiedLabel={t.ui.copied}
+                className="btn btn-ghost flex-1"
+              />
+              <a
+                href={qrDataUrl}
+                download={`raphel-${code}.png`}
+                className="btn btn-ghost flex-1"
+              >
+                <Download size={15} />
+                <span>{t.ui.downloadQr}</span>
+              </a>
+            </div>
           </>
         ) : (
           <>
-            <span className="state-badge is-archived" style={{ marginBottom: 14 }}>{V.invalid}</span>
-            <p style={{ fontSize: "0.9rem" }}>{V.invalidBody}</p>
+            <div className="verify-badge is-invalid mt-3">
+              <AlertTriangle size={14} />
+              <span>{V.invalid}</span>
+            </div>
+            <p className="auth-lead">{V.invalidBody}</p>
           </>
         )}
       </div>
-    </main>
+
+      <div className="auth-card-foot">
+        <Link href="/">{t.ui.goToHome}</Link>
+      </div>
+    </AuthShell>
   );
 }

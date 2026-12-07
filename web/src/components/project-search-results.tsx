@@ -13,9 +13,9 @@ type T = { searchResults: string; searchNoResults: string; searchInPartidas: str
 export function ProjectSearchResultsPanel({ projectId, results, t }: { projectId: string; results: SearchResultsView; t: T }) {
   const empty = !results.partidas.length && !results.registros.length && !results.documentos.length && !results.cambios.length;
   return (
-    <div className="card" style={{ padding: 14, marginTop: 12 }}>
-      <div className="kicker" style={{ marginBottom: 8 }}>{t.searchResults}</div>
-      {empty && <p className="mono text-steel" style={{ fontSize: "0.78rem", margin: 0 }}>{t.searchNoResults}</p>}
+    <div className="card p-4 mt-3">
+      <div className="kicker mb-2.5">{t.searchResults}</div>
+      {empty && <p className="mono text-steel text-xs m-0">{t.searchNoResults}</p>}
       {results.partidas.length > 0 && (
         <Group label={t.searchInPartidas}>
           {results.partidas.map((p) => (
@@ -52,9 +52,9 @@ export function ProjectSearchResultsPanel({ projectId, results, t }: { projectId
 
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ marginBottom: 10 }}>
-      <div className="form-label" style={{ marginBottom: 4 }}>{label}</div>
-      <div style={{ display: "grid", gap: 4 }}>{children}</div>
+    <div className="mb-3 last:mb-0">
+      <div className="form-label mb-1">{label}</div>
+      <div className="grid gap-1">{children}</div>
     </div>
   );
 }
