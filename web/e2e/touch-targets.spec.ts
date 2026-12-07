@@ -1,11 +1,10 @@
 import type { Locator } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { OBRA, follow, startsWith } from "./helpers/partida";
-import { assertLocalDatabase } from "./setup/carga-load";
+import { CONCLUDED_PARTIDA, ensureCocinaFixture } from "./helpers/cocina-fixture";
 
 // R-21: the controls the critique named are at least 44x44 on a phone.
 // "Marcar leída" is now the row's Hecho button, plus Marcar leídas once a row
@@ -13,39 +12,8 @@ import { assertLocalDatabase } from "./setup/carga-load";
 
 const langs: Lang[] = ["es", "en"];
 
-const prisma = new PrismaClient();
-test.afterAll(() => prisma.$disconnect());
-const CONCLUDED = "R-21 partida concluida";
-
-/** The Reabrir/Editar/Firmar targets need a concluded, still unsigned partida
- * in Cocina. A fresh database (CI) has none, so make one once and keep it, like
- * the fixture. On a reused local database it may have been reopened or signed
- * since: conclude it again from now. Signatures are append-only and are never
- * removed; a signature older than the conclusion no longer counts (the same
- * rule as Pendientes). */
-async function ensureConcludedPartida() {
-  assertLocalDatabase();
-  const segment = await prisma.segment.findFirst({
-    where: { name: "Cocina", project: { name: OBRA } },
-    select: { id: true, projectId: true },
-  });
-  if (!segment) throw new Error(`Run the @setup fixture first: no Cocina block in ${OBRA}.`);
-  const existing = await prisma.partida.findFirst({
-    where: { segmentId: segment.id, name: CONCLUDED, deletedAt: null },
-    select: { id: true, completedAt: true, signatures: { select: { signedAt: true } } },
-  });
-  if (!existing) {
-    await prisma.partida.create({
-      data: { projectId: segment.projectId, segmentId: segment.id, name: CONCLUDED, progressPct: 100, completedAt: new Date() },
-    });
-    return;
-  }
-  const done = existing.completedAt;
-  const signed = done !== null && existing.signatures.some((s) => s.signedAt >= done);
-  if (done === null || signed) {
-    await prisma.partida.update({ where: { id: existing.id }, data: { progressPct: 100, completedAt: new Date(Date.now() + 1000) } });
-  }
-}
+test.beforeAll(ensureCocinaFixture);
+const CONCLUDED = CONCLUDED_PARTIDA;
 
 async function expectTarget(locator: Locator, name: string) {
   await expect(locator, name).toBeVisible();
@@ -80,7 +48,6 @@ for (const lang of langs) {
       await page.setViewportSize({ width, height: phone ? 844 : 900 });
       await setLang(page, lang);
       await setTheme(page, theme);
-      await ensureConcludedPartida();
       await loginAs(page, "admin");
 
       await page.goto("/app");

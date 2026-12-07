@@ -140,7 +140,9 @@ export function PartidaCardGrid({
                 className="partida-group-title kicker"
                 onClick={(e) => {
                   e.preventDefault();
-                  setUserOpen(!concludedOpen);
+                  // While a search or the open partida holds the group open, the click
+                  // changes nothing: it must not flip the choice kept for afterwards.
+                  if (!forcedOpen) setUserOpen(!userOpen);
                 }}
               >
                 {label}

@@ -2,7 +2,10 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
+import { ensureCocinaFixture } from "./helpers/cocina-fixture";
 import { OBRA, follow, startsWith } from "./helpers/partida";
+
+test.beforeAll(ensureCocinaFixture);
 
 // The bloque lists its partidas by status: En curso, No iniciadas, then a
 // collapsed Concluidas. A search opens Concluidas so its matches never hide.
@@ -51,7 +54,11 @@ for (const lang of ["es", "en"] as Lang[]) {
     // A search opens it, even right after a close.
     await page.getByPlaceholder(t.project.searchPartidas).fill("a");
     await expect(concluded).toHaveAttribute("open", "");
-    // The summary carries a visible disclosure marker (not display:flex).
     expect(await concluded.locator("summary").evaluate((el) => getComputedStyle(el).display)).toBe("list-item");
+    // Clicking while the search holds it open changes nothing, and clearing returns the user's choice (closed).
+    await concluded.locator("summary").click();
+    await expect(concluded).toHaveAttribute("open", "");
+    await page.getByPlaceholder(t.project.searchPartidas).fill("");
+    await expect(concluded).not.toHaveAttribute("open", "");
   });
 }

@@ -443,7 +443,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #171412; }
 .raphel-app .panel-actions > .overflow-menu { margin-inline-start: auto; }
 /* Menu items look alike: Concluir, Reabrir and the Editar disclosure share one size. */
 .raphel-app .overflow-panel .partida-detail-action,
-.raphel-app .overflow-panel .inline-edit summary.partida-detail-action { min-height: 44px; font-size: 0.75rem; letter-spacing: 0; }
+.raphel-app .overflow-panel .inline-edit summary.partida-detail-action { min-height: 44px; font-size: 0.75rem; letter-spacing: 0; padding: 0.72rem 1.2rem; }
 .raphel-app .panel-signatures .btn { align-self: flex-start; }
 @media (pointer: coarse) {
   .raphel-app .overflow-panel .icon-action,

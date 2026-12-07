@@ -26,6 +26,9 @@ export function OverflowMenu({ label, children, closeOnSubmit = false }: {
       // A dialog opened from the menu closes itself first.
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (root.current?.querySelector("dialog[open]")) return;
+      // A sheet opened after this menu (and not holding it) owns this Escape.
+      const sheet = document.querySelector(".sheet-panel");
+      if (sheet && !sheet.contains(root.current)) return;
       // Claim the press so an enclosing sheet's own Escape handler leaves it alone.
       event.preventDefault();
       setOpen(false);

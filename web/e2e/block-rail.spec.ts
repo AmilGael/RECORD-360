@@ -1,28 +1,15 @@
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
-import { PrismaClient } from "@prisma/client";
 import { OBRA, startsWith } from "./helpers/partida";
-import { assertLocalDatabase } from "./setup/carga-load";
+import { ensureCocinaFixture } from "./helpers/cocina-fixture";
 import { assertNoHorizontalOverflow } from "./helpers/watch";
 import { dictionaries } from "../src/i18n/dictionaries";
 
 // R-08: in a bloque, the cards stop repeating its name and the Cuaderno sits
 // beside the grid on a wide screen, or one jump away on a phone.
 
-const prisma = new PrismaClient();
-test.afterAll(() => prisma.$disconnect());
-
-/** Cocina must be a long bloque (rows) whatever the database held before: top it up to 13 partidas. */
-async function ensureLongCocina() {
-  assertLocalDatabase();
-  const segment = await prisma.segment.findFirst({ where: { name: "Cocina", project: { name: OBRA } }, select: { id: true, projectId: true } });
-  if (!segment) throw new Error(`Run the @setup fixture first: no Cocina block in ${OBRA}.`);
-  const have = await prisma.partida.count({ where: { segmentId: segment.id, deletedAt: null } });
-  for (let i = have; i < 13; i++) {
-    await prisma.partida.create({ data: { projectId: segment.projectId, segmentId: segment.id, name: `R-08 fila ${i}`, progressPct: 10 } });
-  }
-}
+test.beforeAll(ensureCocinaFixture);
 
 for (const lang of ["es", "en"] as const) {
   for (const theme of ["dark", "light"] as const) {
@@ -33,7 +20,6 @@ for (const lang of ["es", "en"] as const) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await setLang(page, lang);
       await setTheme(page, theme);
-      await ensureLongCocina();
       await loginAs(page, "admin");
       await page.goto("/app");
       const obra = page.getByRole("link", { name: startsWith(OBRA) }).first();

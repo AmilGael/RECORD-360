@@ -231,6 +231,27 @@ for (const lang of langs) {
     await expect(progressInput).toBeVisible();
   });
 
+  test(`concluding moves the row into the collapsed Concluidas group; closing the sheet keeps focus off the page (${lang})`, async ({ page }) => {
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, t);
+    const name = `Foco concluir ${lang} ${Date.now()}`;
+    await createPartidaInWorkspace(page, t, name);
+    await selectPartida(page, name);
+    const open = sheet(page, name);
+    await openPanelMenu(open, t);
+    await open.getByRole("button", { name: t.lifecycle.concludePartida }).click();
+    await expect(page.getByText(`${t.lifecycle.concluded} · 100%`)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(open).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName ?? "BODY")).not.toBe("BODY");
+    const focus = await page.evaluate(() => ({
+      summary: document.activeElement?.matches("details.partida-group > summary") ?? false,
+      row: document.activeElement?.hasAttribute("data-partida-id") ?? false,
+    }));
+    expect(focus.summary || focus.row, "focus is on the Concluidas summary or the row").toBe(true);
+  });
+
   test(`moving the open partida to another bloque closes its sheet and clears ?p= (${lang})`, async ({ page }) => {
     await prepare(page, lang);
     await loginAs(page, "admin");

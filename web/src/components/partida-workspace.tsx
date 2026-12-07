@@ -177,12 +177,19 @@ export function PartidaWorkspace({
     const id = window.setTimeout(() => {
       const active = document.activeElement;
       if (active && active !== document.body) return;
-      const target =
-        document.querySelector<HTMLElement>(`[data-partida-id="${CSS.escape(was)}"]`)
-        ?? document.querySelector<HTMLElement>("details.partida-group > summary")
-        ?? document.querySelector<HTMLElement>(".partida-card-btn");
-      if (target && target.offsetParent !== null) target.focus();
-      else document.querySelector<HTMLElement>("details.partida-group > summary")?.focus();
+      const summary = () => document.querySelector<HTMLElement>("details.partida-group > summary");
+      // A button inside a closed <details> still has an offsetParent, and focus()
+      // on it does nothing, so judge by the details and confirm the focus landed.
+      const tryFocus = (el: HTMLElement | null | undefined) => {
+        if (!el || el.closest("details:not([open])")) return false;
+        el.focus();
+        return document.activeElement === el;
+      };
+      if (tryFocus(document.querySelector<HTMLElement>(`[data-partida-id="${CSS.escape(was)}"]`))) return;
+      // The group's own summary is always focusable, open or closed.
+      const group = summary();
+      if (group) group.focus();
+      else tryFocus(document.querySelector<HTMLElement>(".partida-card-btn"));
     }, 50);
     return () => window.clearTimeout(id);
   }, [selectedId]);
