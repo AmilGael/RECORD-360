@@ -6,6 +6,7 @@ import { DeleteSegmentButton } from "@/components/delete-segment-button";
 import { BloqueLabel } from "@/components/bloque-label";
 import { EmptyState } from "@/components/empty-state";
 import { NewBloqueSheet } from "@/components/new-record-sheets";
+import { OverflowMenu } from "@/components/overflow-menu";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 
 export type BloqueCard = { id: string; name: string; progress: number; count: number; deletable: boolean; closedAt: Date | string | null };
@@ -13,7 +14,7 @@ export type BloqueCard = { id: string; name: string; progress: number; count: nu
 type T = {
   bloquesTitle: string; bloqueCard: string; openBloque: string; ungrouped: string;
   newSegment: string; addSegment: string; deleteBloque: string; deleteBloqueConfirm: string; yes: string; no: string;
-  blockClosed: string; closeBlock: string; reopenBlock: string;
+  blockClosed: string; closeBlock: string; reopenBlock: string; moreActions: string;
   newBloque: string; add: string; close: string;
   emptyBlocks: string; emptyBlocksHint: string; emptyBlocksView: string;
   emptyBlocksViewerHint: string; emptyBlocksOther: string;
@@ -47,7 +48,7 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
         {bloques.map((b) => {
           const isClosed = Boolean(b.closedAt);
           return (
-          <div key={b.id} className="card" style={{ padding: 14 }}>
+          <div key={b.id} className="card bloque-card">
             <Link href={`/app/projects/${projectId}?block=${b.id}`} style={{ textDecoration: "none", color: "inherit" }}>
               <div style={{ marginBottom: 8 }}>
                 <BloqueLabel name={b.name} closed={isClosed} closedLabel={t.blockClosed} />
@@ -59,24 +60,26 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
                 <div className={`progress-fill${b.progress >= 100 ? " is-done" : ""}`} style={{ width: `${b.progress}%` }} />
               </div>
             </Link>
-            {/* Opening is the card's action; closing is admin upkeep and stays quiet. */}
+            {/* Opening is the card's action; closing and deleting are admin upkeep, one menu away. */}
             <div className="bloque-card-actions">
               <Link href={`/app/projects/${projectId}?block=${b.id}`} className="btn btn-ghost bloque-open">
                 {t.openBloque}
               </Link>
-              <div>
-                {canEdit && (
-                  <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
-                    <input type="hidden" name="segmentId" value={b.id} />
-                    <SubmitButton className="icon-action">
-                      {isClosed ? t.reopenBlock : t.closeBlock}
-                    </SubmitButton>
-                  </InlineActionForm>
-                )}
-                {isOwner && b.deletable && (
-                  <DeleteSegmentButton segmentId={b.id} t={{ deleteBloque: t.deleteBloque, deleteBloqueConfirm: t.deleteBloqueConfirm, yes: t.yes, no: t.no }} />
-                )}
-              </div>
+              {(canEdit || (isOwner && b.deletable)) && (
+                <OverflowMenu label={t.moreActions}>
+                  {canEdit && (
+                    <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
+                      <input type="hidden" name="segmentId" value={b.id} />
+                      <SubmitButton className="icon-action bloque-menu-item">
+                        {isClosed ? t.reopenBlock : t.closeBlock}
+                      </SubmitButton>
+                    </InlineActionForm>
+                  )}
+                  {isOwner && b.deletable && (
+                    <DeleteSegmentButton segmentId={b.id} t={{ deleteBloque: t.deleteBloque, deleteBloqueConfirm: t.deleteBloqueConfirm, yes: t.yes, no: t.no }} />
+                  )}
+                </OverflowMenu>
+              )}
             </div>
           </div>
           );

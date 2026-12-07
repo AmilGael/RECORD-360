@@ -47,24 +47,75 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]] as const) {
       const projectId = own.project.id;
       const segment = await prisma.segment.create({ data: { projectId, name: "Torre" } });
       const partida = await prisma.partida.create({ data: { projectId, segmentId: segment.id, name: "Losa" } });
+      const closedSegment = await prisma.segment.create({ data: { projectId, name: "Cerrada", closedAt: new Date() } });
       const fresh = await prisma.partida.create({ data: { projectId, segmentId: segment.id, name: "Muro" } });
       await prisma.registro.create({
         data: { partidaId: partida.id, authorId: own.user.id, text: "Vaciado", prevHash: "0".repeat(64), hash: "f".repeat(64), serverCreatedAt: new Date() },
       });
       await own.login(page, lang);
 
-      // Block cards: opening is the bordered action, closing is the quiet one.
+      // Block cards: opening is the bordered action, the admin actions live in Más acciones.
       await settle(`/app/projects/${projectId}`);
       const card = page.locator(".card").filter({ hasText: "Torre" });
       const open = card.getByRole("link", { name: t.project.openBloque, exact: true });
-      const close = card.getByRole("button", { name: t.lifecycle.closeBlock, exact: true });
+      const menu = card.getByRole("button", { name: t.project.moreActions, exact: true });
       expect.soft(await border(open), "open block is a button").toBeGreaterThan(0);
-      expect.soft(await border(close), "close block is quiet").toBe(0);
       if (phone) {
-        for (const control of [open, close]) expect.soft((await box(control)).height).toBeGreaterThanOrEqual(43.99);
+        for (const control of [open, menu]) expect.soft((await box(control)).height).toBeGreaterThanOrEqual(43.99);
       }
+      const o = await box(open), m = await box(menu);
+      expect.soft(Math.abs(o.y + o.height / 2 - (m.y + m.height / 2)), "Ver bloque and menu share a line").toBeLessThanOrEqual(1);
+      // Every footer sits inside its card and the first row lines up.
+      const cards = page.locator(".bloque-card");
+      const firstRow: number[] = [];
+      for (let i = 0; i < await cards.count(); i += 1) {
+        const c = await box(cards.nth(i)), f = await box(cards.nth(i).locator(".bloque-card-actions"));
+        expect.soft(f.y + f.height, "footer inside card").toBeLessThanOrEqual(c.y + c.height + 0.5);
+        expect.soft(f.x + f.width, "footer inside card width").toBeLessThanOrEqual(c.x + c.width + 0.5);
+        if (Math.abs(c.y - (await box(cards.first())).y) < 1) firstRow.push((await box(cards.nth(i).locator(".bloque-open"))).y);
+      }
+      expect.soft(Math.max(...firstRow) - Math.min(...firstRow), "Ver bloque y across first row").toBeLessThanOrEqual(1);
       await assertNoHorizontalOverflow(page, "block cards");
       await shot(card, "block-card");
+
+      // The menu holds Cerrar and Borrar and stays inside the screen.
+      await menu.click();
+      await expect(card.getByRole("button", { name: t.lifecycle.closeBlock, exact: true })).toBeVisible();
+      await expect(card.getByRole("button", { name: t.project.deleteBloque })).toHaveCount(0);
+      const panel = await box(card.locator(".overflow-panel"));
+      expect.soft(panel.x, "panel inside left edge").toBeGreaterThanOrEqual(0);
+      expect.soft(panel.x + panel.width, "panel inside right edge").toBeLessThanOrEqual(width);
+      await assertNoHorizontalOverflow(page, "block card menu");
+      await shot(page, "block-card-menu");
+
+      // A closed bloque: Reabrir and Borrar in the menu, still inside the screen.
+      await page.keyboard.press("Escape");
+      const closedCard = page.locator(".bloque-card").filter({ hasText: closedSegment.name });
+      await closedCard.getByRole("button", { name: t.project.moreActions, exact: true }).click();
+      await expect(closedCard.getByRole("button", { name: t.lifecycle.reopenBlock, exact: true })).toBeVisible();
+      await closedCard.getByRole("button", { name: t.project.deleteBloque }).click();
+      await expect(closedCard.getByRole("button", { name: t.project.yes, exact: true })).toBeVisible();
+      await shot(page, "block-card-confirm");
+      const closedPanel = await box(closedCard.locator(".overflow-panel"));
+      expect.soft(closedPanel.x).toBeGreaterThanOrEqual(0);
+      expect.soft(closedPanel.x + closedPanel.width).toBeLessThanOrEqual(width);
+
+      // Cuaderno header: meter and menu are centred on one line.
+      await settle(`/app/projects/${projectId}?block=${segment.id}`);
+      const meter = await box(page.locator(".space-meter"));
+      const trigger = await box(page.locator(".space-head-side").getByRole("button", { name: t.project.moreActions, exact: true }));
+      expect.soft(Math.abs(meter.y + meter.height / 2 - (trigger.y + trigger.height / 2)), "meter and menu centred").toBeLessThanOrEqual(1);
+      await shot(page.locator(".space-head"), "cuaderno-head");
+
+      // Bloque title row: Renombrar is a button as tall as Nueva partida, on the same line.
+      const rename = await box(page.locator(".partida-grid-actions summary"));
+      const create = await box(page.getByRole("button", { name: t.project.newPartidaButton, exact: true }));
+      expect.soft(Math.abs(rename.height - create.height), "Renombrar and Nueva partida heights").toBeLessThanOrEqual(1);
+      expect.soft(Math.abs(rename.y - create.y), "Renombrar and Nueva partida line").toBeLessThanOrEqual(1);
+      await page.locator(".partida-grid-actions summary").click();
+      await expect(page.locator(".partida-grid-actions form input[name=name]")).toBeVisible();
+      await assertNoHorizontalOverflow(page, "rename open");
+      await shot(page, "rename-open");
 
       // A partida nobody started still shows its state as a badge.
       await settle(`/app/projects/${projectId}?block=${segment.id}`);

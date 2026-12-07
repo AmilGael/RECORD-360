@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang } from "./helpers/prefs";
@@ -16,6 +16,12 @@ async function obraPath(page: Page): Promise<string> {
   await page.goto("/app");
   await follow(page, startsWith(OBRA));
   return new URL(page.url()).pathname;
+}
+
+/** The bloque card keeps Cerrar, Reabrir and Borrar in its Más acciones menu. */
+async function openMenu(card: Locator, dict: T) {
+  const trigger = card.getByRole("button", { name: dict.project.moreActions, exact: true });
+  if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
 }
 
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name });
@@ -100,6 +106,7 @@ for (const lang of langs) {
     try {
       // Close it, then its workspace keeps the existing no-create message.
       const closed = actionAnswer(page);
+      await openMenu(card, t);
       await card.getByRole("button", { name: t.lifecycle.closeBlock }).click();
       expect((await closed).status()).toBe(200);
       await expect(card.getByText(t.lifecycle.blockClosed)).toBeVisible();
@@ -109,12 +116,14 @@ for (const lang of langs) {
     } finally {
       await page.goto(base);
       await page.waitForLoadState("networkidle");
+      await openMenu(card, t);
       const reopen = card.getByRole("button", { name: t.lifecycle.reopenBlock });
       if (await reopen.count()) {
         const reopened = actionAnswer(page);
         await reopen.click();
         await reopened;
       }
+      await openMenu(card, t);
       await card.getByRole("button", { name: t.project.deleteBloque }).click();
       await card.getByRole("button", { name: t.project.yes, exact: true }).click();
       await expect(page.locator(".card").filter({ hasText: name })).toHaveCount(0, { timeout: 20_000 });
@@ -149,6 +158,7 @@ for (const lang of langs) {
       await other.waitForLoadState("networkidle");
       const otherCard = other.locator(".card").filter({ hasText: name });
       const closed = actionAnswer(other);
+      await openMenu(otherCard, t);
       await otherCard.getByRole("button", { name: t.lifecycle.closeBlock }).click();
       expect((await closed).status()).toBe(200);
       await other.close();
@@ -163,12 +173,14 @@ for (const lang of langs) {
     } finally {
       await page.goto(base);
       await page.waitForLoadState("networkidle");
+      await openMenu(card, t);
       const reopen = card.getByRole("button", { name: t.lifecycle.reopenBlock });
       if (await reopen.count()) {
         const reopened = actionAnswer(page);
         await reopen.click();
         await reopened;
       }
+      await openMenu(card, t);
       await card.getByRole("button", { name: t.project.deleteBloque }).click();
       await card.getByRole("button", { name: t.project.yes, exact: true }).click();
       await expect(page.locator(".card").filter({ hasText: name })).toHaveCount(0, { timeout: 20_000 });

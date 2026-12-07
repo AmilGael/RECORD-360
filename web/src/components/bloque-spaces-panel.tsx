@@ -7,6 +7,7 @@ import { PlanosUpload } from "@/components/planos-upload";
 import { SubmitButton } from "@/components/submit-button";
 import { resolveReminderForm } from "@/app/actions/reminders";
 import { closeSegmentForm, reopenSegmentForm } from "@/app/actions/lifecycle";
+import { OverflowMenu } from "@/components/overflow-menu";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { spaceHref, type PreservedParams } from "@/lib/project/space-links";
 import { SealChip } from "@/components/seal-chip";
@@ -72,7 +73,7 @@ export function BloqueSpacesPanel({
   lang: Lang;
   t: {
     emptyDocs: string; upload: string; file: string; choose: string; fileRequired: string; uploadByKind: Record<DocumentKind, string>; title: string; error: string; uploadedBy: string; view: string; resolve: string;
-    blockClosed: string; closeBlock: string; reopenBlock: string;
+    blockClosed: string; closeBlock: string; reopenBlock: string; moreActions: string;
     remindersOpen: string; remindersResolved: string; remindersResolvedEmpty: string; reminderResolvedAt: string;
     spacesNav: string; blocksNav: string;
     spaceLog: string; spaceRequests: string; spaceIdeas: string; spaceMedia: string; spaceReminders: string;
@@ -104,21 +105,23 @@ export function BloqueSpacesPanel({
         <div className="space-head">
           <div>
             <div className="mono text-steel" style={{ fontSize: 12 }}>{t.spaceTrail} / {spaceLabel(space.key, t)}</div>
-            <h2 className="h-md" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <h2 className="h-md space-title">
               {selected.name}
               {isClosed && <span className="state-badge is-archived">{t.blockClosed}</span>}
             </h2>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            {canManageLifecycle && (
-              <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
-                <input type="hidden" name="segmentId" value={selected.id} />
-                <SubmitButton className="btn btn-ghost" style={{ padding: "0.3rem 0.7rem", fontSize: "0.75rem" }}>
-                  {isClosed ? t.reopenBlock : t.closeBlock}
-                </SubmitButton>
-              </InlineActionForm>
-            )}
+          <div className="space-head-side">
             <div className="space-meter"><span>{selected.progress}%</span><small>{selected.count} {t.partidasWord}</small></div>
+            {canManageLifecycle && (
+              <OverflowMenu label={t.moreActions}>
+                <InlineActionForm action={isClosed ? reopenSegmentForm : closeSegmentForm}>
+                  <input type="hidden" name="segmentId" value={selected.id} />
+                  <SubmitButton className="icon-action bloque-menu-item">
+                    {isClosed ? t.reopenBlock : t.closeBlock}
+                  </SubmitButton>
+                </InlineActionForm>
+              </OverflowMenu>
+            )}
           </div>
         </div>
 
