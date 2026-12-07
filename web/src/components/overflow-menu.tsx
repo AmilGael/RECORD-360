@@ -7,7 +7,12 @@ import { More } from "@/components/icons";
  * menu: the items are ordinary links, buttons and forms reached with Tab.
  * Escape and a press outside close it; following a link does too.
  */
-export function OverflowMenu({ label, children }: { label: string; children: ReactNode }) {
+export function OverflowMenu({ label, children, closeOnSubmit = false }: {
+  label: string;
+  children: ReactNode;
+  /** Close (and return focus to the button) when a form that is not an inline editor is submitted. */
+  closeOnSubmit?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -21,14 +26,20 @@ export function OverflowMenu({ label, children }: { label: string; children: Rea
       // A dialog opened from the menu closes itself first.
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (root.current?.querySelector("dialog[open]")) return;
+      // A sheet opened after this menu (and not holding it) owns this Escape.
+      const sheet = document.querySelector(".sheet-panel");
+      if (sheet && !sheet.contains(root.current)) return;
+      // Claim the press so an enclosing sheet's own Escape handler leaves it alone.
+      event.preventDefault();
       setOpen(false);
       trigger.current?.focus();
     };
     document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", key);
+    // Capture phase: runs before the sheet's bubble-phase listener on the same node.
+    document.addEventListener("keydown", key, true);
     return () => {
       document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", key);
+      document.removeEventListener("keydown", key, true);
     };
   }, [open]);
 
@@ -51,6 +62,11 @@ export function OverflowMenu({ label, children }: { label: string; children: Rea
           onClick={(event) => {
             if ((event.target as HTMLElement).closest("a[href]")) setOpen(false);
           }}
+          onSubmit={closeOnSubmit ? (event) => {
+            if ((event.target as HTMLElement).closest(".inline-edit")) return;
+            setOpen(false);
+            trigger.current?.focus();
+          } : undefined}
         >
           {children}
         </div>

@@ -3,7 +3,7 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme, type Theme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
-import { OBRA, createPartidaInWorkspace, expectWorkspaceReady, selectPartida, startsWith, type T } from "./helpers/partida";
+import { OBRA, createPartidaInWorkspace, expectWorkspaceReady, openPanelMenu, selectPartida, startsWith, type T } from "./helpers/partida";
 
 // The partida preview opens in the side sheet (components/sheet.tsx): a
 // right-hand panel from 640px up, the whole screen below. `?p=` names the open
@@ -97,6 +97,23 @@ for (const lang of langs) {
     expect(after.searchParams.get("p")).toBeNull();
     // Focus goes back to the card that opened it.
     await expect(page.getByRole("button", { name: startsWith(PARTIDA_A) })).toBeFocused();
+  });
+
+  test(`Escape in Más acciones closes the menu only; the sheet stays and focus is on the trigger (${lang})`, async ({ page }) => {
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, t);
+    await selectPartida(page, PARTIDA_A);
+    const open = sheet(page, PARTIDA_A);
+    const trigger = open.getByRole("button", { name: t.project.moreActions, exact: true });
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(open).toBeVisible();
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(open).toHaveCount(0);
   });
 
   test(`Back closes the sheet in place, keeping the search (${lang})`, async ({ page }) => {
@@ -201,11 +218,38 @@ for (const lang of langs) {
     await selectPartida(page, name);
     const partidaId = new URL(page.url()).searchParams.get("p");
     const progressInput = page.locator(`#panel-progress-${partidaId}`);
+    await openPanelMenu(sheet(page, name), t);
     await sheet(page, name).getByRole("button", { name: t.lifecycle.concludePartida }).click();
     await expect(page.getByText(`${t.lifecycle.concluded} · 100%`)).toBeVisible();
     await expect(progressInput).toHaveCount(0);
+    // The menu closed on submit and gave focus back to its button.
+    await expect(sheet(page, name).getByRole("button", { name: t.project.moreActions, exact: true })).toBeFocused();
+    // A concluded partida shows Firmas with the way to sign, in plain view.
+    await expect(sheet(page, name).getByRole("link", { name: t.signatures.sign, exact: true })).toBeVisible();
+    await openPanelMenu(sheet(page, name), t);
     await sheet(page, name).getByRole("button", { name: t.lifecycle.reopenPartida }).click();
     await expect(progressInput).toBeVisible();
+  });
+
+  test(`concluding moves the row into the collapsed Concluidas group; closing the sheet keeps focus off the page (${lang})`, async ({ page }) => {
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, t);
+    const name = `Foco concluir ${lang} ${Date.now()}`;
+    await createPartidaInWorkspace(page, t, name);
+    await selectPartida(page, name);
+    const open = sheet(page, name);
+    await openPanelMenu(open, t);
+    await open.getByRole("button", { name: t.lifecycle.concludePartida }).click();
+    await expect(page.getByText(`${t.lifecycle.concluded} · 100%`)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(open).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName ?? "BODY")).not.toBe("BODY");
+    const focus = await page.evaluate(() => ({
+      summary: document.activeElement?.matches("details.partida-group > summary") ?? false,
+      row: document.activeElement?.hasAttribute("data-partida-id") ?? false,
+    }));
+    expect(focus.summary || focus.row, "focus is on the Concluidas summary or the row").toBe(true);
   });
 
   test(`moving the open partida to another bloque closes its sheet and clears ?p= (${lang})`, async ({ page }) => {
@@ -216,6 +260,7 @@ for (const lang of langs) {
     await createPartidaInWorkspace(page, t, name);
     await selectPartida(page, name);
     const open = sheet(page, name);
+    await openPanelMenu(open, t);
     await open.getByText(t.project.editPartida).click();
     const moveForm = open.locator("form").filter({ has: page.getByLabel(t.project.moveTo) });
     await moveForm.getByLabel(t.project.moveTo).selectOption({ label: "Sala" });
@@ -244,12 +289,29 @@ for (const lang of langs) {
   });
 }
 
+for (const [lang, width] of [["es", 390], ["en", 390], ["es", 344]] as const) {
+  test(`the Más acciones popover stays inside the viewport at ${width}px (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, dictionaries[lang]);
+    await selectPartida(page, PARTIDA_A);
+    const open = sheet(page, PARTIDA_A);
+    await open.getByRole("button", { name: dictionaries[lang].project.moreActions, exact: true }).click();
+    const panel = open.locator(".overflow-panel");
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x, "left edge inside").toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, "right edge inside").toBeLessThanOrEqual(width);
+  });
+}
+
 test("desktop: the card grid keeps the full width; swapping partidas loads no document", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "layout check is desktop");
   await prepare(page, "es");
   await loginAs(page, "admin");
   await openBloque(page, dictionaries.es);
-  const grid = page.locator(".partida-grid");
+  const grid = page.locator(".partida-groups");
   const workspace = page.locator(".workspace");
   const gb = await grid.boundingBox();
   const wb = await workspace.boundingBox();

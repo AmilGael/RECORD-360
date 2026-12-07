@@ -1,7 +1,7 @@
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
-import { BLOQUE, OBRA, PARTIDA, follow, openCuaderno, selectPartida, startsWith } from "./helpers/partida";
+import { BLOQUE, OBRA, PARTIDA, follow, openCuaderno, openPanelMenu, selectPartida, startsWith } from "./helpers/partida";
 import { dictionaries } from "../src/i18n/dictionaries";
 
 for (const lang of ["es", "en"] as const) {
@@ -19,6 +19,7 @@ for (const lang of ["es", "en"] as const) {
       const panel = page.getByRole("dialog", { name: PARTIDA });
       await expect(panel.getByRole("heading", { level: 2 })).toHaveCSS("-webkit-line-clamp", "2");
       if (phone) {
+        await openPanelMenu(panel, t);
         const edit = await panel.getByText(t.project.editPartida, { exact: true }).boundingBox();
         expect(edit?.height).toBeGreaterThanOrEqual(44);
       }

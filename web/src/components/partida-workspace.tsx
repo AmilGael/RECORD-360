@@ -166,6 +166,40 @@ export function PartidaWorkspace({
   const select = useCallback((id: string) => setSelectedId(id), []);
   const closePanel = useCallback(() => setSelectedId(undefined), []);
 
+  // The sheet hands focus back to the button that opened it. When concluding or
+  // reopening moved that row to another group the button is gone, so focus
+  // would drop to the page: fall back to the row now, else its group, else the list.
+  const prevSelected = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const was = prevSelected.current;
+    prevSelected.current = selectedId;
+    if (!was || selectedId) return;
+    const id = window.setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      const summary = () => document.querySelector<HTMLElement>("details.partida-group > summary");
+      // A button inside a closed <details> still has an offsetParent, and focus()
+      // on it does nothing, so judge by the details and confirm the focus landed.
+      const tryFocus = (el: HTMLElement | null | undefined) => {
+        if (!el || el.closest("details:not([open])")) return false;
+        el.focus();
+        return document.activeElement === el;
+      };
+      const row = document.querySelector<HTMLElement>(`[data-partida-id="${CSS.escape(was)}"]`);
+      if (tryFocus(row)) return;
+      // Concluded into the collapsed group: land on that group's summary.
+      const closed = row?.closest("details:not([open])")?.querySelector<HTMLElement>(":scope > summary");
+      if (closed) {
+        closed.focus();
+        return;
+      }
+      // Gone from the list (moved or archived): the top of the list, then the group summary.
+      if (tryFocus(Array.from(document.querySelectorAll<HTMLElement>(".partida-card-btn")).find((el) => !el.closest("details:not([open])")))) return;
+      summary()?.focus();
+    }, 50);
+    return () => window.clearTimeout(id);
+  }, [selectedId]);
+
   // Browser Forward onto the sheet's own entry (it carries `?p=`) opens that
   // partida again; the sheet adopts the entry instead of pushing another
   // (lib/ui/sheet-history.ts). Pops onto an entry without `p` are the sheet's

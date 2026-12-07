@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { dictionaries, type Lang } from "@/i18n/dictionaries";
-import { PartidaPanelView, type PanelCopy } from "@/components/partida-panel";
+import { PanelMoreItems, PartidaPanelView, type PanelCopy } from "@/components/partida-panel";
 import { PartidaCardGrid } from "@/components/partida-card-grid";
 import { partidaCardModel } from "@/lib/partida/card-model";
 import { formatDueDate } from "@/lib/partida/due-date";
@@ -16,7 +16,7 @@ function panel(lang: Lang, dueDate: string | null, completedAt: string | null = 
   const t = dictionaries[lang];
   const copy = {
     categories: {}, editPartida: t.project.editPartida, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
-    dueDateLabel: t.project.dueDateLabel,
+    dueDateLabel: t.project.dueDateLabel, moreActions: t.project.moreActions,
   } as unknown as PanelCopy;
   return renderToStaticMarkup(createElement(PartidaPanelView, {
     shell: { id: "p1", name: "N", progressPct: 10, completedAt, dueDate, tags: [], segmentName: null, segmentClosedAt: null },
@@ -48,12 +48,18 @@ describe.each(["es", "en"] as Lang[])("due date on the partida (%s)", (lang) => 
     expect(panel(lang, "2020-03-09", "2020-03-01T00:00:00Z")).not.toContain(t.pendingWork.overdue);
   });
 
-  it("can be edited and cleared under Editar partida", () => {
-    const html = panel(lang, null);
-    expect(html).not.toContain(`${t.pendingWork.dueLabel}:`);
+  it("can be edited and cleared under Editar partida (the open menu's items)", () => {
+    const html = renderToStaticMarkup(createElement(PanelMoreItems, {
+      partidaId: "p1", name: "N", concluded: false, segmentClosed: false, dueDate: null, tags: [], segmentId: "", lang,
+      t: { categories: {}, editPartida: t.project.editPartida, dueDateLabel: t.project.dueDateLabel } as unknown as PanelCopy,
+      busy: false, segments: [],
+      onConclude() {}, onReopen() {}, onRename() {}, onMove() {}, onTags() {}, onDueDate() {},
+    }));
     expect(html).toContain(t.project.dueDateLabel);
     expect(html).toContain('name="dueDate"');
+    expect(panel(lang, null)).not.toContain(`${t.pendingWork.dueLabel}:`);
   });
+
 
   it("shows on the card", () => {
     const now = new Date("2026-12-05T12:00:00Z");
@@ -66,6 +72,7 @@ describe.each(["es", "en"] as Lang[])("due date on the partida (%s)", (lang) => 
       t: {
         recordsOne: "", recordsMany: "", noActivity: "", statusNotStarted: "", statusInProgress: "", statusConcluded: "",
         aging7: "", aging14: "", dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
+        groupNotStarted: "", groupConcluded: "",
       },
     }));
     expect(html).toContain(`${t.pendingWork.dueLabel}: ${formatDueDate("2026-12-01", lang)}`);

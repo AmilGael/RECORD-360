@@ -2,11 +2,14 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { OBRA, startsWith } from "./helpers/partida";
+import { ensureCocinaFixture } from "./helpers/cocina-fixture";
 import { assertNoHorizontalOverflow } from "./helpers/watch";
 import { dictionaries } from "../src/i18n/dictionaries";
 
 // R-08: in a bloque, the cards stop repeating its name and the Cuaderno sits
 // beside the grid on a wide screen, or one jump away on a phone.
+
+test.beforeAll(ensureCocinaFixture);
 
 for (const lang of ["es", "en"] as const) {
   for (const theme of ["dark", "light"] as const) {
@@ -31,7 +34,7 @@ for (const lang of ["es", "en"] as const) {
       // The bloque is still named once, above the grid.
       await expect(page.locator(".partida-grid-head .bloque-label")).toHaveText("Cocina");
 
-      const grid = (await page.locator(".partida-grid").boundingBox())!;
+      const grid = (await page.locator(".partida-groups").boundingBox())!;
       const panel = page.locator("#bloque-cuaderno");
       const rail = (await panel.boundingBox())!;
       const jump = page.getByRole("link", { name: t.project.jumpCuaderno });
@@ -41,8 +44,11 @@ for (const lang of ["es", "en"] as const) {
         expect(rail.x, "cuaderno to the right of the grid").toBeGreaterThanOrEqual(grid.x + grid.width);
         expect(rail.y, "cuaderno visible without scrolling").toBeLessThan(700);
         await expect(jump).toBeHidden();
-        const columns = await page.locator(".partida-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
-        expect(columns, "the grid keeps two columns").toBe(2);
+        const list = page.locator(".partida-grid").first();
+        const columns = await list.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+        // A long bloque (Cocina) is one line per partida.
+        await expect(list).toHaveClass(/is-rows/);
+        expect(columns, "rows are a single column").toBe(1);
       } else {
         expect(rail.y, "cuaderno below the grid").toBeGreaterThanOrEqual(grid.y + grid.height);
         await expect(jump).toBeVisible();
@@ -57,3 +63,20 @@ for (const lang of ["es", "en"] as const) {
     });
   }
 }
+
+test("a short bloque keeps two-column cards", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "two columns need the wide screen");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setLang(page, "es");
+  await loginAs(page, "admin");
+  await page.goto("/app");
+  const obra = page.getByRole("link", { name: startsWith(OBRA) }).first();
+  await page.goto((await obra.getAttribute("href"))!);
+  const bloque = page.getByRole("link", { name: startsWith("Lavandería") }).first();
+  await page.goto((await bloque.getAttribute("href"))!);
+  await page.waitForLoadState("networkidle");
+  const list = page.locator(".partida-grid").first();
+  await expect(list).toBeVisible();
+  await expect(list).not.toHaveClass(/is-rows/);
+  expect(await list.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length), "cards keep two columns").toBe(2);
+});

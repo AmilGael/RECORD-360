@@ -1,11 +1,10 @@
 import type { Locator } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
 import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { OBRA, follow, startsWith } from "./helpers/partida";
-import { assertLocalDatabase } from "./setup/carga-load";
+import { CONCLUDED_PARTIDA, ensureCocinaFixture } from "./helpers/cocina-fixture";
 
 // R-21: the controls the critique named are at least 44x44 on a phone.
 // "Marcar leída" is now the row's Hecho button, plus Marcar leídas once a row
@@ -13,28 +12,8 @@ import { assertLocalDatabase } from "./setup/carga-load";
 
 const langs: Lang[] = ["es", "en"];
 
-const prisma = new PrismaClient();
-test.afterAll(() => prisma.$disconnect());
-const CONCLUDED = "R-21 partida concluida";
-
-/** The Reabrir/Editar targets need a concluded partida in Cocina. A fresh
- * database (CI) has none, so make one once and keep it, like the fixture. */
-async function ensureConcludedPartida() {
-  assertLocalDatabase();
-  const segment = await prisma.segment.findFirst({
-    where: { name: "Cocina", project: { name: OBRA } },
-    select: { id: true, projectId: true },
-  });
-  if (!segment) throw new Error(`Run the @setup fixture first: no Cocina block in ${OBRA}.`);
-  const existing = await prisma.partida.findFirst({
-    where: { segmentId: segment.id, name: CONCLUDED, completedAt: { not: null } },
-    select: { id: true },
-  });
-  if (existing) return;
-  await prisma.partida.create({
-    data: { projectId: segment.projectId, segmentId: segment.id, name: CONCLUDED, progressPct: 100, completedAt: new Date() },
-  });
-}
+test.beforeAll(ensureCocinaFixture);
+const CONCLUDED = CONCLUDED_PARTIDA;
 
 async function expectTarget(locator: Locator, name: string) {
   await expect(locator, name).toBeVisible();
@@ -69,7 +48,6 @@ for (const lang of langs) {
       await page.setViewportSize({ width, height: phone ? 844 : 900 });
       await setLang(page, lang);
       await setTheme(page, theme);
-      await ensureConcludedPartida();
       await loginAs(page, "admin");
 
       await page.goto("/app");
@@ -90,18 +68,34 @@ for (const lang of langs) {
 
       await page.getByRole("link", { name: t.project.clear, exact: true }).click();
       await page.waitForLoadState("networkidle");
-      const concluded = page.locator('button[aria-label$="100%"]').first();
+      // Concluidas starts collapsed (the search above is cleared): its summary is a native disclosure and a 44px target on a phone.
+      const group = page.locator("details.partida-group > summary");
+      await expect(group).toContainText(t.project.groupConcluded);
+      await expect(page.locator("details.partida-group")).not.toHaveAttribute("open", "");
+      if (phone) await expectTarget(group, "Concluidas");
+      await group.click();
+      const concluded = page.getByRole("button", { name: startsWith(CONCLUDED) });
       await expect(concluded).toBeVisible();
+      // A long bloque shows one-line rows; they are still 44px tall on a phone.
+      if (phone) await expectTarget(page.locator(".partida-card.is-row .partida-card-btn").first(), "Fila de partida");
       await concluded.click();
-      const reopen = page.getByRole("button", { name: t.lifecycle.reopenPartida, exact: true });
+      const panel = page.getByRole("dialog");
+      const menu = panel.getByRole("button", { name: t.project.moreActions, exact: true });
+      if (phone) await expectTarget(menu, "Más acciones");
+      else await expect(menu).toBeVisible();
+      await menu.click();
+      const reopen = panel.getByRole("button", { name: t.lifecycle.reopenPartida, exact: true });
       // A native disclosure, not role="button": ARIA in HTML allows no role on a summary.
       const edit = page.locator("details.inline-edit > summary", { hasText: t.project.editPartida });
+      const sign = panel.getByRole("link", { name: t.signatures.sign, exact: true });
       if (phone) {
         await expectTarget(reopen, "Reabrir partida");
         await expectTarget(edit, "Editar partida");
+        await expectTarget(sign, "Firmar");
       } else {
         await expect(reopen).toBeVisible();
         await expect(edit).toBeVisible();
+        await expect(sign).toBeVisible();
       }
       await expect(edit).not.toHaveAttribute("role");
       expect(await disclosureState(edit)).toEqual({ role: "DisclosureTriangle", name: t.project.editPartida, expanded: false });

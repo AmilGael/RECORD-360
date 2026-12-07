@@ -3,7 +3,7 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
-import { BLOQUE, OBRA, PARTIDA, follow, selectPartida, startsWith } from "./helpers/partida";
+import { BLOQUE, OBRA, PARTIDA, follow, openPanelMenu, selectPartida, startsWith } from "./helpers/partida";
 
 const langs: Lang[] = ["es", "en"];
 
@@ -44,6 +44,7 @@ for (const lang of langs) {
       await selectPartida(page, PARTIDA);
       const sheet = page.getByRole("dialog", { name: PARTIDA });
       await expect(sheet.getByRole("link", { name: t.project.openCuaderno, exact: true })).toBeVisible();
+      await openPanelMenu(sheet, t);
       await expect(sheet.locator("details.inline-edit > summary", { hasText: t.project.editPartida })).toBeVisible();
       await expect(sheet.getByText(other.project.openCuaderno, { exact: true })).toHaveCount(0);
       await hydrated(page);
