@@ -26,10 +26,26 @@ export async function follow(page: Page, name: RegExp): Promise<void> {
 /** Clicks a partida row (button, not a link) and waits for its panel heading. */
 export async function selectPartida(page: Page, name: string): Promise<void> {
   const row = page.getByRole("button", { name: startsWith(name) }).first();
+  await revealConcluded(page, row);
   await expect(row).toBeVisible();
   await row.click();
   await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
   await expect(page).toHaveURL(/[?&]p=/);
+}
+
+/** Opens the collapsed Concluidas group when `row` sits inside it. */
+export async function revealConcluded(page: Page, row: Locator): Promise<void> {
+  await row.waitFor({ state: "attached" });
+  if (await row.isVisible()) return;
+  const group = page.locator("details.partida-group:not([open]) > summary");
+  if (await group.count()) await group.first().click();
+}
+
+/** Opens the panel's "Más acciones" menu (the project header has a button of the same name, so scope to the sheet). */
+export async function openPanelMenu(sheet: Locator, t: T): Promise<void> {
+  const trigger = sheet.getByRole("button", { name: t.project.moreActions, exact: true });
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
 }
 
 /** Opens the selected partida's Cuaderno via the panel link (goto: Link clicks can hang on the ping bug). */

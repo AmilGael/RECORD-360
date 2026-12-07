@@ -90,15 +90,32 @@ for (const lang of langs) {
 
       await page.getByRole("link", { name: t.project.clear, exact: true }).click();
       await page.waitForLoadState("networkidle");
+      // Concluidas starts collapsed: its summary is a native disclosure and a 44px target on a phone.
+      const group = page.locator("details.partida-group > summary");
+      await expect(group).toContainText(t.project.groupConcluded);
+      if (phone) await expectTarget(group, "Concluidas");
+      // The search above opened it; clearing leaves it as the user had it.
+      if (!(await group.evaluate((el) => (el.parentElement as HTMLDetailsElement).open))) await group.click();
       const concluded = page.locator('button[aria-label$="100%"]').first();
       await expect(concluded).toBeVisible();
+      // A long bloque shows one-line rows; they are still 44px tall on a phone.
+      if (phone && (await page.locator(".partida-card.is-row").count()) > 0) {
+        await expectTarget(page.locator(".partida-card.is-row .partida-card-btn").first(), "Fila de partida");
+      }
       await concluded.click();
-      const reopen = page.getByRole("button", { name: t.lifecycle.reopenPartida, exact: true });
+      const panel = page.getByRole("dialog");
+      const menu = panel.getByRole("button", { name: t.project.moreActions, exact: true });
+      if (phone) await expectTarget(menu, "Más acciones");
+      else await expect(menu).toBeVisible();
+      await menu.click();
+      const reopen = panel.getByRole("button", { name: t.lifecycle.reopenPartida, exact: true });
       // A native disclosure, not role="button": ARIA in HTML allows no role on a summary.
       const edit = page.locator("details.inline-edit > summary", { hasText: t.project.editPartida });
       if (phone) {
         await expectTarget(reopen, "Reabrir partida");
         await expectTarget(edit, "Editar partida");
+        const sign = panel.getByRole("link", { name: t.signatures.sign, exact: true });
+        if (await sign.count()) await expectTarget(sign, "Firmar");
       } else {
         await expect(reopen).toBeVisible();
         await expect(edit).toBeVisible();

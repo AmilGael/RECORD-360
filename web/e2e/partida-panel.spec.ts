@@ -3,7 +3,7 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme, type Theme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
-import { OBRA, createPartidaInWorkspace, expectWorkspaceReady, selectPartida, startsWith, type T } from "./helpers/partida";
+import { OBRA, createPartidaInWorkspace, expectWorkspaceReady, openPanelMenu, selectPartida, startsWith, type T } from "./helpers/partida";
 
 // The partida preview opens in the side sheet (components/sheet.tsx): a
 // right-hand panel from 640px up, the whole screen below. `?p=` names the open
@@ -201,9 +201,15 @@ for (const lang of langs) {
     await selectPartida(page, name);
     const partidaId = new URL(page.url()).searchParams.get("p");
     const progressInput = page.locator(`#panel-progress-${partidaId}`);
+    await openPanelMenu(sheet(page, name), t);
     await sheet(page, name).getByRole("button", { name: t.lifecycle.concludePartida }).click();
     await expect(page.getByText(`${t.lifecycle.concluded} · 100%`)).toBeVisible();
     await expect(progressInput).toHaveCount(0);
+    // The menu closed on submit and gave focus back to its button.
+    await expect(sheet(page, name).getByRole("button", { name: t.project.moreActions, exact: true })).toBeFocused();
+    // A concluded partida shows Firmas with the way to sign, in plain view.
+    await expect(sheet(page, name).getByRole("link", { name: t.signatures.sign, exact: true })).toBeVisible();
+    await openPanelMenu(sheet(page, name), t);
     await sheet(page, name).getByRole("button", { name: t.lifecycle.reopenPartida }).click();
     await expect(progressInput).toBeVisible();
   });
@@ -216,6 +222,7 @@ for (const lang of langs) {
     await createPartidaInWorkspace(page, t, name);
     await selectPartida(page, name);
     const open = sheet(page, name);
+    await openPanelMenu(open, t);
     await open.getByText(t.project.editPartida).click();
     const moveForm = open.locator("form").filter({ has: page.getByLabel(t.project.moveTo) });
     await moveForm.getByLabel(t.project.moveTo).selectOption({ label: "Sala" });
@@ -249,7 +256,7 @@ test("desktop: the card grid keeps the full width; swapping partidas loads no do
   await prepare(page, "es");
   await loginAs(page, "admin");
   await openBloque(page, dictionaries.es);
-  const grid = page.locator(".partida-grid");
+  const grid = page.locator(".partida-groups");
   const workspace = page.locator(".workspace");
   const gb = await grid.boundingBox();
   const wb = await workspace.boundingBox();

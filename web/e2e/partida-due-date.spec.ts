@@ -4,6 +4,7 @@ import { formatDueDate } from "../src/lib/partida/due-date";
 import { zonedDate } from "../src/lib/time/zone";
 import { test, expect } from "./helpers/guards";
 import { createOwnCompany } from "./helpers/own-company";
+import { openPanelMenu } from "./helpers/partida";
 import { setLang, setTheme } from "./helpers/prefs";
 import { assertNoHorizontalOverflow } from "./helpers/watch";
 import { assertLocalDatabase } from "./setup/carga-load";
@@ -83,6 +84,7 @@ for (const lang of ["es", "en"] as const) {
         await page.goto(`/app/projects/${own.project.id}?block=__ungrouped&p=${stored.id}`);
         await page.waitForLoadState("networkidle");
         const panel = page.getByRole("dialog", { name: "Zapata vencida" });
+        await openPanelMenu(panel, t);
         await panel.locator("summary").filter({ hasText: t.project.editPartida }).click();
         const form = panel.locator("form").filter({ has: page.locator('[name="dueDate"]') });
         const field = form.getByLabel(t.project.dueDateLabel);

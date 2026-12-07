@@ -31,7 +31,7 @@ for (const lang of ["es", "en"] as const) {
       // The bloque is still named once, above the grid.
       await expect(page.locator(".partida-grid-head .bloque-label")).toHaveText("Cocina");
 
-      const grid = (await page.locator(".partida-grid").boundingBox())!;
+      const grid = (await page.locator(".partida-groups").boundingBox())!;
       const panel = page.locator("#bloque-cuaderno");
       const rail = (await panel.boundingBox())!;
       const jump = page.getByRole("link", { name: t.project.jumpCuaderno });
@@ -41,8 +41,11 @@ for (const lang of ["es", "en"] as const) {
         expect(rail.x, "cuaderno to the right of the grid").toBeGreaterThanOrEqual(grid.x + grid.width);
         expect(rail.y, "cuaderno visible without scrolling").toBeLessThan(700);
         await expect(jump).toBeHidden();
-        const columns = await page.locator(".partida-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
-        expect(columns, "the grid keeps two columns").toBe(2);
+        const list = page.locator(".partida-grid").first();
+        const columns = await list.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+        // Cards keep two columns; a long bloque (rows) is one line per partida.
+        const rows = await list.evaluate((el) => el.classList.contains("is-rows"));
+        expect(columns, "the list keeps its columns").toBe(rows ? 1 : 2);
       } else {
         expect(rail.y, "cuaderno below the grid").toBeGreaterThanOrEqual(grid.y + grid.height);
         await expect(jump).toBeVisible();

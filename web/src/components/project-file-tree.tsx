@@ -166,7 +166,7 @@ export function ProjectFileTree({
           selectedId={selectedId}
           onSelect={onSelect}
           emptyLabel={t.noResults}
-          searchActive={named.hasFilters || q.trim() !== ""}
+          searchActive={facets.hasActive || q.trim() !== ""}
           compact={filters.scopeTotal > ROW_LAYOUT_THRESHOLD}
           t={{
             recordsOne: t.recordsOne, recordsMany: t.recordsMany, noActivity: t.noActivity,
