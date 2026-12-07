@@ -38,6 +38,8 @@ function panelT(): PanelCopy {
     overdue: dictionaries.es.pendingWork.overdue,
     signatures: dictionaries.es.signatures.title,
     noSignatures: dictionaries.es.signatures.none,
+    sign: dictionaries.es.signatures.sign,
+    moreActions: dictionaries.es.project.moreActions,
     categories: dictionaries.es.composer.categories,
   };
 }
@@ -112,32 +114,67 @@ describe("PartidaPanelView edit chrome", () => {
     expect(html).not.toContain("<h2");
   });
 
-  it("hides Editar partida, progress, Concluir and Reabrir when canEdit is false", () => {
+  it("hides the menu and progress when canEdit is false", () => {
     const html = render(false);
     expect(html).toContain("Nuevo registro");
-    expect(html).not.toContain("Editar partida");
+    expect(html).not.toContain("Más acciones");
     expect(html).not.toContain('id="panel-progress-p1"');
-    expect(html).not.toContain("Concluir partida");
-    expect(html).not.toContain("Reabrir partida");
   });
 
-  it("shows progress and Concluir when canEdit and the partida is open", () => {
-    const html = render(true);
-    expect(html).toContain("Editar partida");
-    expect(html).toContain('id="panel-progress-p1"');
-    expect(html).toContain("Concluir partida");
-    expect(html).not.toContain("Reabrir partida");
+  it("keeps Concluir, Reabrir and Editar inside the closed Más acciones menu", () => {
+    for (const html of [render(true), render(true, { completedAt: "2026-10-01T12:00:00.000Z" })]) {
+      expect(html).toContain('aria-label="Más acciones"');
+      expect(html).toContain('aria-expanded="false"');
+      expect(html).not.toContain("Concluir partida");
+      expect(html).not.toContain("Reabrir partida");
+      expect(html).not.toContain("Editar partida");
+      expect(html).toContain("Nuevo registro");
+      expect(html).toContain("Abrir cuaderno");
+    }
   });
 
-  it("shows no progress input for a concluded partida, and Reabrir when the bloque is open", () => {
+  it("shows the progress control for an open partida", () => {
+    expect(render(true)).toContain('id="panel-progress-p1"');
+  });
+
+  it("shows the concluded state and date, and no progress input, for a concluded partida", () => {
     const html = render(true, { completedAt: "2026-10-01T12:00:00.000Z" });
     expect(html).toContain("Concluida · 100%");
+    expect(html).toContain(dictionaries.es.lifecycle.concludedOn);
     expect(html).not.toContain('id="panel-progress-p1"');
-    expect(html).toContain("Reabrir partida");
+  });
+
+  it("shows the concluded state to a reader who cannot edit", () => {
+    expect(render(false, { completedAt: "2026-10-01T12:00:00.000Z" })).toContain("Concluida · 100%");
+  });
+
+  it("hides Firmas on an open, unsigned partida", () => {
+    const html = render(false);
+    expect(html).not.toContain("panel-signatures");
+    expect(html).not.toContain(dictionaries.es.signatures.none);
+  });
+
+  it("shows Firmas with a prominent Firmar link on a concluded, unsigned partida", () => {
+    const html = render(false, { completedAt: "2026-10-01T12:00:00.000Z" });
+    expect(html).toContain("panel-signatures");
+    expect(html).toContain(dictionaries.es.signatures.none);
+    expect(html).toContain('href="/app/partidas/p1#firma"');
+    expect(html).toContain("btn btn-accent partida-detail-action");
+  });
+
+  it("shows Firmas on an open partida that already has a signature, without the Firmar link", () => {
+    const html = renderToStaticMarkup(createElement(PartidaPanelView, {
+      shell,
+      preview: { ...preview, signatures: [{ id: "sig1", signerName: "Ana Pérez", signerRole: "SUPERVISOR", signedAt: "2026-05-31T20:30:00.000Z" }] },
+      canEdit: false, lang: "es", t: panelT(), formError: null, busy: false, offline: false, segments: [],
+      onProgress: noop, onConclude: noop, onReopen: noop, onRename: noop, onMove: noop, onTags: noop, onDueDate: noop,
+    }));
+    expect(html).toContain("panel-signatures");
+    expect(html).not.toContain("#firma");
   });
 
   it("names who signed, with the localized role, and says when nobody has", () => {
-    expect(render(false)).toContain(dictionaries.es.signatures.none);
+    expect(render(false, { completedAt: "2026-10-01T12:00:00.000Z" })).toContain(dictionaries.es.signatures.none);
     const html = renderToStaticMarkup(createElement(PartidaPanelView, {
       shell,
       preview: {

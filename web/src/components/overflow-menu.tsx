@@ -7,7 +7,12 @@ import { More } from "@/components/icons";
  * menu: the items are ordinary links, buttons and forms reached with Tab.
  * Escape and a press outside close it; following a link does too.
  */
-export function OverflowMenu({ label, children }: { label: string; children: ReactNode }) {
+export function OverflowMenu({ label, children, closeOnSubmit = false }: {
+  label: string;
+  children: ReactNode;
+  /** Close (and return focus to the button) when a form that is not an inline editor is submitted. */
+  closeOnSubmit?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -51,6 +56,11 @@ export function OverflowMenu({ label, children }: { label: string; children: Rea
           onClick={(event) => {
             if ((event.target as HTMLElement).closest("a[href]")) setOpen(false);
           }}
+          onSubmit={closeOnSubmit ? (event) => {
+            if ((event.target as HTMLElement).closest(".inline-edit")) return;
+            setOpen(false);
+            trigger.current?.focus();
+          } : undefined}
         >
           {children}
         </div>
