@@ -16,8 +16,8 @@ for (const lang of langs) {
     const { email, password } = credentialsFor("admin");
     await setLang(page, lang);
     await page.goto("/login");
-    await page.getByPlaceholder(t.login.email).fill(email.toUpperCase());
-    await page.getByPlaceholder(t.login.password).fill(password);
+    await page.getByLabel(t.login.email, { exact: true }).fill(email.toUpperCase());
+    await page.getByLabel(t.login.password, { exact: true }).fill(password);
     await page.getByRole("button", { name: t.login.submit }).click();
     await page.waitForURL((url) => url.pathname === "/app");
     await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
@@ -34,8 +34,8 @@ for (const lang of langs) {
       await setTheme(page, theme);
       for (let attempt = 1; attempt <= 6; attempt += 1) {
         await page.goto("/login");
-        await page.getByPlaceholder(t.login.email).fill(email);
-        await page.getByPlaceholder(t.login.password).fill("wrong-password-123");
+        await page.getByLabel(t.login.email, { exact: true }).fill(email);
+        await page.getByLabel(t.login.password, { exact: true }).fill("wrong-password-123");
         await page.getByRole("button", { name: t.login.submit }).click();
         await page.waitForURL((url) => url.searchParams.has("error"));
         // Next's route announcer is also role=alert, so pick the login alert by its text.
@@ -58,7 +58,11 @@ for (const lang of langs) {
       await setTheme(page, theme);
       await loginAs(page, "admin");
       for (const path of [`/app/projects/${randomCuid()}`, `/app/partidas/${randomCuid()}`]) {
-        await page.goto(path);
+        // A real 404 means notFound() ran before any loading boundary streamed.
+        // Thrown inside one, the page answers 200 and React has to give up on
+        // that boundary in the browser, which can surface as error #419.
+        const response = await page.goto(path);
+        expect(response?.status(), path).toBe(404);
         await expect(page.getByRole("heading", { level: 1, name: t.errors.notFoundTitle })).toBeVisible();
         await expect(page.getByText(t.errors.title)).toHaveCount(0);
         await expect(page.getByRole("link", { name: t.errors.backToApp })).toHaveAttribute("href", "/app");
@@ -67,6 +71,12 @@ for (const lang of langs) {
       }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
       expect(overflow, "no horizontal scroll").toBe(false);
+      // Leaving the partida 404 in-app mounts new Suspense boundaries. If the
+      // partida's notFound() had been thrown inside its loading boundary, React
+      // would report the abandoned boundary now as error #419 (a pageerror).
+      await page.getByRole("link", { name: t.errors.backToApp }).click();
+      await page.waitForURL((url) => url.pathname === "/app");
+      await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
     });
   }
 }

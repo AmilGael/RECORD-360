@@ -206,7 +206,7 @@ for (const lang of langs) {
     await expect(sealedCard(page, text)).toBeVisible({ timeout: 30_000 });
     await page.goto("/app/pending?kind=reminder");
     await settle(page);
-    await resolvePendingRow(page, t, page.locator(".row").filter({ hasText: text }));
+    await resolvePendingRow(page, t, page.locator(".inbox-row").filter({ hasText: text }));
     await page.goto("/app/notifications?lane=activity");
     await settle(page);
     await page.getByRole("link", { name: new RegExp(PARTIDA) }).first().click();

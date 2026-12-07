@@ -29,7 +29,7 @@ for (const lang of ["es", "en"] as const) {
         page.screenshot({ animations: "disabled", fullPage: true, path: `e2e/artifacts/r-06/sig-${name}-${lang}-${theme}-${width}.png` });
       const posted = () => page.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
       const pill = page.locator('a.sidebar-link[href="/app/pending"] .sidebar-pill');
-      const row = page.locator(".row").filter({ hasText: "Losa por firmar" });
+      const row = page.locator(".inbox-row").filter({ hasText: "Losa por firmar" });
 
       async function press(name: string) {
         const answered = posted();
@@ -103,16 +103,16 @@ for (const lang of ["es", "en"] as const) {
       await own.login(page, lang);
       await page.goto("/app/pending");
       await page.waitForLoadState("networkidle");
-      await expect(page.locator(".row")).toHaveCount(25);
+      await expect(page.locator(".inbox-row")).toHaveCount(25);
       // The open request is not pushed off the first page by the signatures.
-      await expect(page.locator(".row").first()).toContainText("SC-1");
+      await expect(page.locator(".inbox-row").first()).toContainText("SC-1");
       await expect(page.locator('a.sidebar-link[href="/app/pending"] .sidebar-pill')).toHaveText("161");
       await assertNoHorizontalOverflow(page, "pending long list");
       await page.screenshot({ animations: "disabled", fullPage: true, path: `e2e/artifacts/r-06/sig-long-${lang}-${width}.png` });
 
       await page.goto("/app/pending?page=7");
       await page.waitForLoadState("networkidle");
-      await expect(page.locator(".row")).toHaveCount(11);
+      await expect(page.locator(".inbox-row")).toHaveCount(11);
       await expect(page.getByText(new RegExp(`${t.pager.pageLabel} 7 ${t.pager.ofLabel} 7`, "i"))).toBeVisible();
     } finally {
       await own.remove();

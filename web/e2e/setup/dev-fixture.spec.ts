@@ -4,7 +4,7 @@ import { test, expect } from "../helpers/guards";
 import { credentialsFor, loginAs } from "../helpers/auth";
 import { setLang } from "../helpers/prefs";
 import { writeTinyPdf } from "../helpers/pdf";
-import { BLOQUE as TEST_BLOQUE, PARTIDA as TEST_PARTIDA } from "../helpers/partida";
+import { BLOQUE as TEST_BLOQUE, EQUIPO_OBRA, PARTIDA as TEST_PARTIDA } from "../helpers/partida";
 import { dictionaries } from "../../src/i18n/dictionaries";
 import { expectWorkspaceReady, submitNewPartida } from "../helpers/partida";
 
@@ -48,10 +48,11 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
   await page.goto("/app");
   await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
 
-  const obraLink = page.getByRole("link", { name: startsWith(OBRA) });
+  // Scoped to the page content: the sidebar also lists recent obras.
+  const obraLink = page.getByRole("main").getByRole("link", { name: startsWith(OBRA) });
   if ((await obraLink.count()) === 0) {
     const nameInput = page.getByLabel(`${t.dash.newSite} *`);
-    if (!(await nameInput.isVisible())) await page.getByText(t.dash.panelTitle, { exact: true }).click();
+    if (!(await nameInput.isVisible())) await page.getByRole("button", { name: t.dash.panelTitle, exact: true }).first().click();
     await nameInput.fill(OBRA);
     await page.getByRole("button", { name: startsWith(t.dash.create) }).click();
     created.push(`obra ${OBRA}`);
@@ -95,14 +96,16 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
   }
 
   await page.goto(`${projectUrl}/equipo`);
-  await expect(page.getByRole("button", { name: t.project.assign, exact: true })).toBeVisible();
+  // The assign form hides once nobody is left to assign, so wait for the panel.
+  await expect(page.getByRole("heading", { name: t.project.assignmentsTitle })).toBeVisible();
   const assigned = page.getByText(residentEmail, { exact: true });
   if ((await assigned.count()) === 0) {
-    // One "choose a member" select; the assignment takes the member's own role.
+    // One "choose a member" combobox; the assignment takes the member's own role.
     const userSelect = page.getByRole("combobox", { name: t.project.chooseUser });
-    const residentValue = await userSelect.getByRole("option", { name: residentEmail }).getAttribute("value");
-    if (!residentValue) throw new Error("The resident account is not offered for assignment on this obra.");
-    await userSelect.selectOption(residentValue);
+    await userSelect.click();
+    const residentOption = page.getByRole("option", { name: new RegExp(residentEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) });
+    if ((await residentOption.count()) === 0) throw new Error("The resident account is not offered for assignment on this obra.");
+    await residentOption.first().click();
     await page.getByRole("button", { name: t.project.assign, exact: true }).click();
     await expect(assigned).toBeVisible();
     created.push("resident assignment");
@@ -110,13 +113,15 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
 
   await page.goto(`${projectUrl}/planos`);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByLabel(t.planos.title)).toBeVisible();
+  await expect(page.getByRole("button", { name: t.planos.uploadByKind.PLANO })).toBeVisible();
   const planoCard = page.getByRole("button", { name: new RegExp(PLANO) });
   if ((await planoCard.count()) === 0) {
     const pdfPath = path.join("e2e", "artifacts", "setup", `${PLANO}.pdf`);
     await writeTinyPdf(pdfPath);
-    await page.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
     await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
+    const pdfSheet = page.getByRole("dialog", { name: t.planos.uploadByKind.PLANO });
+    await pdfSheet.locator('input[type="file"][name="file"]').setInputFiles(pdfPath);
+    await pdfSheet.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
     await expect(planoCard.first()).toBeVisible({ timeout: 60_000 });
     created.push(`plano ${PLANO}`);
   }
@@ -125,10 +130,24 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
     const pngPath = path.join("e2e", "artifacts", "setup", `${IMAGE_PLANO}.png`);
     await mkdir(path.dirname(pngPath), { recursive: true });
     await writeFile(pngPath, PNG_1x1);
-    await page.locator('input[type="file"][name="file"]').setInputFiles(pngPath);
     await page.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
+    const pngSheet = page.getByRole("dialog", { name: t.planos.uploadByKind.PLANO });
+    await pngSheet.locator('input[type="file"][name="file"]').setInputFiles(pngPath);
+    await pngSheet.getByRole("button", { name: t.planos.uploadByKind.PLANO }).click();
     await expect(imageCard.first()).toBeVisible({ timeout: 60_000 });
     created.push(`plano ${IMAGE_PLANO}`);
+  }
+
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
+  const equipoLink = page.getByRole("main").getByRole("link", { name: startsWith(EQUIPO_OBRA) });
+  if ((await equipoLink.count()) === 0) {
+    await page.getByRole("button", { name: t.dash.panelTitle, exact: true }).first().click();
+    const sheet = page.getByRole("dialog", { name: t.dash.panelTitle });
+    await sheet.getByLabel(`${t.dash.newSite} *`).fill(EQUIPO_OBRA);
+    await sheet.getByRole("button", { name: startsWith(t.dash.create) }).click();
+    await expect(equipoLink).toBeVisible();
+    created.push(`obra ${EQUIPO_OBRA}`);
   }
 
   testInfo.annotations.push({

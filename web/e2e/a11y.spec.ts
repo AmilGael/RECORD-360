@@ -8,6 +8,7 @@ import { dictionaries } from "../src/i18n/dictionaries";
 import { BLOQUE, OBRA, PARTIDA, fillReminder, follow, openCuaderno, sdLocalInput, selectPartida, startsWith } from "./helpers/partida";
 import { textContrast } from "./helpers/contrast";
 import { assertNoHorizontalOverflow, assertServerClean, collectServerErrors } from "./helpers/watch";
+import { pickRadio } from "./helpers/radio";
 
 // Smoke only. Serious and critical fail the run. Moderate issues are listed
 // and left for a later pass — disabling a rule to go green is not a fix.
@@ -37,10 +38,12 @@ async function scan(page: Page, where: string): Promise<{ blocking: string[]; mo
 async function createRequest(page: Page) {
   await page.getByRole("button", { name: t.changes.new }).click();
   const sheet = page.getByRole("dialog", { name: t.changes.new });
-  await sheet.getByRole("radio", { name: t.requests.kindChange }).check();
-  await sheet.getByRole("radio", { name: t.requests.severityImportant }).check();
+  await pickRadio(sheet, t.requests.kindChange);
+  await pickRadio(sheet, t.requests.severityImportant);
   await sheet.getByPlaceholder(t.changes.fieldTitle).fill(`Solicitud para axe ${Date.now()}`);
-  await sheet.locator('select[name="segmentIds"]').selectOption({ label: BLOQUE });
+  await sheet.getByRole("combobox", { name: t.changes.fieldPartidas }).click();
+  await sheet.getByRole("option", { name: BLOQUE }).click();
+  await sheet.getByRole("combobox", { name: t.changes.fieldPartidas }).click();
   await fillReminder(sheet, sdLocalInput(2));
   await expect(sheet.getByText(t.gps.ready)).toBeVisible();
   await sheet.getByRole("button", { name: t.changes.new }).click();

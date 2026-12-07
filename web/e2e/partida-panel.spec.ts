@@ -41,11 +41,13 @@ async function openBloque(page: Page, t: T) {
 
 const sheet = (page: Page, name: string) => page.getByRole("dialog", { name });
 
+// The route skeleton (loading.tsx) must never replace the workspace. The sheet
+// may show its own short skeleton while the preview's entries load.
 async function watchSkel(page: Page) {
   await page.evaluate(() => {
     (window as unknown as { __skelSeen?: boolean }).__skelSeen = false;
     new MutationObserver(() => {
-      if (document.querySelector(".skel")) {
+      if ([...document.querySelectorAll(".skel")].some((el) => !el.closest('[role="dialog"]'))) {
         (window as unknown as { __skelSeen?: boolean }).__skelSeen = true;
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
@@ -263,6 +265,9 @@ for (const lang of langs) {
     await openPanelMenu(open, t);
     await open.getByText(t.project.editPartida).click();
     const moveForm = open.locator("form").filter({ has: page.getByLabel(t.project.moveTo) });
+    // The select takes its bloque from the preview and remounts when it lands,
+    // so a pick made before then is lost: wait for the current bloque first.
+    await expect(moveForm.getByLabel(t.project.moveTo)).not.toHaveValue("");
     await moveForm.getByLabel(t.project.moveTo).selectOption({ label: "Sala" });
     await moveForm.getByRole("button").click();
 

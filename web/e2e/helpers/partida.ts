@@ -5,6 +5,9 @@ import type { dictionaries } from "../../src/i18n/dictionaries";
 // Every registro written by e2e goes to ONE partida ("Pruebas automáticas" in
 // bloque Sala of the demo obra) so the demo partidas stay clean.
 export const OBRA = "E2E Obra Demo";
+// An obra the fixture leaves with nobody assigned, so its Equipo tab always
+// shows the assign form (the demo obra has the only resident, which hides it).
+export const EQUIPO_OBRA = "E2E Obra Equipo";
 export const BLOQUE = "Sala";
 export const PARTIDA = "Pruebas automáticas";
 
@@ -129,7 +132,7 @@ export async function submitComposerWithoutLocation(page: Page, t: T): Promise<v
 
 /** Record cards the server has sealed (only server-accepted registros carry a seal). */
 export function sealedCards(page: Page) {
-  return page.locator(".card").filter({ has: page.locator(".record-seal") });
+  return page.locator(".record-card").filter({ has: page.locator(".record-seal") });
 }
 
 /** The sealed record card for `text`. */

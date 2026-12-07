@@ -25,7 +25,10 @@ for (const lang of ["es", "en"] as const) {
       await follow(page, startsWith(OBRA));
       await page.goto(`${new URL(page.url()).pathname}/planos`);
       await page.waitForLoadState("networkidle");
-      const planos = page.locator("form").filter({ has: page.locator('input[type="file"][name="file"]') });
+      await page.getByRole("button", { name: t.planos.upload }).click();
+      const planosSheet = page.getByRole("dialog", { name: t.planos.upload });
+      // `has` resolves inside each form, so it takes a form-relative locator.
+      const planos = planosSheet.locator("form").filter({ has: page.locator('input[type="file"][name="file"]') });
       await planos.getByRole("button", { name: t.planos.upload }).click();
       await expect(planos.getByRole("alert")).toHaveText(message, { timeout: 3000 });
       await expect(planos.getByRole("button", { name: t.planos.choose })).toBeFocused();

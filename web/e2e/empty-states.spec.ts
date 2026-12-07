@@ -5,30 +5,40 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme, type Theme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
+import { escapeRe } from "./helpers/partida";
 
 const OBRA = "R17 Vacio";
 const langs: Lang[] = ["es", "en"];
 const themes: Theme[] = ["dark", "light"];
 
-async function openEmptyObra(page: Page, createLabel: string): Promise<string> {
+/** The obra's card in the obras list, matched on its whole title. */
+function obraCard(page: Page, name: string) {
+  return page
+    .locator("#dash-active-list .project-card")
+    .filter({ has: page.locator(".repo-title", { hasText: new RegExp(`^${escapeRe(name)}$`) }) });
+}
+
+// Each variant owns one obra (named for its project, language and theme), so
+// no two parallel workers ever create the same one, and a rerun reuses it.
+async function openEmptyObra(page: Page, name: string, panelTitle: string, createLabel: string): Promise<string> {
   await page.goto("/app");
   await page.waitForLoadState("networkidle");
-  const existing = page.getByRole("link", { name: OBRA });
-  if (await existing.count()) {
-    const href = await existing.first().getAttribute("href");
-    if (!href) throw new Error("empty obra has no href");
-    await existing.first().click();
-    return href;
+  const card = obraCard(page, name);
+  if ((await card.count()) === 0) {
+    // "Nueva obra" opens the sheet; "Crear obra" submits it.
+    await page.getByRole("button", { name: panelTitle, exact: true }).first().click();
+    const sheet = page.getByRole("dialog", { name: panelTitle });
+    await sheet.locator("#dash-name").fill(name);
+    await sheet.getByRole("button", { name: createLabel }).click();
+    await expect(card).toHaveCount(1, { timeout: 20_000 });
   }
-  await page.locator("details.panel-create").evaluate((el: HTMLDetailsElement) => { el.open = true; });
-  await page.locator("#dash-name").fill(OBRA);
-  await page.locator("details.panel-create").getByRole("button", { name: createLabel }).click();
-  const created = page.getByRole("link", { name: OBRA });
-  await expect(created).toBeVisible({ timeout: 20_000 });
-  const href = await created.getAttribute("href");
-  if (!href) throw new Error("created obra has no href");
-  await created.click();
-  await expect(page.getByRole("heading", { name: OBRA })).toBeVisible();
+  // Exactly one: a duplicate would mean the check above raced or leaked.
+  await expect(card).toHaveCount(1);
+  const link = card.locator("a.project-card-link");
+  const href = await link.getAttribute("href");
+  if (!href) throw new Error("empty obra has no href");
+  await link.click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
   return href;
 }
 
@@ -44,7 +54,7 @@ for (const lang of langs) {
       await setTheme(page, theme);
       await loginAs(page, "admin");
 
-      const href = await openEmptyObra(page, t.dash.create);
+      const href = await openEmptyObra(page, `${OBRA} ${info.project.name} ${lang} ${theme}`, t.dash.panelTitle, t.dash.create);
       await expect(page.getByText(t.project.emptyBlocks)).toBeVisible();
       await expect(page.getByText(t.project.emptyBlocksHint)).toBeVisible();
       await expect(page.getByRole("button", { name: t.project.newBloque, exact: true })).toBeVisible();

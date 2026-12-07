@@ -100,7 +100,7 @@ test("R-18 the partida date filters take digits", async ({ page }) => {
   await page.goto("/app");
   await follow(page, startsWith(OBRA));
   await follow(page, startsWith(BLOQUE));
-  await page.locator(".partida-filter-bar summary").first().click();
+  await page.locator(".partida-filter-bar .ui-disclosure-trigger").first().click();
   const from = page.locator('[data-local-date="ffrom"]');
   await keypad(from, "05012026");
   await expect(from).toHaveValue("05/01/2026");

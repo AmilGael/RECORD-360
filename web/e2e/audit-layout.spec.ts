@@ -56,7 +56,7 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]] as const) {
 
       // Block cards: opening is the bordered action, the admin actions live in Más acciones.
       await settle(`/app/projects/${projectId}`);
-      const card = page.locator(".card").filter({ hasText: "Torre" });
+      const card = page.locator(".bloque-card").filter({ hasText: "Torre" });
       const open = card.getByRole("link", { name: t.project.openBloque, exact: true });
       const menu = card.getByRole("button", { name: t.project.moreActions, exact: true });
       expect.soft(await border(open), "open block is a button").toBeGreaterThan(0);
@@ -93,12 +93,22 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]] as const) {
       const closedCard = page.locator(".bloque-card").filter({ hasText: closedSegment.name });
       await closedCard.getByRole("button", { name: t.project.moreActions, exact: true }).click();
       await expect(closedCard.getByRole("button", { name: t.lifecycle.reopenBlock, exact: true })).toBeVisible();
-      await closedCard.getByRole("button", { name: t.project.deleteBloque }).click();
-      await expect(closedCard.getByRole("button", { name: t.project.yes, exact: true })).toBeVisible();
-      await shot(page, "block-card-confirm");
       const closedPanel = await box(closedCard.locator(".overflow-panel"));
       expect.soft(closedPanel.x).toBeGreaterThanOrEqual(0);
       expect.soft(closedPanel.x + closedPanel.width).toBeLessThanOrEqual(width);
+      // Borrar asks first, in a modal that also stays inside the screen.
+      await closedCard.getByRole("button", { name: t.project.deleteBloque }).click();
+      const confirmDelete = page.getByRole("dialog", { name: t.project.deleteBloque });
+      await expect(confirmDelete).toBeVisible();
+      await expect(confirmDelete.getByRole("button", { name: t.project.deleteBloque, exact: true })).toBeVisible();
+      await expect(confirmDelete.getByRole("button", { name: t.project.no, exact: true })).toBeVisible();
+      await shot(page, "block-card-confirm");
+      const confirmBox = await box(confirmDelete);
+      expect.soft(confirmBox.x, "confirm inside left edge").toBeGreaterThanOrEqual(0);
+      expect.soft(confirmBox.x + confirmBox.width, "confirm inside right edge").toBeLessThanOrEqual(width);
+      await confirmDelete.getByRole("button", { name: t.project.no, exact: true }).click();
+      await expect(confirmDelete).toBeHidden();
+      expect(await prisma.segment.count({ where: { id: closedSegment.id } }), "cancel keeps the bloque").toBe(1);
 
       // Cuaderno header: meter and menu are centred on one line.
       await settle(`/app/projects/${projectId}?block=${segment.id}`);
@@ -143,7 +153,7 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]] as const) {
       await shot(page.locator("#composer"), "composer");
 
       // The record card's header follows the card's rounded corners.
-      const record = page.locator(".card").filter({ has: page.locator(".record-seal") });
+      const record = page.locator(".record-card").filter({ has: page.locator(".record-seal") });
       await record.scrollIntoViewIfNeeded();
       const head = record.locator(".record-head");
       expect.soft(await head.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(0);
@@ -155,13 +165,13 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]] as const) {
 
       // Three audiences: one row on a wide screen, one column on a phone.
       await settle(`/app/projects/${projectId}/informes`);
-      const options = page.locator(".role-option");
+      const options = page.locator("form.informes-card .ui-radio-card");
       await expect.soft(options).toHaveCount(3);
       const places = [await box(options.nth(0)), await box(options.nth(1)), await box(options.nth(2))];
       const rows = new Set(places.map((p) => Math.round(p.y))).size;
       expect.soft(rows, "audience rows").toBe(phone ? 3 : 1);
       await assertNoHorizontalOverflow(page, "informes");
-      await shot(page.locator("form.card"), "audiences");
+      await shot(page.locator("form.informes-card"), "audiences");
     } finally {
       await own.remove();
     }

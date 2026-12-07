@@ -86,9 +86,12 @@ test("R-14 image zoom scrolls inside the viewer", async ({ page }) => {
   const img = viewer.locator("img.plano-viewer-image");
   await expect(img).toBeVisible();
   const host = viewer.locator(".plano-viewer-pages");
+  // Measure the image itself: the viewer's own padding does not zoom.
+  const width = () => img.evaluate((el) => el.getBoundingClientRect().width);
+  const fit = await width();
   await zoomToMax(page);
-  const sizes = await host.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-  expect(sizes.scroll).toBeGreaterThan(sizes.client * 2.8);
+  await expect.poll(width).toBeGreaterThan(fit * 2.8);
+  expect(await host.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(fit);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
@@ -97,7 +100,8 @@ test("R-14 an image that cannot load says so", async ({ page, consoleGuard }) =>
   await openPlanos(page);
   await page.route(/\/api\/media\//, (route) => route.fulfill({ status: 404, body: "" }));
   const viewer = await openCard(page, /Q5-detalle/);
-  await expect(viewer.getByRole("alert")).toHaveText(t.planos.viewerError);
+  // The alert is an empty state: the message plus its retry and open-original actions.
+  await expect(viewer.getByRole("alert")).toContainText(t.planos.viewerError);
 });
 
 test("R-14 an oversized set is bounded and says so", async ({ page }) => {

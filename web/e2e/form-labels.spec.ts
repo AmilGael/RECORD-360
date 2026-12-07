@@ -4,7 +4,7 @@ import { test, expect } from "./helpers/guards";
 import { credentialsFor, loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { assertNoHorizontalOverflow } from "./helpers/watch";
-import { BLOQUE, OBRA, follow, openTestPartida, startsWith } from "./helpers/partida";
+import { BLOQUE, EQUIPO_OBRA, OBRA, follow, openTestPartida, startsWith } from "./helpers/partida";
 import { assertLocalDatabase } from "./setup/carga-load";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 
@@ -188,7 +188,8 @@ for (const lang of langs) {
       await setLang(page, lang);
       await setTheme(page, theme);
       await loginAs(page, "admin");
-      const href = await page.getByRole("link", { name: "E2E Obra Demo" }).first().getAttribute("href");
+      // The demo obra has everyone assigned, which hides the form; this obra has no one.
+      const href = await page.getByRole("main").getByRole("link", { name: startsWith(EQUIPO_OBRA) }).first().getAttribute("href");
       await page.goto(`${href}/equipo`);
       const t = dictionaries[lang].project;
       const form = page.locator(".assignment-form");

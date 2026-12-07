@@ -62,7 +62,7 @@ async function submitRegistro(page: Page, t: (typeof dictionaries)["es"], text: 
 async function checkAndResolvePending(page: Page, t: (typeof dictionaries)["es"], text: string, due: RegExp, name: string, info: TestInfo) {
   await page.goto("/app/pending?kind=reminder");
   await page.waitForLoadState("networkidle");
-  const row = page.locator(".row").filter({ hasText: text });
+  const row = page.locator(".inbox-row").filter({ hasText: text });
   await expect(row).toBeVisible();
   await expect(row).toContainText(`${t.pendingWork.dueLabel}:`);
   await expect(row).toContainText(due);
@@ -71,7 +71,7 @@ async function checkAndResolvePending(page: Page, t: (typeof dictionaries)["es"]
   await resolvePendingRow(page, t, row);
   // A fresh load proves the resolution persisted, not just the optimistic removal.
   await page.reload();
-  await expect(page.locator(".row").filter({ hasText: text })).toHaveCount(0);
+  await expect(page.locator(".inbox-row").filter({ hasText: text })).toHaveCount(0);
 }
 
 async function prepare(page: Page, lang: Lang, theme: Theme = "dark") {
@@ -153,7 +153,7 @@ test.describe("record cards and notifications", () => {
         await expect(page.getByRole("heading", { level: 1, name: t.notifications.title })).toBeVisible();
         // A screenshot taken before hydration edits input styles and React reports a mismatch.
         await page.waitForLoadState("networkidle");
-        const firstTime = page.locator(".row").first().locator("p.text-steel").last();
+        const firstTime = page.locator(".notif-row").first().locator(".inbox-row-meta").last();
         await expect(firstTime).toContainText(dayPeriod(lang));
         await expect(firstTime).not.toContainText("GMT-4");
         await page.screenshot({ path: shot(`notifications-${lang}-${theme}`, info), fullPage: true });
