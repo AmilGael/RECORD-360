@@ -375,6 +375,7 @@ export default async function ProjectPage({
               emptyBlockViewerHint: P.emptyBlockViewerHint, emptyBlockBack: P.emptyBlockBack,
               concluded: t.lifecycle.concluded, aging7: P.aging7, aging14: P.aging14, noActivity: P.noActivity,
               dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
+              groupNotStarted: P.groupNotStarted, groupConcluded: P.groupConcluded,
             }}
             panelT={{
               empty: P.summaryEmpty, noEntries: P.summaryNoEntries,
@@ -387,6 +388,7 @@ export default async function ProjectPage({
               tagsLabel: P.tagsLabel, categories: t.composer.categories,
               dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
               signatures: t.signatures.title, noSignatures: t.signatures.none,
+              sign: t.signatures.sign, moreActions: P.moreActions,
             }}
           />
         </div>

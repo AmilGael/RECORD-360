@@ -4,7 +4,7 @@ import { RenameSegmentForm } from "@/components/project-edit-controls";
 import { BloqueLabel } from "@/components/bloque-label";
 import { NewPartidaSheet } from "@/components/new-record-sheets";
 import { PartidaFilterBar, type PartidaFacets } from "@/components/partida-filter-bar";
-import { PartidaCardGrid } from "@/components/partida-card-grid";
+import { PartidaCardGrid, ROW_LAYOUT_THRESHOLD } from "@/components/partida-card-grid";
 import { EmptyState } from "@/components/empty-state";
 import { applyPartidaNameFilter, shouldAdoptUrlQuery } from "@/lib/project/partida-filter";
 import { partidaCardModel } from "@/lib/partida/card-model";
@@ -35,6 +35,7 @@ type TreeT = {
   recordsOne: string; recordsMany: string; statusNotStarted: string; statusInProgress: string;
   newPartidaButton: string; close: string;
   dueDateLabel: string; dueLabel: string; overdue: string;
+  groupNotStarted: string; groupConcluded: string;
 };
 
 type ActiveBlock = { id: string; name: string; closedAt: Date | string | null } | null;
@@ -165,11 +166,14 @@ export function ProjectFileTree({
           selectedId={selectedId}
           onSelect={onSelect}
           emptyLabel={t.noResults}
+          searchActive={named.hasFilters || q.trim() !== ""}
+          compact={filters.scopeTotal > ROW_LAYOUT_THRESHOLD}
           t={{
             recordsOne: t.recordsOne, recordsMany: t.recordsMany, noActivity: t.noActivity,
             statusNotStarted: t.statusNotStarted, statusInProgress: t.statusInProgress, statusConcluded: t.concluded,
             aging7: t.aging7, aging14: t.aging14,
             dueLabel: t.dueLabel, overdue: t.overdue,
+            groupNotStarted: t.groupNotStarted, groupConcluded: t.groupConcluded,
           }}
         />
       )}
