@@ -185,11 +185,17 @@ export function PartidaWorkspace({
         el.focus();
         return document.activeElement === el;
       };
-      if (tryFocus(document.querySelector<HTMLElement>(`[data-partida-id="${CSS.escape(was)}"]`))) return;
-      // The group's own summary is always focusable, open or closed.
-      const group = summary();
-      if (group) group.focus();
-      else tryFocus(document.querySelector<HTMLElement>(".partida-card-btn"));
+      const row = document.querySelector<HTMLElement>(`[data-partida-id="${CSS.escape(was)}"]`);
+      if (tryFocus(row)) return;
+      // Concluded into the collapsed group: land on that group's summary.
+      const closed = row?.closest("details:not([open])")?.querySelector<HTMLElement>(":scope > summary");
+      if (closed) {
+        closed.focus();
+        return;
+      }
+      // Gone from the list (moved or archived): the top of the list, then the group summary.
+      if (tryFocus(Array.from(document.querySelectorAll<HTMLElement>(".partida-card-btn")).find((el) => !el.closest("details:not([open])")))) return;
+      summary()?.focus();
     }, 50);
     return () => window.clearTimeout(id);
   }, [selectedId]);

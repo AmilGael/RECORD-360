@@ -37,14 +37,21 @@ export async function ensureCocinaFixture(): Promise<void> {
         const done = existing.completedAt;
         const signed = done !== null && existing.signatures.some((s) => s.signedAt >= done);
         if (done === null || signed) {
-          await tx.partida.update({ where: { id: existing.id }, data: { progressPct: 100, completedAt: new Date(Date.now() + 1000) } });
+          // Strictly after every signature it already has, so none of them counts.
+          const latest = Math.max(0, ...existing.signatures.map((s) => s.signedAt.getTime()));
+          const completedAt = new Date(Math.max(Date.now(), latest + 1));
+          await tx.partida.update({ where: { id: existing.id }, data: { progressPct: 100, completedAt } });
         }
       }
-      const live = await tx.partida.count({ where: { segmentId: segment.id, deletedAt: null } });
-      for (let i = 1; live + i - 1 < LONG_BLOCK; i++) {
+      // Count only rows actually added: a filler name that already exists does
+      // not move the block closer to the threshold.
+      let live = await tx.partida.count({ where: { segmentId: segment.id, deletedAt: null } });
+      for (let i = 1; live < LONG_BLOCK; i++) {
         const name = `R-08 fila ${i}`;
         const have = await tx.partida.findFirst({ where: { segmentId: segment.id, name, deletedAt: null }, select: { id: true } });
-        if (!have) await tx.partida.create({ data: { projectId: segment.projectId, segmentId: segment.id, name, progressPct: 10 } });
+        if (have) continue;
+        await tx.partida.create({ data: { projectId: segment.projectId, segmentId: segment.id, name, progressPct: 10 } });
+        live++;
       }
     });
   } finally {
