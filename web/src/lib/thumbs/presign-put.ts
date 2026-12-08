@@ -16,13 +16,13 @@ export function thumbFile(blob: Blob): File {
   });
 }
 
-export async function putViaPresign(blob: Blob, contentType: string): Promise<DirectGrant | null> {
+export async function putViaPresign(blob: Blob, contentType: string, projectId: string): Promise<DirectGrant | null> {
   let presign: PresignResponse;
   try {
     const res = await fetch("/api/uploads/presign", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contentType, size: blob.size }),
+      body: JSON.stringify({ contentType, size: blob.size, projectId }),
     });
     const body = (await res.json()) as PresignResponse;
     if (!res.ok || !body.direct) return null;
