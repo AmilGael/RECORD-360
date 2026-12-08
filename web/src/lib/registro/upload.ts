@@ -1,5 +1,11 @@
 import type { Storage } from "@/lib/storage/types";
 import { attachmentKindForType } from "@/lib/storage/mime";
+import {
+  MAX_IMAGE_DIMENSION,
+  MAX_IMAGE_PIXELS,
+  matchesMagicBytes,
+  parseImageDimensions,
+} from "@/lib/storage/magic";
 import type { AttachmentType } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { UserError } from "@/lib/errors/user-error";
@@ -21,22 +27,24 @@ export const SIZE_CAP: Record<AttachmentType, number> = {
 
 /**
  * Validate, content-hash, and store uploaded files (image / pdf / video / audio).
- * - Empty / 0-byte files are skipped.
- * - Disallowed MIME type → rejected before any bytes are stored.
- * - Over the per-type size cap → rejected.
- * - Storage failure → a generic error (never blamed on the file type).
+ * - Empty / 0-byte files are dropped first so they don't count toward limits.
+ * - Every file is validated (count, total size, type, per-type cap, magic bytes,
+ *   and image dimensions) BEFORE any `storage.put` is attempted.
+ * - If a later `storage.put` fails, already-written keys are best-effort removed.
  */
 export async function prepareAttachments(files: File[], storage: Storage): Promise<PreparedAttachment[]> {
-  if (files.length > MAX_FILES) {
+  const nonEmpty = files.filter((file): file is File => Boolean(file) && file.size > 0);
+  if (nonEmpty.length > MAX_FILES) {
     throw new UserError("fileTooMany", { max: MAX_FILES });
   }
-  const totalBytes = files.reduce((sum, file) => sum + (file?.size ?? 0), 0);
+  const totalBytes = nonEmpty.reduce((sum, file) => sum + file.size, 0);
   if (totalBytes > MAX_TOTAL_BYTES) {
     throw new UserError("fileTotalTooBig");
   }
-  const out: PreparedAttachment[] = [];
-  for (const file of files) {
-    if (!file || file.size === 0) continue;
+
+  // Validate all files and read their buffers before writing anything to storage.
+  const validated: Array<{ file: File; kind: AttachmentType; buffer: Buffer; sha256: string }> = [];
+  for (const file of nonEmpty) {
     const kind = attachmentKindForType(file.type);
     if (!kind) {
       throw new UserError("fileType");
@@ -45,14 +53,45 @@ export async function prepareAttachments(files: File[], storage: Storage): Promi
       throw new UserError("fileTooBig");
     }
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (!matchesMagicBytes(buffer, file.type)) {
+      throw new UserError("fileType");
+    }
+    if (kind === "IMAGE") {
+      const dims = parseImageDimensions(buffer, file.type);
+      if (!dims) {
+        throw new UserError("fileType");
+      }
+      if (
+        dims.width > MAX_IMAGE_DIMENSION ||
+        dims.height > MAX_IMAGE_DIMENSION ||
+        dims.width * dims.height > MAX_IMAGE_PIXELS
+      ) {
+        throw new UserError("imageDimensionsTooBig", { max: "40 MP" });
+      }
+    }
     const sha256 = createHash("sha256").update(buffer).digest("hex");
+    validated.push({ file, kind, buffer, sha256 });
+  }
+
+  const out: PreparedAttachment[] = [];
+  for (const item of validated) {
     let saved: { url: string; key: string };
     try {
-      saved = await storage.put({ buffer, filename: file.name, contentType: file.type });
+      saved = await storage.put({
+        buffer: item.buffer,
+        filename: item.file.name,
+        contentType: item.file.type,
+      });
     } catch {
+      if (out.length > 0 && storage.remove) {
+        const cleanup = await Promise.allSettled(out.map(({ key }) => storage.remove!(key)));
+        for (const result of cleanup) {
+          if (result.status === "rejected") console.error("[prepareAttachments cleanup]", result.reason);
+        }
+      }
       throw new UserError("fileSaveFailed");
     }
-    out.push({ key: saved.key, fileType: kind, url: saved.url, sha256 });
+    out.push({ key: saved.key, fileType: item.kind, url: saved.url, sha256: item.sha256 });
   }
   return out;
 }

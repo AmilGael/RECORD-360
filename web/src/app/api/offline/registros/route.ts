@@ -17,6 +17,7 @@ const USER_ERROR_CODES: Partial<Record<ServerErrorKey, SyncErrorCode>> = {
   categoryInvalid: "category_invalid",
   fileType: "file_type",
   fileTooBig: "file_too_big",
+  imageDimensionsTooBig: "file_too_big",
   fileTooMany: "file_too_many",
   fileTotalTooBig: "file_total",
   fileSaveFailed: "file_save",
@@ -97,13 +98,16 @@ export async function POST(request: Request) {
       });
       id = record.id;
     } catch (error) {
-      if (!isIdempotencyConflict(error)) throw error;
-      // This transaction rolled back. Delete only the objects this request
-      // wrote. The winner's independently uploaded objects stay attached.
-      const cleanup = await Promise.allSettled(attachments.map(({ key }) => storage.remove(key)));
-      for (const result of cleanup) {
-        if (result.status === "rejected") console.error("[offline replay attachment cleanup]", result.reason);
+      // The transaction did not commit (either an idempotency race or any other
+      // appendRegistro failure). Best-effort delete only the objects this
+      // request wrote so failed syncs never orphan files in storage.
+      if (attachments.length > 0) {
+        const cleanup = await Promise.allSettled(attachments.map(({ key }) => storage.remove(key)));
+        for (const result of cleanup) {
+          if (result.status === "rejected") console.error("[offline attachment cleanup]", result.reason);
+        }
       }
+      if (!isIdempotencyConflict(error)) throw error;
       const winner = await findExisting();
       if (!winner) throw error;
       return Response.json({ id: winner.id, deduped: true }, { status: 200 });

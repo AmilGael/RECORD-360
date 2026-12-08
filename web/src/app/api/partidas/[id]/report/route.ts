@@ -12,6 +12,7 @@ import { loadCompanySealPng } from "@/lib/report/seal";
 import { stampSealOnEveryPage, PAGE_BOTTOM_RESERVED } from "@/lib/report/pdf";
 import { pdfAttachmentCount, pdfCategory, pdfLabels, pdfRole, pdfTime, sanitizePdfText } from "@/lib/report/text";
 import { zonedDate } from "@/lib/time/zone";
+import { resolveAppUrl } from "@/lib/app-url";
 import QRCode from "qrcode";
 // pdfkit is listed in serverExternalPackages and must be required at runtime.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -138,10 +139,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
   // QR code top-right (verify URL)
   const qr = await QRCode.toBuffer(
-    `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/verify/${partida.project.registrationCode}`,
+    `${resolveAppUrl()}/verify/${partida.project.registrationCode}`,
     { margin: 1, width: 110 },
   );
-  doc.image(qr, doc.page.width - 50 - 80, 50, { width: 80 });
+  try {
+    doc.image(qr, doc.page.width - 50 - 80, 50, { width: 80 });
+  } catch (err) {
+    console.error("[partida report] failed to draw QR image", err);
+  }
 
   doc.font(FONT_BOLD).fontSize(18).fillColor(PRIMARY).text(sanitizePdfText(partida.project.company.name), 50, 50, { width: doc.page.width - 200 });
   doc.font(FONT_NORMAL).fontSize(11).fillColor(MUTED);
@@ -265,6 +270,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
         "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {
