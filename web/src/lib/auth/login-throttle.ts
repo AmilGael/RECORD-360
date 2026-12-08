@@ -35,23 +35,23 @@ export async function loginThrottleFailure(key: string, now = new Date(), maxFai
 
   const [row] = await prisma.$queryRaw<Array<{ failures: number; blockedUntil: Date | null }>>`
     INSERT INTO "LoginAttempt" ("key", "failures", "windowStartedAt", "blockedUntil", "lastFailureAt", "updatedAt")
-    VALUES (${key}, 1, ${now}, CAST(${initialBlock} AS TIMESTAMP(3)), ${now}, ${now})
+    VALUES (${key}, 1, (${now}::timestamptz AT TIME ZONE 'UTC'), (CAST(${initialBlock} AS TIMESTAMPTZ) AT TIME ZONE 'UTC'), (${now}::timestamptz AT TIME ZONE 'UTC'), (${now}::timestamptz AT TIME ZONE 'UTC'))
     ON CONFLICT ("key") DO UPDATE SET
       "failures" = CASE
-        WHEN "LoginAttempt"."windowStartedAt" <= ${windowCutoff} THEN 1
+        WHEN "LoginAttempt"."windowStartedAt" <= (${windowCutoff}::timestamptz AT TIME ZONE 'UTC') THEN 1
         ELSE "LoginAttempt"."failures" + 1
       END,
       "windowStartedAt" = CASE
-        WHEN "LoginAttempt"."windowStartedAt" <= ${windowCutoff} THEN ${now}
+        WHEN "LoginAttempt"."windowStartedAt" <= (${windowCutoff}::timestamptz AT TIME ZONE 'UTC') THEN (${now}::timestamptz AT TIME ZONE 'UTC')
         ELSE "LoginAttempt"."windowStartedAt"
       END,
       "blockedUntil" = CASE
-        WHEN "LoginAttempt"."windowStartedAt" <= ${windowCutoff} THEN CAST(${initialBlock} AS TIMESTAMP(3))
-        WHEN "LoginAttempt"."failures" + 1 >= ${maxFailures} THEN ${blockUntil}
+        WHEN "LoginAttempt"."windowStartedAt" <= (${windowCutoff}::timestamptz AT TIME ZONE 'UTC') THEN (CAST(${initialBlock} AS TIMESTAMPTZ) AT TIME ZONE 'UTC')
+        WHEN "LoginAttempt"."failures" + 1 >= ${maxFailures} THEN (${blockUntil}::timestamptz AT TIME ZONE 'UTC')
         ELSE "LoginAttempt"."blockedUntil"
       END,
-      "lastFailureAt" = ${now},
-      "updatedAt" = ${now}
+      "lastFailureAt" = (${now}::timestamptz AT TIME ZONE 'UTC'),
+      "updatedAt" = (${now}::timestamptz AT TIME ZONE 'UTC')
     RETURNING "failures", "blockedUntil"
   `;
 

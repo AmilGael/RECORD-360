@@ -8,22 +8,22 @@ export async function rateLimit(key: string, max: number, windowMs: number, now 
   const windowCutoff = new Date(now.getTime() - windowMs);
   const [row] = await prisma.$queryRaw<Array<{ failures: number }>>`
     INSERT INTO "LoginAttempt" ("key", "failures", "windowStartedAt", "blockedUntil", "lastFailureAt", "updatedAt")
-    VALUES (${key}, 1, ${now}, NULL, ${now}, ${now})
+    VALUES (${key}, 1, (${now}::timestamptz AT TIME ZONE 'UTC'), NULL, (${now}::timestamptz AT TIME ZONE 'UTC'), (${now}::timestamptz AT TIME ZONE 'UTC'))
     ON CONFLICT ("key") DO UPDATE SET
       "failures" = CASE
-        WHEN "LoginAttempt"."windowStartedAt" <= ${windowCutoff} THEN 1
+        WHEN "LoginAttempt"."windowStartedAt" <= (${windowCutoff}::timestamptz AT TIME ZONE 'UTC') THEN 1
         ELSE "LoginAttempt"."failures" + 1
       END,
       "windowStartedAt" = CASE
-        WHEN "LoginAttempt"."windowStartedAt" <= ${windowCutoff} THEN ${now}
+        WHEN "LoginAttempt"."windowStartedAt" <= (${windowCutoff}::timestamptz AT TIME ZONE 'UTC') THEN (${now}::timestamptz AT TIME ZONE 'UTC')
         ELSE "LoginAttempt"."windowStartedAt"
       END,
       "blockedUntil" = CASE
-        WHEN "LoginAttempt"."windowStartedAt" <= ${windowCutoff} THEN NULL
+        WHEN "LoginAttempt"."windowStartedAt" <= (${windowCutoff}::timestamptz AT TIME ZONE 'UTC') THEN NULL
         ELSE "LoginAttempt"."blockedUntil"
       END,
-      "lastFailureAt" = ${now},
-      "updatedAt" = ${now}
+      "lastFailureAt" = (${now}::timestamptz AT TIME ZONE 'UTC'),
+      "updatedAt" = (${now}::timestamptz AT TIME ZONE 'UTC')
     RETURNING "failures"
   `;
   return (row?.failures ?? 0) > max;
