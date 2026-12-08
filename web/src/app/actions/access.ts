@@ -13,6 +13,7 @@ import { writeAudit } from "@/lib/audit/log";
 import { Prisma, Role } from "@prisma/client";
 import { userText } from "@/lib/errors/form-result";
 import { UserError } from "@/lib/errors/user-error";
+import { resolveAppUrl } from "@/lib/app-url";
 
 export type RequestAccessState = { status: "idle" | "sent" | "error"; message?: string };
 
@@ -21,8 +22,8 @@ const WINDOW_MS = 60 * 60_000;
 const MAX_PER_IP = 10;
 
 function reviewUrl(): string | undefined {
-  const base = process.env.APP_URL;
-  return base ? `${base.replace(/\/$/, "")}/app/operator/access-requests` : undefined;
+  const base = resolveAppUrl();
+  return base ? `${base}/app/operator/access-requests` : undefined;
 }
 
 function cleanSingleLine(raw: unknown): string {

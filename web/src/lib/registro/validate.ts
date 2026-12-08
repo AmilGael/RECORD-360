@@ -11,8 +11,14 @@ import { UserError } from "@/lib/errors/user-error";
  * throws so the action rejects the request rather than storing bad data.
  */
 export function parseProgressPct(raw: unknown): number | null {
-  if (raw === null || raw === undefined || raw === "") return null;
-  const n = Number(raw);
+  if (raw === null || raw === undefined) return null;
+  let value: unknown = raw;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed === "") return null;
+    value = trimmed;
+  }
+  const n = Number(value);
   if (!Number.isInteger(n) || n < 0 || n > 100) {
     throw new UserError("progressRange");
   }

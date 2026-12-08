@@ -5,7 +5,7 @@ import { writeAudit } from "@/lib/audit/log";
 import { revalidatePath } from "next/cache";
 import { NotificationSeverity, Role } from "@prisma/client";
 import { parseChangeDescription, parseChangeTitle, parseReminderDueAt, parseResolutionNote, parseRequestGps, parseRequestKind, parseRequestSeverity } from "@/lib/cambios/validate";
-import { computeChangeSeal } from "@/lib/cambios/seal";
+import { CHANGE_SEAL_VERSION_V2, computeChangeSealV2 } from "@/lib/cambios/seal";
 import { prepareAttachments } from "@/lib/registro/upload";
 import { storage } from "@/lib/storage";
 import { appendRegistroTx } from "@/lib/registro/append";
@@ -148,14 +148,26 @@ export async function resolveChangeRequest(formData: FormData) {
         : cr.partidas.map((p) => ({ id: p.partidaId }));
       const ids = markerPartidas.map((p) => p.id);
 
-      const seal = computeChangeSeal({
-        code: cr.code, title: cr.title, description: cr.description,
+      const seal = computeChangeSealV2({
+        code: cr.code,
+        kind: cr.kind,
+        severity: cr.severity,
+        title: cr.title,
+        description: cr.description,
+        resolutionNote,
         costImpact: null,
-        daysImpact: null, partidaIds: ids,
-        authorId: cr.authorId, resolvedById: user.id, resolvedAt,
+        daysImpact: null,
+        segmentIds,
+        partidaIds: ids,
+        authorId: cr.authorId,
+        resolvedById: user.id,
+        resolvedAt,
       });
 
-      await tx.changeRequest.update({ where: { id: cr.id }, data: { seal } });
+      await tx.changeRequest.update({
+        where: { id: cr.id },
+        data: { seal, sealVersion: CHANGE_SEAL_VERSION_V2 },
+      });
 
       if (segmentIds.length && ids.length) {
         await tx.changeRequestPartida.createMany({

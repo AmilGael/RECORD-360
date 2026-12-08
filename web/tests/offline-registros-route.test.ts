@@ -19,6 +19,7 @@ vi.mock("@/lib/storage", () => ({ storage: {
   async remove(key: string) { blobs.delete(key); },
 } }));
 import { POST } from "@/app/api/offline/registros/route";
+import { makeFixtureFile } from "./helpers/fixtures";
 
 let companyId = "", userId = "", otherCo = "", otherUser = "", projectId = "", partidaId = "";
 beforeAll(async () => {
@@ -108,7 +109,7 @@ describe("POST /api/offline/registros", () => {
   it("acknowledges concurrent replays with the winning receipt and removes the losing blob", async () => {
     asUser();
     const fields = { partidaId, idempotencyKey: "k-concurrent", text: "record once" };
-    const photo = new File(["photo"], "proof.png", { type: "image/png" });
+    const photo = makeFixtureFile("proof.png", "image/png");
     const gate = Promise.withResolvers<void>();
     let uploads = 0;
     uploadBarrier = () => {
@@ -129,6 +130,21 @@ describe("POST /api/offline/registros", () => {
       expect([...blobs].map((key) => `/api/media/${key}`)).toEqual([record.attachments[0].url]);
     } finally {
       uploadBarrier = undefined;
+      blobs.clear();
+    }
+  });
+
+  it("cleans up uploaded attachments when appendRegistro fails with a non-idempotency error", async () => {
+    asUser();
+    const appendMod = await import("@/lib/registro/append");
+    const spy = vi.spyOn(appendMod, "appendRegistro").mockRejectedValueOnce(new Error("boom"));
+    const photo = makeFixtureFile("orphan.png", "image/png");
+    try {
+      const res = await POST(req({ partidaId, idempotencyKey: "k-fail-cleanup", text: "fails" }, photo));
+      expect(res.status).toBe(500);
+      expect(blobs.size).toBe(0);
+    } finally {
+      spy.mockRestore();
       blobs.clear();
     }
   });

@@ -38,6 +38,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
         "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (e) {

@@ -150,9 +150,10 @@ export default async function PartidaPage({
       </div>
       <div className="partida-detail-grid">
         <div className="partida-timeline">
-          <LogComposer partidaId={partida.id} t={t.composer} gpsCopy={t.gps} syncErrors={syncErrors} locations={locationLabels} correction={correction} reply={reply} lang={lang} />
+          <LogComposer partidaId={partida.id} userId={sessionUser.id} t={t.composer} gpsCopy={t.gps} syncErrors={syncErrors} locations={locationLabels} correction={correction} reply={reply} lang={lang} />
           <PendingEntries
             partidaId={partida.id}
+            userId={sessionUser.id}
             t={{
               ...t.offlineCapture,
               syncTitle: t.pendingWork.syncTitle,

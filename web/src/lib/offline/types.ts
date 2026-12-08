@@ -7,6 +7,12 @@ export interface QueuedAttachment {
 export interface QueuedRegistro {
   id: string;                   // client UUID == idempotencyKey
   partidaId: string;
+  /**
+   * Signed-in owner at capture time. Absent on legacy items queued before user
+   * scoping; legacy items continue to sync for the active user so upgrades
+   * never strand existing captures on a device.
+   */
+  userId?: string;
   text: string | null;
   category: string | null;
   gpsLat: number | null;
@@ -58,6 +64,18 @@ export type SyncErrorCode = (typeof SYNC_ERROR_CODES)[number];
 
 export function isSyncErrorCode(value: unknown): value is SyncErrorCode {
   return typeof value === "string" && (SYNC_ERROR_CODES as readonly string[]).includes(value);
+}
+
+/**
+ * True when a queued item belongs to `userId`. Legacy items without a stored
+ * `userId` return true so upgrades never strand pre-existing offline captures;
+ * items owned by a different user are hidden and never touched by this user's
+ * sync pass.
+ */
+export function belongsToUser(item: Pick<QueuedRegistro, "userId">, userId?: string): boolean {
+  if (!item.userId) return true;
+  if (!userId) return false;
+  return item.userId === userId;
 }
 
 export interface OfflineQueue {

@@ -298,6 +298,7 @@ model ChangeRequest {
   resolutionNote  String?
   reminderDueAt   DateTime?
   seal         String?
+  sealVersion  Int          @default(1)
   createdAt    DateTime     @default(now())
 
   partidas    ChangeRequestPartida[]

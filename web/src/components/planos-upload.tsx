@@ -67,13 +67,14 @@ export function PlanosUpload({
       const res = await fetch("/api/uploads/presign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentType: file.type, size: file.size }),
+        body: JSON.stringify({ contentType: file.type, size: file.size, projectId }),
       });
       const body = (await res.json()) as PresignResponse & { error?: string };
-      // Validation rejections (bad type / too large) are final — the server
-      // action would refuse the same file, so surface the message instead of
-      // falling back and re-uploading doomed bytes.
-      if (res.status === 413 || res.status === 415) return { ok: false, error: body.error ?? t.error };
+      // Validation and rate-limit rejections are final — the server action
+      // would refuse the same file or should not bypass throttling.
+      if (res.status === 413 || res.status === 415 || res.status === 429) {
+        return { ok: false, error: body.error ?? t.error };
+      }
       if (!res.ok) return null;
       presign = body;
     } catch {
@@ -103,7 +104,7 @@ export function PlanosUpload({
     rfd.set("sha256", hex(await crypto.subtle.digest("SHA-256", bytes)));
 
     if (thumb) {
-      const grant = await putViaPresign(thumb, thumb.type || "image/jpeg");
+      const grant = await putViaPresign(thumb, thumb.type || "image/jpeg", projectId);
       if (grant) {
         rfd.set("thumbKey", grant.key);
         rfd.set("thumbFileType", grant.fileType);

@@ -134,6 +134,8 @@ export async function purgePartida(formData: FormData) {
     companyId,
     userId,
     type: "delete.permanent",
+    eventKey: "partida.deleted",
+    projectId: purged.projectId,
     ...messageFields("delete.partida", { name: purged.name, actor: actor?.name ?? null }),
   })));
 }

@@ -1,6 +1,10 @@
 export interface Storage {
   put(file: { buffer: Buffer; filename: string; contentType: string }): Promise<{ url: string; key: string }>;
   get(key: string): Promise<NodeJS.ReadableStream>;
+  /** Read an inclusive byte range `[start, end]` from a stored object. */
+  getRange?(key: string, start: number, end: number): Promise<Buffer>;
+  /** Best-effort delete of a stored object (cleanup on rollback/rejection). */
+  remove?(key: string): Promise<void>;
   /** Presign a browser PUT directly to the backing store, bypassing the server
    *  (and its platform body-size ceiling). Optional: local-disk storage can't
    *  presign, and callers fall back to the server-action upload path. */
