@@ -115,7 +115,18 @@ export default async function ProjectLayout({
                   <input type="hidden" name="projectId" value={project.id} />
                   <button type="submit" className="icon-action"><Archive size={14} />{P.restoreProject}</button>
                 </InlineActionForm>
-                <PurgeProjectButton projectId={project.id} t={{ purge: t.dash.purge, purgeConfirm: t.dash.purgeConfirm, yes: t.dash.yes, no: t.dash.no }} />
+                <PurgeProjectButton
+                  projectId={project.id}
+                  name={project.name}
+                  t={{
+                    purge: t.dash.purge,
+                    purgeConfirm: t.dash.purgeConfirm,
+                    yes: t.dash.yes,
+                    no: t.dash.no,
+                    cancel: t.dash.cancel,
+                    confirmTypeLabel: t.dash.newSite,
+                  }}
+                />
               </>
             ) : (
               <ArchiveButton projectId={project.id} name={project.name} t={{ archive: t.dash.archive, title: t.dash.archiveTitle, body: t.dash.archiveBody, cancel: t.dash.cancel }} />

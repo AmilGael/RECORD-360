@@ -2,6 +2,7 @@
 
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { createProjectForm } from "@/app/actions/admin";
+import { ActionForm } from "@/components/action-form";
 import { FileField } from "@/components/file-field";
 import { Plus } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
@@ -49,7 +50,7 @@ export function HomeCreateSheet({
 }) {
   const [open, setOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
-  const [state, formAction] = useActionState<CreateState, FormData>(runCreate, {
+  const [state, formAction, pending] = useActionState<CreateState, FormData>(runCreate, {
     status: "idle",
     seq: 0,
   });
@@ -91,7 +92,7 @@ export function HomeCreateSheet({
         subtitle={t.panelHint}
         closeLabel={t.close}
       >
-        <form key={formKey} action={formAction} className="flex flex-col gap-4">
+        <ActionForm key={formKey} onAction={formAction} pending={pending} className="flex flex-col gap-4">
           <p className="text-[0.8rem] text-[var(--steel)] m-0">{t.requiredHint}</p>
 
           {showError && state.status === "error" && (
@@ -157,7 +158,7 @@ export function HomeCreateSheet({
           <SubmitButton className="btn btn-accent w-full mt-2">
             {t.create}
           </SubmitButton>
-        </form>
+        </ActionForm>
       </Sheet>
     </>
   );

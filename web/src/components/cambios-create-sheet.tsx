@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useId, useRef, useState, type ComponentProps } from "react";
 import { resolveChangeRequestForm } from "@/app/actions/cambios";
+import { ActionForm } from "@/components/action-form";
 import { CambiosCreate } from "@/components/cambios-create";
 import { CreateSheet } from "@/components/create-sheet";
 import { CheckCircle, ClipboardPlus, X } from "@/components/icons";
@@ -97,6 +98,7 @@ export function CambioResolutionForm({
 }) {
   const { toast } = useToast();
   const noteId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const decisionRef = useRef<"INTEGRATE" | "REJECT">("INTEGRATE");
 
   const [state, formAction, pending] = useActionState<FormError | null, FormData>(
@@ -104,6 +106,7 @@ export function CambioResolutionForm({
       if (!fd.get("action")) fd.set("action", decisionRef.current);
       const res = await resolveChangeRequestForm(prev, fd);
       if (!res) {
+        formRef.current?.reset();
         toast({ message: t.savedChanges, variant: "success" });
       }
       return res;
@@ -112,7 +115,7 @@ export function CambioResolutionForm({
   );
 
   return (
-    <form action={formAction} className="cr-actions">
+    <ActionForm ref={formRef} onAction={formAction} pending={pending} className="cr-actions">
       <input type="hidden" name="changeRequestId" value={changeRequestId} />
 
       {state?.error && (
@@ -169,6 +172,6 @@ export function CambioResolutionForm({
         </div>
         <span className="mono text-steel text-xs">{t.managerOnly}</span>
       </div>
-    </form>
+    </ActionForm>
   );
 }

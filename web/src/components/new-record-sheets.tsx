@@ -2,6 +2,7 @@
 import { useActionState, useId } from "react";
 import { createPartidaForm, createSegmentForm } from "@/app/actions/admin";
 import type { FormError } from "@/lib/errors/form-result";
+import { ActionForm } from "@/components/action-form";
 import { CreateSheet } from "@/components/create-sheet";
 import { SubmitButton } from "@/components/submit-button";
 import { Plus } from "@/components/icons";
@@ -20,16 +21,16 @@ function SheetCreateForm({ action, close, children }: {
   close: () => void;
   children: React.ReactNode;
 }) {
-  const [state, formAction] = useActionState<FormError | null, FormData>(async (prev, formData) => {
+  const [state, formAction, pending] = useActionState<FormError | null, FormData>(async (prev, formData) => {
     const result = await action(prev, formData);
     if (!result) close();
     return result;
   }, null);
   return (
-    <form action={formAction} className="grid gap-4">
+    <ActionForm onAction={formAction} pending={pending} className="grid gap-4">
       {state?.error && <p role="alert" className="form-error m-0">{state.error}</p>}
       {children}
-    </form>
+    </ActionForm>
   );
 }
 

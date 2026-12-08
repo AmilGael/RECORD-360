@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { signPartidaAction, type SignResult } from "@/app/actions/signatures";
+import { ActionForm } from "@/components/action-form";
 import { Eye, EyeOff } from "@/components/icons";
 
 export function SignPartidaForm({
@@ -40,7 +41,7 @@ export function SignPartidaForm({
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} className="partida-signature-form">
+    <ActionForm ref={formRef} onAction={action} pending={pending} className="partida-signature-form">
       <input type="hidden" name="partidaId" value={partidaId} />
       <div className="form-group m-0">
         <label className="form-label" htmlFor={statementId}>{t.statement}</label>
@@ -73,6 +74,6 @@ export function SignPartidaForm({
         <p role="alert" className="form-error m-0">{state.error}</p>
       )}
       {state?.ok && <p role="status" className="form-ok m-0">{t.signed}</p>}
-    </form>
+    </ActionForm>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { useFormPending } from "@/components/action-form";
 import { Upload } from "@/components/icons";
 
 /**
@@ -29,7 +30,9 @@ export function FileField({
   const labelTextId = useId();
   const [missing, setMissing] = useState(false);
   const [names, setNames] = useState("");
-  const { pending } = useFormStatus();
+  const { pending: statusPending } = useFormStatus();
+  const contextPending = useFormPending();
+  const pending = statusPending || contextPending;
 
   // form.reset() (after a save) empties the input without a change event.
   useEffect(() => {

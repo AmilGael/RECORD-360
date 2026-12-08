@@ -16,6 +16,7 @@ export type PartidaPanelShell = {
   completedAt: string | null;
   dueDate: string | null;
   tags: string[];
+  segmentId?: string | null;
   segmentName: string | null;
   segmentClosedAt: string | null;
 };
@@ -117,7 +118,7 @@ export function PanelMoreItems({
           }}
         >
           <label className="form-label" htmlFor={`rename-${partidaId}`}>{t.rename}</label>
-          <input id={`rename-${partidaId}`} name="name" defaultValue={name} required className="input" key={`name-${partidaId}-${name}`} />
+          <input id={`rename-${partidaId}`} name="name" defaultValue={name} required className="input" key={`name-${partidaId}`} />
           <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
         </form>
         <form
@@ -133,7 +134,7 @@ export function PanelMoreItems({
             lang={lang}
             defaultValue={dueDate ?? ""}
             className="input"
-            key={`due-${partidaId}-${dueDate ?? ""}`}
+            key={`due-${partidaId}`}
           />
           <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
         </form>
@@ -149,7 +150,7 @@ export function PanelMoreItems({
             name="segmentId"
             defaultValue={segmentId}
             className="input"
-            key={`seg-${partidaId}-${segmentId}`}
+            key={`seg-${partidaId}`}
           >
             <option value="">{t.ungrouped}</option>
             {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -168,7 +169,7 @@ export function PanelMoreItems({
             name="tags"
             defaultValue={tags.join(", ")}
             className="input"
-            key={`tags-${partidaId}-${tags.join(",")}`}
+            key={`tags-${partidaId}`}
           />
           <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
         </form>
@@ -241,7 +242,7 @@ export function PartidaPanelView({
     <OverflowMenu label={t.moreActions} closeOnSubmit>
       <PanelMoreItems
         partidaId={shell.id} name={name} concluded={concluded} segmentClosed={segmentClosed}
-        dueDate={dueDate} tags={tags} segmentId={preview?.segment?.id ?? ""} lang={lang} t={t} busy={busy} segments={segments}
+        dueDate={dueDate} tags={tags} segmentId={preview?.segment?.id ?? shell.segmentId ?? ""} lang={lang} t={t} busy={busy} segments={segments}
         onConclude={onConclude} onReopen={onReopen} onRename={onRename} onMove={onMove} onTags={onTags} onDueDate={onDueDate}
       />
     </OverflowMenu>
@@ -340,7 +341,7 @@ export function PartidaPanelView({
               max={99}
               step={1}
               defaultValue={Math.min(progressPct, 99)}
-              key={`progress-${shell.id}-${progressPct}`}
+              key={`progress-${shell.id}`}
               className="input"
             />
             <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>

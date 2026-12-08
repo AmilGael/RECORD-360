@@ -2083,7 +2083,20 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   .raphel-app .ui-select-search input,
   .raphel-app .toast-undo,
   .raphel-app .rail-recent-link,
-  .raphel-app .settings-check-option { min-height: 44px; }
+  .raphel-app .settings-check-option,
+  .raphel-app .icon-action,
+  .raphel-app .seg-toggle-item,
+  .raphel-app .record-doc-link,
+  .raphel-app .ui-select-option,
+  .raphel-app .cmdk-item,
+  .raphel-app .breadcrumbs-link { min-height: 44px; }
+  .raphel-app .icon-action,
+  .raphel-app .seg-toggle-item,
+  .raphel-app .record-doc-link,
+  .raphel-app .breadcrumbs-link { min-width: 44px; }
+  .raphel-app .seg-toggle-item,
+  .raphel-app .breadcrumbs-link { display: inline-flex; align-items: center; justify-content: center; }
+  .raphel-app .breadcrumbs-link { padding: 4px 8px; }
   .raphel-app .settings-check-option { padding-block: 6px; }
   .raphel-app .settings-check-option input[type="checkbox"] { width: 20px; height: 20px; }
   .raphel-app .toast-close,
@@ -2095,6 +2108,16 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   .raphel-app .lang-switch button { display: inline-flex; align-items: center; justify-content: center; }
   .raphel-app .auth-password-wrap .input { padding-right: 52px; }
   .raphel-app .auth-password-toggle { right: 2px; width: 44px; height: 44px; }
+}
+
+/* Prevent iOS Safari auto-zoom on focus (triggers below 16px). */
+@media (pointer: coarse), (max-width: 639px) {
+  .raphel-app .input.input,
+  .raphel-app select.input,
+  .raphel-app textarea.input,
+  .raphel-app .search-input.search-input,
+  .raphel-app .ui-select-search input,
+  .raphel-app .cmdk-input { font-size: max(16px, 1rem); }
 }
 
 /* The phone capture bar keeps its taller 48px buttons; the coarse-pointer

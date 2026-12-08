@@ -76,10 +76,6 @@ export default async function PartidaPage({
   const replyTarget = replyTo
     ? await prisma.registro.findFirst({ where: { id: replyTo, partidaId: partida.id } })
     : null;
-  const correctionCopy =
-    lang === "es"
-      ? { notice: "Corrigiendo", cancelLabel: "Cancelar", correct: "Corregir", replyNotice: "Respondiendo a", reply: "Responder" }
-      : { notice: "Correcting", cancelLabel: "Cancel", correct: "Correct", replyNotice: "Replying to", reply: "Reply" };
   // The banner names the entry by its time and text; its hash opens from the seal.
   const target = (r: NonNullable<typeof correctionTarget>, notice: string) => ({
     id: r.id,
@@ -88,10 +84,10 @@ export default async function PartidaPage({
     hash: r.hash,
     sealWord: t.record.sealWord,
     notice,
-    cancelLabel: correctionCopy.cancelLabel,
+    cancelLabel: t.record.cancelLabel,
   });
-  const correction = correctionTarget ? target(correctionTarget, correctionCopy.notice) : null;
-  const reply = replyTarget ? target(replyTarget, correctionCopy.replyNotice) : null;
+  const correction = correctionTarget ? target(correctionTarget, t.record.correctingNotice) : null;
+  const reply = replyTarget ? target(replyTarget, t.record.replyNotice) : null;
   // The partida's place in its bloque workspace: the Volver fallback and the
   // bloque crumb both land there with this partida selected.
   const bloqueHref = projectHrefWithParams(partida.projectId, {
@@ -173,8 +169,8 @@ export default async function PartidaPage({
               t={{
                 ...t.record,
                 categories: t.composer.categories,
-                correct: correctionCopy.correct,
-                reply: correctionCopy.reply,
+                correct: t.record.correct,
+                reply: t.record.reply,
                 capturado: t.offlineCapture.capturado,
                 sellado: t.offlineCapture.sellado,
                 media: {
