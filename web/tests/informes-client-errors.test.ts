@@ -50,6 +50,6 @@ describe("Informe request budget", () => {
   it("stays below Netlify's synchronous ceiling and bounds retries/output", () => {
     expect(INFORME_TIMEOUT_MS).toBe(50_000);
     expect(INFORME_MAX_RETRIES).toBe(1);
-    expect(INFORME_MAX_TOKENS).toBe(2048);
+    expect(INFORME_MAX_TOKENS).toBe(3072);
   });
 });

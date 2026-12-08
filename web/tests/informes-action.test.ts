@@ -13,7 +13,7 @@ vi.mock("@/lib/report/seal", () => ({ loadCompanySealPng: loadSealMock }));
 // network call is stubbed.
 vi.mock("@/lib/informes/client", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/informes/client")>()),
-  INFORME_MODEL: "claude-sonnet-4-6",
+  INFORME_MODEL: "claude-sonnet-5-5",
   generateInformeContent: generateMock,
 }));
 
@@ -57,7 +57,7 @@ describe("createInforme", () => {
     expect(res).toMatchObject({ ok: true });
     const informe = await prisma.informe.findFirstOrThrow({ where: { projectId } });
     expect(informe.contentMd).toContain("Resumen Ejecutivo");
-    expect(informe.model).toBe("claude-sonnet-4-6");
+    expect(informe.model).toBe("claude-sonnet-5-5");
     expect(informe.requestedById).toBe(managerId);
     expect(informe.archetype).toBe("OWNER");
     // The signer is kept as they were when the informe was made.
