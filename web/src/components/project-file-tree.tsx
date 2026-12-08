@@ -8,6 +8,7 @@ import { PartidaCardGrid, ROW_LAYOUT_THRESHOLD } from "@/components/partida-card
 import { EmptyState } from "@/components/empty-state";
 import { applyPartidaNameFilter, shouldAdoptUrlQuery } from "@/lib/project/partida-filter";
 import { partidaCardModel } from "@/lib/partida/card-model";
+import { replaceUrlPreservingState } from "@/lib/ui/replace-url";
 import type { Lang } from "@/i18n/dictionaries";
 
 export type PartidaTreeRow = {
@@ -93,7 +94,7 @@ export function ProjectFileTree({
       if (next === current) return;
       if (next) url.searchParams.set("q", next);
       else url.searchParams.delete("q");
-      window.history.replaceState(null, "", url);
+      replaceUrlPreservingState(url);
     }, 250);
     return () => window.clearTimeout(id);
   }, [q]);
