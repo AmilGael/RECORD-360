@@ -138,8 +138,15 @@ export async function partidaStatusByBloque(projectId: string): Promise<BloqueSt
   }>>(Prisma.sql`
     SELECT
       p."segmentId" AS "segmentId",
-      count(*) FILTER (WHERE p."completedAt" IS NULL AND p."progressPct" = 0)::int AS "notStarted",
-      count(*) FILTER (WHERE p."completedAt" IS NULL AND p."progressPct" <> 0)::int AS "inProgress",
+      count(*) FILTER (
+        WHERE p."completedAt" IS NULL
+          AND p."progressPct" <= 0
+          AND NOT EXISTS (SELECT 1 FROM "Registro" r WHERE r."partidaId" = p."id")
+      )::int AS "notStarted",
+      count(*) FILTER (
+        WHERE p."completedAt" IS NULL
+          AND (p."progressPct" > 0 OR EXISTS (SELECT 1 FROM "Registro" r WHERE r."partidaId" = p."id"))
+      )::int AS "inProgress",
       count(*) FILTER (WHERE p."completedAt" IS NOT NULL)::int AS concluded
     FROM "Partida" p
     WHERE p."projectId" = ${projectId}
