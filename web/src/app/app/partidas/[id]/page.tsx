@@ -109,6 +109,7 @@ export default async function PartidaPage({
     correction_target: t.offlineCapture.errorCorrectionTarget,
     reply_target: t.offlineCapture.errorReplyTarget,
     captured_at: t.offlineCapture.errorCapturedAt,
+    gps_invalid: t.offlineCapture.errorGpsInvalid,
   };
 
   return (
@@ -149,9 +150,10 @@ export default async function PartidaPage({
       </div>
       <div className="partida-detail-grid">
         <div className="partida-timeline">
-          <LogComposer partidaId={partida.id} t={t.composer} gpsCopy={t.gps} syncErrors={syncErrors} locations={locationLabels} correction={correction} reply={reply} lang={lang} />
+          <LogComposer partidaId={partida.id} userId={sessionUser.id} t={t.composer} gpsCopy={t.gps} syncErrors={syncErrors} locations={locationLabels} correction={correction} reply={reply} lang={lang} />
           <PendingEntries
             partidaId={partida.id}
+            userId={sessionUser.id}
             t={{
               ...t.offlineCapture,
               syncTitle: t.pendingWork.syncTitle,

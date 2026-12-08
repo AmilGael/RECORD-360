@@ -94,4 +94,17 @@ export class S3Storage implements Storage {
     // In the Node runtime the S3 SDK returns the body as a Readable stream.
     return res.Body as Readable;
   }
+
+  async getRange(key: string, start: number, end: number): Promise<Buffer> {
+    const safe = key.split("/").pop() ?? key;
+    const res = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: safe, Range: `bytes=${start}-${end}` }),
+    );
+    if (!res.Body) throw new Error(`Object not found: ${safe}`);
+    const chunks: Buffer[] = [];
+    for await (const chunk of res.Body as Readable) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
 }

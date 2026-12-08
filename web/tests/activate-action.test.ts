@@ -74,4 +74,25 @@ describe("activateAccount", () => {
     expect(after?.emailVerifiedAt).toBeNull();
     expect(after?.passwordHash).toBeNull();
   });
+
+  it("concurrent activation returns error state instead of throwing on the losing race", async () => {
+    const u = await pendingUser("concurrent");
+    const raw = await createActivationToken(u.id);
+    const results = await Promise.allSettled([
+      activateAccount({ status: "idle" }, fd({ token: raw, password: "longpassword12", confirm: "longpassword12" })),
+      activateAccount({ status: "idle" }, fd({ token: raw, password: "longpassword12", confirm: "longpassword12" })),
+    ]);
+
+    const redirects = results.filter(
+      (r) => r.status === "rejected" && r.reason instanceof Error && r.reason.message === "REDIRECT:/login?activated=1",
+    );
+    const errors = results.filter(
+      (r) => r.status === "fulfilled" && r.value.status === "error",
+    );
+    expect(redirects).toHaveLength(1);
+    expect(errors).toHaveLength(1);
+    if (errors[0].status === "fulfilled") {
+      expect(errors[0].value.message).toBe("El enlace es inválido o expiró.");
+    }
+  });
 });

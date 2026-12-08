@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Prisma, Role, TokenPurpose } from "@prisma/client";
-import { parseSegment } from "@/lib/registro/validate";
+import { parseEntityName, parseSegment } from "@/lib/registro/validate";
+import { retryOnConflict } from "@/lib/registro/retry";
 import { resolveSegment } from "@/lib/project/segments";
 import { requireProjectStructureAccess } from "@/lib/authz/projects";
 import { writeAudit } from "@/lib/audit/log";
@@ -14,7 +15,7 @@ import { mailer, sendBestEffort } from "@/lib/email";
 import { accountActivationEmail, passwordResetLinkEmail } from "@/lib/email/templates";
 import { createActivationToken, activationUrl, createToken, resetUrl } from "@/lib/auth/tokens";
 import { requireFreshSession } from "@/lib/auth/session";
-import { normalizeEmail } from "@/lib/auth/email";
+import { parseEmail } from "@/lib/auth/email";
 import { createNotifications } from "@/lib/notifications/create";
 import { notifyEvent } from "@/lib/notifications/events";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
@@ -29,20 +30,6 @@ import { formResult, type FormError } from "@/lib/errors/form-result";
 const RESET_SENT_COOKIE = "r360_reset_sent";
 
 const ADMIN_ROLES: Role[] = [Role.ADMIN, Role.MANAGER];
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const EMAIL_DISALLOWED_RE = /[\p{Cc}\p{Cf}]/u;
-
-function parseEmail(raw: FormDataEntryValue | null): string {
-  const rawStr = String(raw ?? "");
-  if (EMAIL_DISALLOWED_RE.test(rawStr)) {
-    throw new UserError("invalidEmail");
-  }
-  const email = normalizeEmail(rawStr);
-  if (!email || email.length > 254 || EMAIL_DISALLOWED_RE.test(email) || !EMAIL_RE.test(email)) {
-    throw new UserError("invalidEmail");
-  }
-  return email;
-}
 
 /** Require a signed-in user; returns their tenant + role. */
 async function requireSession() {
@@ -69,22 +56,35 @@ function parseOwnerName(raw: FormDataEntryValue | null): string | null {
 }
 
 export async function createProject(formData: FormData) {
-  const { companyId } = await requireAdmin();
+  const { id: actorId, companyId } = await requireAdmin();
+  const name = parseEntityName(formData.get("name"), "project");
+  const description = String(formData.get("description") ?? "").trim() || null;
+  const ownerName = parseOwnerName(formData.get("ownerName"));
   const cover = formData.get("cover");
   const coverImageKey = cover instanceof File && cover.size > 0
     ? await uploadBrandedImage(cover, storage)
     : null;
-  const ownerName = parseOwnerName(formData.get("ownerName"));
-  await prisma.project.create({
-    data: {
+  await retryOnConflict(() => prisma.$transaction(async (tx) => {
+    const project = await tx.project.create({
+      data: {
+        companyId,
+        name,
+        description,
+        ownerName,
+        registrationCode: generateRegistrationCode(),
+        coverImageKey,
+      },
+    });
+    await writeAudit(tx, {
       companyId,
-      name: String(formData.get("name")),
-      description: String(formData.get("description") ?? "") || null,
-      ownerName,
-      registrationCode: generateRegistrationCode(),
-      coverImageKey,
-    },
-  });
+      actorId,
+      action: "project.created",
+      targetType: "Project",
+      targetId: project.id,
+      summary: `Obra creada: ${project.name}`,
+    });
+    return project;
+  }));
   revalidatePath("/app");
 }
 
@@ -92,6 +92,7 @@ export async function createPartida(formData: FormData) {
   const user = await requireSession();
   const projectId = String(formData.get("projectId"));
   await requireProjectStructureAccess(user, projectId);
+  const name = parseEntityName(formData.get("name"), "partida");
   const { id: segmentId } = await resolveSegment(projectId, parseSegment(formData.get("segment")));
   // Lifecycle (WS4C): a closed block rejects new partidas — server-enforced,
   // independent of whatever the UI shows. This pre-check is only a friendly,
@@ -103,7 +104,6 @@ export async function createPartida(formData: FormData) {
     const segment = await prisma.segment.findUnique({ where: { id: segmentId }, select: { closedAt: true } });
     if (segment?.closedAt) throw new UserError("blockClosedCreate");
   }
-  const name = String(formData.get("name"));
   const dueDate = parseDueDate(formData.get("dueDate"));
   const partidaId = randomUUID();
   await prisma.$transaction(async (tx) => {
@@ -169,20 +169,38 @@ export async function deleteSegment(formData: FormData) {
   if (role !== Role.ADMIN) throw new Error("Forbidden");
 
   const segmentId = String(formData.get("segmentId"));
-  const segment = await prisma.segment.findFirst({
-    where: { id: segmentId, project: { companyId } },
-    select: { id: true, name: true, projectId: true },
-  });
-  if (!segment) throw new Error("Forbidden");
 
-  const [partidas, documents, crLinks] = await Promise.all([
-    prisma.partida.count({ where: { segmentId } }), // includes soft-deleted — history must move first
-    prisma.document.count({ where: { segmentId } }),
-    prisma.changeRequestSegment.count({ where: { segmentId } }),
-  ]);
-  if (partidas > 0 || documents > 0 || crLinks > 0) {
-    throw new UserError("cannotDeleteBlock");
-  }
+  const segment = await prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<
+      Array<{ id: string; name: string; projectId: string }>
+    >`SELECT s."id", s."name", s."projectId"
+      FROM "Segment" s
+      JOIN "Project" p ON p."id" = s."projectId"
+      WHERE s."id" = ${segmentId} AND p."companyId" = ${companyId}
+      FOR UPDATE OF s`;
+    if (!locked) throw new Error("Forbidden");
+
+    const [partidas, documents, crLinks] = await Promise.all([
+      tx.partida.count({ where: { segmentId: locked.id } }), // includes soft-deleted — history must move first
+      tx.document.count({ where: { segmentId: locked.id } }),
+      tx.changeRequestSegment.count({ where: { segmentId: locked.id } }),
+    ]);
+    if (partidas > 0 || documents > 0 || crLinks > 0) {
+      throw new UserError("cannotDeleteBlock");
+    }
+
+    await tx.segment.delete({ where: { id: locked.id } });
+    await writeAudit(tx, {
+      companyId,
+      actorId,
+      action: "segment.purge",
+      targetType: "Segment",
+      targetId: locked.id,
+      summary: `Bloque borrado definitivamente: ${locked.name}`,
+      metadata: { projectId: locked.projectId },
+    });
+    return locked;
+  });
 
   const [staff, assignments, actor] = await Promise.all([
     prisma.user.findMany({ where: { companyId, role: { in: [Role.ADMIN, Role.MANAGER] }, disabledAt: null }, select: { id: true } }),
@@ -191,18 +209,6 @@ export async function deleteSegment(formData: FormData) {
   ]);
   const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignments.map((a) => a.userId)])].filter((uid) => uid !== actorId);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.segment.delete({ where: { id: segment.id } });
-    await writeAudit(tx, {
-      companyId,
-      actorId,
-      action: "segment.purge",
-      targetType: "Segment",
-      targetId: segment.id,
-      summary: `Bloque borrado definitivamente: ${segment.name}`,
-      metadata: { projectId: segment.projectId },
-    });
-  });
   await createNotifications(recipientIds.map((userId) => ({
     companyId,
     userId,
@@ -217,24 +223,52 @@ export async function deleteSegment(formData: FormData) {
 export async function archiveProject(formData: FormData) {
   // Archiving hides an entire obra from the whole company — ADMIN-only, matching
   // the "only admin deletes" policy (purgeProject is also ADMIN-only).
-  const { companyId, role } = await requireAdmin();
+  const { id: actorId, companyId, role } = await requireAdmin();
   if (role !== Role.ADMIN) throw new Error("Forbidden");
   const id = String(formData.get("projectId"));
-  const project = await prisma.project.findFirst({ where: { id, companyId } });
+  const project = await prisma.project.findFirst({ where: { id, companyId }, select: { id: true, name: true } });
   if (!project) throw new Error("Forbidden");
-  await prisma.project.update({ where: { id }, data: { archivedAt: new Date() } });
+  await prisma.$transaction(async (tx) => {
+    const res = await tx.project.updateMany({
+      where: { id, companyId, archivedAt: null },
+      data: { archivedAt: new Date() },
+    });
+    if (res.count === 0) return;
+    await writeAudit(tx, {
+      companyId,
+      actorId,
+      action: "project.archived",
+      targetType: "Project",
+      targetId: id,
+      summary: `Obra archivada: ${project.name}`,
+    });
+  });
   // "layout": the Pendientes count lives in the shared /app layout.
   revalidatePath("/app", "layout");
   revalidatePath(`/app/projects/${id}`);
 }
 
 export async function restoreProject(formData: FormData) {
-  const { companyId, role } = await requireAdmin();
+  const { id: actorId, companyId, role } = await requireAdmin();
   if (role !== Role.ADMIN) throw new Error("Forbidden");
   const id = String(formData.get("projectId"));
-  const project = await prisma.project.findFirst({ where: { id, companyId } });
+  const project = await prisma.project.findFirst({ where: { id, companyId }, select: { id: true, name: true } });
   if (!project) throw new Error("Forbidden");
-  await prisma.project.update({ where: { id }, data: { archivedAt: null } });
+  await prisma.$transaction(async (tx) => {
+    const res = await tx.project.updateMany({
+      where: { id, companyId, archivedAt: { not: null } },
+      data: { archivedAt: null },
+    });
+    if (res.count === 0) return;
+    await writeAudit(tx, {
+      companyId,
+      actorId,
+      action: "project.restored",
+      targetType: "Project",
+      targetId: id,
+      summary: `Obra restaurada: ${project.name}`,
+    });
+  });
   // "layout": the Pendientes count lives in the shared /app layout.
   revalidatePath("/app", "layout");
   revalidatePath(`/app/projects/${id}`);
@@ -258,27 +292,27 @@ export async function purgeProject(formData: FormData) {
   if (role !== Role.ADMIN) throw new Error("Forbidden");
 
   const id = String(formData.get("projectId"));
-  const project = await prisma.project.findFirst({ where: { id, companyId } });
-  if (!project) throw new Error("Forbidden");
-  if (!project.archivedAt) throw new UserError("archiveBeforePurge");
 
-  const [partidas, changes, documents] = await Promise.all([
-    prisma.partida.count({ where: { projectId: id } }),
-    prisma.changeRequest.count({ where: { projectId: id } }),
-    prisma.document.count({ where: { projectId: id } }),
-  ]);
-  if (partidas > 0 || changes > 0 || documents > 0) {
-    throw new UserError("cannotPurgeObra");
-  }
+  const { projectName, assignedUserIds } = await prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<
+      Array<{ id: string; name: string; archivedAt: Date | null }>
+    >`SELECT "id", "name", "archivedAt" FROM "Project" WHERE "id" = ${id} AND "companyId" = ${companyId} FOR UPDATE`;
+    if (!locked) throw new Error("Forbidden");
+    if (!locked.archivedAt) throw new UserError("archiveBeforePurge");
 
-  const [staff, assignments, actor] = await Promise.all([
-    prisma.user.findMany({ where: { companyId, role: { in: [Role.ADMIN, Role.MANAGER] }, disabledAt: null }, select: { id: true } }),
-    prisma.projectAssignment.findMany({ where: { projectId: id }, select: { userId: true } }),
-    prisma.user.findFirst({ where: { id: actorId }, select: { name: true } }),
-  ]);
-  const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignments.map((a) => a.userId)])].filter((uid) => uid !== actorId);
+    const [partidas, changes, documents, informes] = await Promise.all([
+      tx.partida.count({ where: { projectId: id } }),
+      tx.changeRequest.count({ where: { projectId: id } }),
+      tx.document.count({ where: { projectId: id } }),
+      tx.informe.count({ where: { projectId: id } }),
+    ]);
+    if (partidas > 0 || changes > 0 || documents > 0 || informes > 0) {
+      throw new UserError("cannotPurgeObra");
+    }
 
-  await prisma.$transaction(async (tx) => {
+    // Snapshot assignments inside the transaction before the cascading project delete removes them.
+    const assignments = await tx.projectAssignment.findMany({ where: { projectId: id }, select: { userId: true } });
+
     await tx.location.deleteMany({ where: { projectId: id } });
     await tx.segment.deleteMany({ where: { projectId: id } });
     await tx.project.delete({ where: { id } });
@@ -288,22 +322,30 @@ export async function purgeProject(formData: FormData) {
       action: "project.purge",
       targetType: "Project",
       targetId: id,
-      summary: `Obra borrada definitivamente: ${project.name}`,
+      summary: `Obra borrada definitivamente: ${locked.name}`,
     });
+    return { projectName: locked.name, assignedUserIds: assignments.map((a) => a.userId) };
   });
+
+  const [staff, actor] = await Promise.all([
+    prisma.user.findMany({ where: { companyId, role: { in: [Role.ADMIN, Role.MANAGER] }, disabledAt: null }, select: { id: true } }),
+    prisma.user.findFirst({ where: { id: actorId }, select: { name: true } }),
+  ]);
+  const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignedUserIds])].filter((uid) => uid !== actorId);
+
   revalidatePath("/app");
   await createNotifications(recipientIds.map((userId) => ({
     companyId,
     userId,
     type: "delete.permanent",
-    ...messageFields("delete.project", { name: project.name, actor: actor?.name ?? null }),
+    ...messageFields("delete.project", { name: projectName, actor: actor?.name ?? null }),
   })));
   redirect("/app");
 }
 
 export async function createUser(formData: FormData) {
   // Minting users (incl. ADMINs) is ADMIN-only — stricter than other admin actions.
-  const { companyId, role } = await requireSession();
+  const { id: actorId, companyId, role } = await requireSession();
   if (role !== Role.ADMIN) throw new Error("Forbidden");
 
   // Tenant admins may only assign tenant roles — NEVER the platform SUPERADMIN
@@ -313,12 +355,17 @@ export async function createUser(formData: FormData) {
   if (!ASSIGNABLE_ROLES.includes(submitted as Role)) throw new UserError("roleInvalid");
 
   const email = parseEmail(formData.get("email"));
-  const name = String(formData.get("name")).trim();
+  const name = String(formData.get("name") ?? "")
+    .replace(/\p{Cf}/gu, "")
+    .replace(/[\p{Cc}\s]+/gu, " ")
+    .trim();
+  if (!name) throw new UserError("nameRequired");
+  if (name.length > 120) throw new UserError("userNameTooLong");
 
   // Inactive user: no password, not verified. They activate via the emailed link.
-  let user;
+  let raw: string;
   try {
-    user = await prisma.$transaction(async (tx) => {
+    raw = await prisma.$transaction(async (tx) => {
       const existing = await tx.user.findFirst({
         where: { email: { equals: email, mode: "insensitive" } },
         select: { id: true, companyId: true },
@@ -326,9 +373,20 @@ export async function createUser(formData: FormData) {
       if (existing) {
         throw new UserError(existing.companyId === companyId ? "emailTaken" : "emailUnavailable");
       }
-      return tx.user.create({
+      const created = await tx.user.create({
         data: { email, name, role: submitted as Role, companyId },
       });
+      const token = await createActivationToken(created.id, new Date(), tx);
+      await writeAudit(tx, {
+        companyId,
+        actorId,
+        action: "user.created",
+        targetType: "User",
+        targetId: created.id,
+        summary: `Usuario creado: ${created.name} (${created.email})`,
+        metadata: { role: created.role },
+      });
+      return token;
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -342,21 +400,31 @@ export async function createUser(formData: FormData) {
     throw e;
   }
 
-  const raw = await createActivationToken(user.id);
   await mailer.send(accountActivationEmail(email, name, activationUrl(raw)));
   revalidatePath("/app/admin");
 }
 
 export async function resendInvite(formData: FormData) {
-  const { companyId, role } = await requireSession();
+  const { id: actorId, companyId, role } = await requireSession();
   if (role !== Role.ADMIN) throw new Error("Forbidden");
 
   const userId = String(formData.get("userId"));
   const target = await prisma.user.findFirst({ where: { id: userId, companyId } });
-  if (!target) throw new Error("Forbidden");
+  if (!target || target.role === Role.SUPERADMIN || target.disabledAt) throw new Error("Forbidden");
   if (target.emailVerifiedAt) throw new UserError("alreadyActivated"); // only pending users
 
-  const raw = await createActivationToken(target.id);
+  const raw = await prisma.$transaction(async (tx) => {
+    const token = await createActivationToken(target.id, new Date(), tx);
+    await writeAudit(tx, {
+      companyId,
+      actorId,
+      action: "user.invite_resent",
+      targetType: "User",
+      targetId: target.id,
+      summary: `Invitación reenviada a ${target.email}`,
+    });
+    return token;
+  });
   await mailer.send(accountActivationEmail(target.email, target.name, activationUrl(raw)));
   revalidatePath("/app/admin");
 }
@@ -364,8 +432,7 @@ export async function resendInvite(formData: FormData) {
 /**
  * Send a company member a single-use password-reset link (2h TTL).
  * ADMIN-only. Tenant-scoped: cannot reset users from another company.
- * Unactivated members are refused — they must use their activation link
- * ("Reenviar invitación") instead. No credential is generated or emailed.
+ * Unactivated, disabled, or SUPERADMIN targets are refused. No credential is generated or emailed.
  */
 export async function resetUserPassword(formData: FormData) {
   const { id: actorId, companyId, role } = await requireSession();
@@ -374,20 +441,23 @@ export async function resetUserPassword(formData: FormData) {
   const userId = String(formData.get("userId"));
 
   const target = await prisma.user.findFirst({ where: { id: userId, companyId } });
-  if (!target || !target.emailVerifiedAt) throw new Error("Forbidden");
+  if (!target || !target.emailVerifiedAt || target.role === Role.SUPERADMIN || target.disabledAt) {
+    throw new Error("Forbidden");
+  }
 
-  await prisma.$transaction(async (tx) => {
+  const raw = await prisma.$transaction(async (tx) => {
+    const token = await createToken(target.id, TokenPurpose.PASSWORD_RESET, new Date(), tx);
     await writeAudit(tx, {
       companyId,
       actorId,
       action: "user.password_reset",
       targetType: "User",
       targetId: userId,
-      summary: `Admin sent password-reset link to ${target.email}`,
+      summary: `Enlace de restablecimiento enviado a ${target.email}`,
     });
+    return token;
   });
 
-  const raw = await createToken(target.id, TokenPurpose.PASSWORD_RESET);
   await sendBestEffort(passwordResetLinkEmail(target.email, target.name, resetUrl(raw)));
 
   (await cookies()).set(RESET_SENT_COOKIE, "1", {

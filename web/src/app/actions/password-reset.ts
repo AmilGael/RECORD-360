@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { sendBestEffort } from "@/lib/email";
 import { passwordResetLinkEmail } from "@/lib/email/templates";
 import { rateLimit, clientIp } from "@/lib/auth/rate-limit";
+import { loginEmailThrottleKey } from "@/lib/auth/login-throttle";
 import { createToken, verifyToken, consumeTokens, resetUrl } from "@/lib/auth/tokens";
 import { MIN_PASSWORD_LENGTH, validatePassword } from "@/lib/auth/password-policy";
 import { normalizeEmail } from "@/lib/auth/email";
@@ -50,6 +51,8 @@ export async function requestPasswordReset(
   return NEUTRAL;
 }
 
+class ResetRaceError extends Error {}
+
 export async function resetPassword(
   _prev: ResetPasswordState,
   formData: FormData,
@@ -77,34 +80,48 @@ export async function resetPassword(
   if (!user || user.disabledAt) return { status: "error", message: await userText("linkInvalid") };
 
   const passwordHash = await bcrypt.hash(password, 10);
-  await prisma.$transaction(async (tx) => {
-    // Atomically claim THIS token (same race guard as activateAccount).
-    const claimed = await tx.verificationToken.updateMany({
-      where: { id: valid.id, consumedAt: null },
-      data: { consumedAt: new Date() },
+  try {
+    await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      // Atomically claim THIS token (same race guard as activateAccount).
+      const claimed = await tx.verificationToken.updateMany({
+        where: { id: valid.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      if (claimed.count !== 1) throw new ResetRaceError();
+      await consumeTokens(tx, valid.userId, TokenPurpose.PASSWORD_RESET, now);
+      // Deliberately does NOT touch emailVerifiedAt: reset never activates an account.
+      // Guard on disabledAt: null so a concurrent disable aborts cleanly.
+      const updated = await tx.user.updateMany({
+        where: { id: valid.userId, disabledAt: null },
+        data: { passwordHash },
+      });
+      if (updated.count !== 1) throw new ResetRaceError();
+      await writeAudit(tx, {
+        companyId: user.companyId,
+        actorId: user.id,
+        action: "user.password_reset_self",
+        targetType: "User",
+        targetId: user.id,
+        summary: `Contraseña restablecida mediante enlace (${user.email})`,
+      });
     });
-    if (claimed.count !== 1) throw new Error("Token already consumed");
-    await consumeTokens(tx, valid.userId, TokenPurpose.PASSWORD_RESET);
-    // Deliberately does NOT touch emailVerifiedAt: reset never activates an account.
-    const user = await tx.user.update({ where: { id: valid.userId }, data: { passwordHash } });
-    await writeAudit(tx, {
-      companyId: user.companyId,
-      actorId: user.id,
-      action: "user.password_reset_self",
-      targetType: "User",
-      targetId: user.id,
-      summary: `Password reset via emailed link (${user.email})`,
-    });
-  });
+  } catch (err) {
+    if (err instanceof ResetRaceError) {
+      return { status: "error", message: await userText("linkInvalid") };
+    }
+    throw err;
+  }
 
   // A user locked out of login who proves mailbox ownership gets their login
-  // lockout lifted on every IP. Only this email's "<email>|<ip>" keys: never
-  // other accounts, never the IP-scoped resetpw:/reset: limiters. Prisma's
-  // startsWith is a SQL LIKE that leaves "_" (common in emails) as a wildcard,
-  // so candidates are re-checked literally before deleting.
+  // lockout lifted on every IP and on the email-only throttle key. Only this
+  // email's keys: never other accounts, never the IP-scoped resetpw:/reset:
+  // limiters. Prisma's startsWith is a SQL LIKE that leaves "_" (common in
+  // emails) as a wildcard, so candidates are re-checked literally before deleting.
   const prefix = `${normalizeEmail(user.email)}|`;
+  const emailThrottleKey = loginEmailThrottleKey(user.email);
   const candidates = await prisma.loginAttempt.findMany({ where: { key: { startsWith: prefix } }, select: { key: true } });
-  const keys = candidates.map((c) => c.key).filter((k) => k.startsWith(prefix));
+  const keys = [...candidates.map((c) => c.key).filter((k) => k.startsWith(prefix)), emailThrottleKey];
   if (keys.length) await prisma.loginAttempt.deleteMany({ where: { key: { in: keys } } });
 
   redirect("/login?reset=1");

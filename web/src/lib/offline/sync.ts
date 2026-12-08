@@ -1,8 +1,10 @@
-import { isSyncErrorCode, type OfflineQueue, type QueuedRegistro, type SyncErrorCode } from "./types";
+import { belongsToUser, isSyncErrorCode, type OfflineQueue, type QueuedRegistro, type SyncErrorCode } from "./types";
 import { toFormData } from "./serialize";
 
 export interface SyncDeps {
   queue: OfflineQueue;
+  /** Signed-in user id. Only items matching this userId (plus legacy items without userId) are synced. */
+  userId?: string;
   fetchFn?: typeof fetch;
   isOnline?: () => boolean;
   endpoint?: string;
@@ -70,9 +72,10 @@ export async function syncQueue(deps: SyncDeps): Promise<SyncResult> {
       rerunBlocked = false;
       const items = (await deps.queue.all())
         .filter((item) =>
-          item.status === "syncing" ||
-          (item.status === "pending" && (force || (item.nextAttemptAt ?? 0) <= Date.now())) ||
-          (item.status === "blocked" && retryBlocked),
+          belongsToUser(item, deps.userId) &&
+          (item.status === "syncing" ||
+            (item.status === "pending" && (force || (item.nextAttemptAt ?? 0) <= Date.now())) ||
+            (item.status === "blocked" && retryBlocked)),
         )
         .sort((a, b) => a.clientCapturedAt.localeCompare(b.clientCapturedAt));
       for (const item of items) {

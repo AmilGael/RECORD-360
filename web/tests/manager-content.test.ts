@@ -11,6 +11,7 @@ vi.mock("@/lib/storage", () => ({ storage: { put: storagePut, get: vi.fn() } }))
 
 import { createDocument } from "@/app/actions/documents";
 import { logRegistro } from "@/app/actions/registro";
+import { makeFixtureFile } from "./helpers/fixtures";
 
 let companyId = "", managerId = "", projectId = "", partidaId = "";
 
@@ -41,7 +42,7 @@ describe("unassigned MANAGER can publish content (R0.7 regression lock)", () => 
     const fd = new FormData();
     fd.set("projectId", projectId);
     fd.set("title", "Plano gerente");
-    fd.append("file", new File([new Uint8Array(5)], "plano.pdf", { type: "application/pdf" }));
+    fd.append("file", makeFixtureFile("plano.pdf", "application/pdf"));
 
     const res = await createDocument(null, fd);
     expect(res.ok).toBe(true);

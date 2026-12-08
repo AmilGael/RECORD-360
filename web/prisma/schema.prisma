@@ -67,6 +67,8 @@ model User {
   verificationTokens VerificationToken[]
   disabledAt         DateTime?
   createdAt          DateTime            @default(now())
+
+  @@index([companyId])
 }
 
 model LoginAttempt {
@@ -99,6 +101,8 @@ model Project {
   informes       Informe[]
   archivedAt     DateTime?
   createdAt      DateTime        @default(now())
+
+  @@index([companyId])
 }
 
 model ProjectAssignment {
@@ -238,6 +242,8 @@ model Registro {
   @@unique([partidaId, idempotencyKey])
   @@index([partidaId, serverCreatedAt])
   @@index([replyToId])
+  @@index([locationId])
+  @@index([changeRequestId])
 }
 
 enum ChangeStatus {
@@ -292,6 +298,7 @@ model ChangeRequest {
   resolutionNote  String?
   reminderDueAt   DateTime?
   seal         String?
+  sealVersion  Int          @default(1)
   createdAt    DateTime     @default(now())
 
   partidas    ChangeRequestPartida[]
@@ -360,6 +367,7 @@ model Document {
 
   @@index([projectId, kind, createdAt])
   @@index([thumbKey])
+  @@index([segmentId])
 }
 
 // AI-generated informe (spec R2.2 "Report" table). Deterministic PDF reports are
@@ -467,6 +475,7 @@ model Signature {
   signedAt   DateTime @default(now())
 
   @@index([partidaId])
+  @@index([signerId])
 }
 
 enum TokenPurpose {

@@ -50,9 +50,9 @@ async function applyProfileChanges(
 
   return prisma.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<
-      Array<{ name: string; phone: string | null; signatureKey: string | null }>
-    >`SELECT "name", "phone", "signatureKey" FROM "User" WHERE "id" = ${target.id} FOR UPDATE`;
-    if (!locked) throw new Error("Forbidden");
+      Array<{ name: string; phone: string | null; signatureKey: string | null; disabledAt: Date | null }>
+    >`SELECT "name", "phone", "signatureKey", "disabledAt" FROM "User" WHERE "id" = ${target.id} FOR UPDATE`;
+    if (!locked || locked.disabledAt) throw new Error("Forbidden");
 
     const data: { name?: string; phone?: string | null; photoKey?: string; signatureKey?: string } = {};
     if (name !== undefined && name !== locked.name) data.name = name;
@@ -102,7 +102,8 @@ export async function updateUserProfile(formData: FormData) {
 
   const userId = String(formData.get("userId"));
   const target = await prisma.user.findFirst({ where: { id: userId, companyId: actor.companyId } });
-  if (!target) throw new Error("Forbidden");
+  if (!target || target.role === Role.SUPERADMIN || target.disabledAt) throw new Error("Forbidden");
+  if (actor.role === Role.MANAGER && target.role === Role.ADMIN) throw new Error("Forbidden");
 
   if (await applyProfileChanges(actor, target, formData)) {
     revalidatePath("/app/admin");

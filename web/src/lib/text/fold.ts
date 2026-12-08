@@ -26,7 +26,7 @@ export function escapeLike(folded: string): string {
  * Null when the query is blank.
  */
 export function searchLikePattern(query: string): string | null {
-  const trimmed = query.trim();
+  const trimmed = query.trim().normalize("NFC");
   if (!foldForSearch(trimmed)) return null;
   return escapeLike(trimmed);
 }

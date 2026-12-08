@@ -13,7 +13,7 @@ function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
 }
 
-export function PlanosBackfill({ docs, t }: { docs: BackfillDoc[]; t: T }) {
+export function PlanosBackfill({ projectId, docs, t }: { projectId: string; docs: BackfillDoc[]; t: T }) {
   const router = useRouter();
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(0);
@@ -48,7 +48,7 @@ export function PlanosBackfill({ docs, t }: { docs: BackfillDoc[]; t: T }) {
         if (!thumb) throw new Error("thumb");
         const fd = new FormData();
         fd.set("documentId", doc.id);
-        const grant = await putViaPresign(thumb, thumb.type || "image/jpeg");
+        const grant = await putViaPresign(thumb, thumb.type || "image/jpeg", projectId);
         if (grant) {
           fd.set("thumbKey", grant.key);
           fd.set("thumbFileType", grant.fileType);

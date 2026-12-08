@@ -3,8 +3,21 @@ import { contentTypeForKey } from "@/lib/storage/mime";
 import { Readable } from "node:stream";
 import path from "node:path";
 import { prisma } from "@/lib/db";
-import { projectAccessWhere } from "@/lib/authz/projects";
+import { hasCompanyWideAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { requireFreshSession } from "@/lib/auth/session";
+
+// Re-sent on every response (including 401/403/404) because /api/media is
+// excluded from the global header rule in next.config.ts.
+const BASE_SECURITY_HEADERS: Record<string, string> = {
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+
+function errorResponse(body: string, status: number): Response {
+  return new Response(body, { status, headers: BASE_SECURITY_HEADERS });
+}
 
 // SECURITY: media is served inline on the first-party origin. The Content-Type
 // comes from the stored extension (which put() derives from a validated MIME
@@ -14,7 +27,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ key: string }>
   const { key } = await ctx.params;
   const safeKey = path.basename(key); // prevent path traversal
   const contentType = contentTypeForKey(safeKey);
-  if (!contentType) return new Response("Not found", { status: 404 });
+  if (!contentType) return errorResponse("Not found", 404);
 
   try {
     // Auth gate: reject unauthenticated requests before touching storage,
@@ -24,42 +37,61 @@ export async function GET(_req: Request, ctx: { params: Promise<{ key: string }>
 
     const url = `/api/media/${safeKey}`;
     const accessWhere = projectAccessWhere(sessionUser);
-    const [attachment, changeAttachment, document, documentThumb, coverProject, member, company] = await Promise.all([
-      prisma.attachment.findFirst({
-        where: { url, registro: { partida: { project: accessWhere } } },
-        select: { id: true },
-      }),
-      prisma.changeAttachment.findFirst({
-        where: { url, changeRequest: { project: accessWhere } },
-        select: { id: true },
-      }),
-      prisma.document.findFirst({
-        where: { url, project: accessWhere },
-        select: { id: true },
-      }),
-      prisma.document.findFirst({
-        where: { thumbKey: safeKey, project: accessWhere },
-        select: { id: true },
-      }),
-      // Identity images (R1): covers are project-scoped; member photos/firmas and
-      // the company seal are company-scoped.
-      prisma.project.findFirst({ where: { coverImageKey: safeKey, ...accessWhere }, select: { id: true } }),
-      prisma.user.findFirst({
-        where: { companyId: sessionUser.companyId, OR: [{ photoKey: safeKey }, { signatureKey: safeKey }] },
-        select: { id: true },
-      }),
-      prisma.company.findFirst({ where: { id: sessionUser.companyId, sealKey: safeKey }, select: { id: true } }),
-    ]);
-    if (!attachment && !changeAttachment && !document && !documentThumb && !coverProject && !member && !company) {
-      return new Response("Not found", { status: 404 });
+    const signatureWhere = hasCompanyWideAccess(sessionUser.role)
+      ? { companyId: sessionUser.companyId, signatureKey: safeKey }
+      : { companyId: sessionUser.companyId, id: sessionUser.id, signatureKey: safeKey };
+
+    const [attachment, changeAttachment, document, documentThumb, coverProject, memberPhoto, memberSignature, company] =
+      await Promise.all([
+        prisma.attachment.findFirst({
+          where: { url, registro: { partida: { project: accessWhere } } },
+          select: { id: true },
+        }),
+        prisma.changeAttachment.findFirst({
+          where: { url, changeRequest: { project: accessWhere } },
+          select: { id: true },
+        }),
+        prisma.document.findFirst({
+          where: { url, project: accessWhere },
+          select: { id: true },
+        }),
+        prisma.document.findFirst({
+          where: { thumbKey: safeKey, project: accessWhere },
+          select: { id: true },
+        }),
+        // Identity images (R1): covers are project-scoped; member photos and the
+        // company seal are company-scoped; signatures are restricted to the
+        // owner or ADMIN/MANAGER of the company.
+        prisma.project.findFirst({ where: { coverImageKey: safeKey, ...accessWhere }, select: { id: true } }),
+        prisma.user.findFirst({
+          where: { companyId: sessionUser.companyId, photoKey: safeKey },
+          select: { id: true },
+        }),
+        prisma.user.findFirst({
+          where: signatureWhere,
+          select: { id: true },
+        }),
+        prisma.company.findFirst({ where: { id: sessionUser.companyId, sealKey: safeKey }, select: { id: true } }),
+      ]);
+    if (
+      !attachment &&
+      !changeAttachment &&
+      !document &&
+      !documentThumb &&
+      !coverProject &&
+      !memberPhoto &&
+      !memberSignature &&
+      !company
+    ) {
+      return errorResponse("Not found", 404);
     }
 
     const nodeStream = await storage.get(safeKey);
     const webStream = Readable.toWeb(nodeStream as Readable) as ReadableStream;
     return new Response(webStream, {
       headers: {
+        ...BASE_SECURITY_HEADERS,
         "Content-Type": contentType,
-        "X-Content-Type-Options": "nosniff",
         "Content-Disposition": `inline; filename="${safeKey}"`,
         // Chrome renders a PDF by wrapping its viewer in a synthetic HTML page;
         // the `sandbox` directive blocks that viewer outright (crbug 413851), so
@@ -71,16 +103,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ key: string }>
         "Content-Security-Policy":
           contentType === "application/pdf"
             ? "default-src 'none'; object-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'"
-            : "default-src 'none'; sandbox",
-        // Re-sent here because /api/media is excluded from the global header
-        // rule in next.config.ts (see the comment there).
-        "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
-        "Cache-Control": "private, max-age=3600",
+            : "default-src 'none'; frame-ancestors 'none'; sandbox",
+        "Cache-Control": memberSignature ? "private, no-store" : "private, no-cache",
       },
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return new Response("Unauthorized", { status: 401 });
-    if (error instanceof Error && error.message === "Forbidden") return new Response("Forbidden", { status: 403 });
-    return new Response("Not found", { status: 404 });
+    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Error && error.message === "Forbidden") return errorResponse("Forbidden", 403);
+    return errorResponse("Not found", 404);
   }
 }

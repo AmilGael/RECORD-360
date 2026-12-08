@@ -14,14 +14,15 @@ vi.mock("@/lib/storage", () => ({
 
 import { updateUserProfile, updateCompanySeal } from "@/app/actions/profile";
 import { rejectedText } from "./helpers/user-message";
+import { makeFixtureFile } from "./helpers/fixtures";
 
 let companyId = "", otherCompanyId = "", adminId = "", managerId = "", residentId = "", outsiderId = "";
 
 function png(name = "a.png") {
-  return new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], name, { type: "image/png" });
+  return makeFixtureFile(name, "image/png");
 }
 function jpg() {
-  return new File([new Uint8Array([0xff, 0xd8])], "a.jpg", { type: "image/jpeg" });
+  return makeFixtureFile("a.jpg", "image/jpeg");
 }
 
 beforeAll(async () => {
@@ -120,6 +121,25 @@ describe("updateUserProfile", () => {
       })
     ).map((a) => a.action).sort();
     expect(actions).toEqual(["signature.added", "signature.replaced"]);
+  });
+
+  it("forbids MANAGER from changing an ADMIN signature or profile", async () => {
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    await expect(updateUserProfile(fd({ userId: adminId, signature: png("forged.png") }))).rejects.toThrow(/Forbidden/);
+    await expect(updateUserProfile(fd({ userId: adminId, phone: "809-999-9999" }))).rejects.toThrow(/Forbidden/);
+  });
+
+  it("forbids editing a SUPERADMIN or a disabled target", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const s = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const superAdmin = await prisma.user.create({
+      data: { email: `sa-${s}@x.do`, name: "SA", role: "SUPERADMIN", companyId, passwordHash: "x" },
+    });
+    const disabled = await prisma.user.create({
+      data: { email: `dis-${s}@x.do`, name: "Dis", role: "RESIDENT", companyId, passwordHash: "x", disabledAt: new Date() },
+    });
+    await expect(updateUserProfile(fd({ userId: superAdmin.id, signature: png("sa.png") }))).rejects.toThrow(/Forbidden/);
+    await expect(updateUserProfile(fd({ userId: disabled.id, phone: "809-111-1111" }))).rejects.toThrow(/Forbidden/);
   });
 });
 

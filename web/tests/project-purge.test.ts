@@ -123,4 +123,25 @@ describe("purgeProject — ADMIN-only permanent deletion", () => {
     // cleanup
     await prisma.project.delete({ where: { id: other.id } });
   });
+
+  it("refuses when the project has an Informe — returns cannotPurgeObra and keeps project", async () => {
+    asAdmin();
+    const p = await makeArchivedProject("has-informe");
+    const informe = await prisma.informe.create({
+      data: {
+        projectId: p.id,
+        requestedById: adminId,
+        brief: "Avance semanal",
+        contentMd: "# Informe",
+        model: "test-model",
+      },
+    });
+    try {
+      expect(await rejectedText(purgeProject(fd(p.id)))).toMatch(/informes|partidas|cambios|documentos/i);
+      expect(await prisma.project.count({ where: { id: p.id } })).toBe(1);
+    } finally {
+      await prisma.informe.delete({ where: { id: informe.id } });
+      await prisma.project.delete({ where: { id: p.id } });
+    }
+  });
 });

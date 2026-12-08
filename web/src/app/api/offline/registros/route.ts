@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { isIdempotencyConflict } from "@/lib/registro/retry";
 import { appendRegistro } from "@/lib/registro/append";
-import { parseCategory, parseLocation, parseOfflineReminderDueAt } from "@/lib/registro/validate";
+import { parseCategory, parseLocation, parseOfflineReminderDueAt, parseOptionalGps } from "@/lib/registro/validate";
 import { prepareAttachments } from "@/lib/registro/upload";
 import { storage } from "@/lib/storage";
 import { revalidatePath } from "next/cache";
@@ -17,12 +17,14 @@ const USER_ERROR_CODES: Partial<Record<ServerErrorKey, SyncErrorCode>> = {
   categoryInvalid: "category_invalid",
   fileType: "file_type",
   fileTooBig: "file_too_big",
+  imageDimensionsTooBig: "file_too_big",
   fileTooMany: "file_too_many",
   fileTotalTooBig: "file_total",
   fileSaveFailed: "file_save",
   correctionTarget: "correction_target",
   replyTarget: "reply_target",
   capturedAtInvalid: "captured_at",
+  gpsInvalid: "gps_invalid",
 };
 
 function rejected(code: SyncErrorCode, status: number) {
@@ -50,10 +52,9 @@ export async function POST(request: Request) {
     if (existing) return Response.json({ id: existing.id, deduped: true }, { status: 200 });
 
     const text = (String(form.get("text") ?? "").trim()) || null;
+    if (text && text.length > 5000) throw new UserError("textTooLong");
     const category = parseCategory(form.get("category"));
-    const latRaw = form.get("gpsLat"); const lngRaw = form.get("gpsLng");
-    const gpsLat = latRaw ? Number(latRaw) : null;
-    const gpsLng = lngRaw ? Number(lngRaw) : null;
+    const { lat: gpsLat, lng: gpsLng } = parseOptionalGps(form.get("gpsLat"), form.get("gpsLng"));
 
     const files = form.getAll("photos").filter((f): f is File => f instanceof File);
 
@@ -97,13 +98,16 @@ export async function POST(request: Request) {
       });
       id = record.id;
     } catch (error) {
-      if (!isIdempotencyConflict(error)) throw error;
-      // This transaction rolled back. Delete only the objects this request
-      // wrote. The winner's independently uploaded objects stay attached.
-      const cleanup = await Promise.allSettled(attachments.map(({ key }) => storage.remove(key)));
-      for (const result of cleanup) {
-        if (result.status === "rejected") console.error("[offline replay attachment cleanup]", result.reason);
+      // The transaction did not commit (either an idempotency race or any other
+      // appendRegistro failure). Best-effort delete only the objects this
+      // request wrote so failed syncs never orphan files in storage.
+      if (attachments.length > 0) {
+        const cleanup = await Promise.allSettled(attachments.map(({ key }) => storage.remove(key)));
+        for (const result of cleanup) {
+          if (result.status === "rejected") console.error("[offline attachment cleanup]", result.reason);
+        }
       }
+      if (!isIdempotencyConflict(error)) throw error;
       const winner = await findExisting();
       if (!winner) throw error;
       return Response.json({ id: winner.id, deduped: true }, { status: 200 });

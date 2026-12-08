@@ -2,6 +2,7 @@ import { randomBytes, createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { TokenPurpose } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { resolveAppUrl } from "@/lib/app-url";
 
 /** Per-purpose token lifetime. Reset links are short-lived on purpose. */
 const TTL_MS: Record<TokenPurpose, number> = {
@@ -13,10 +14,17 @@ export function hashToken(raw: string): string {
   return createHash("sha256").update(raw).digest("hex");
 }
 
+type TokenDb = Prisma.TransactionClient | typeof prisma;
+
 /** Mint a token for a user. Returns the RAW token (only time it exists). */
-export async function createToken(userId: string, purpose: TokenPurpose, now = new Date()): Promise<string> {
+export async function createToken(
+  userId: string,
+  purpose: TokenPurpose,
+  now = new Date(),
+  db: TokenDb = prisma,
+): Promise<string> {
   const raw = randomBytes(32).toString("base64url");
-  await prisma.verificationToken.create({
+  await db.verificationToken.create({
     data: {
       tokenHash: hashToken(raw),
       purpose,
@@ -53,8 +61,8 @@ export async function consumeTokens(
 
 // ── ACTIVATION wrappers (existing call sites in access.ts / activation.ts / admin.ts) ──
 
-export async function createActivationToken(userId: string, now = new Date()): Promise<string> {
-  return createToken(userId, TokenPurpose.ACTIVATION, now);
+export async function createActivationToken(userId: string, now = new Date(), db: TokenDb = prisma): Promise<string> {
+  return createToken(userId, TokenPurpose.ACTIVATION, now, db);
 }
 
 export async function verifyActivationToken(raw: string, now = new Date()) {
@@ -66,7 +74,7 @@ export async function consumeActivationTokens(tx: Prisma.TransactionClient, user
 }
 
 function baseUrl(): string {
-  return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return resolveAppUrl({ devFallback: "http://localhost:3000" });
 }
 
 /** Absolute activation link. Falls back to localhost in dev so the email always has a link. */

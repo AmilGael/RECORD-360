@@ -289,9 +289,16 @@ describe("partidaStatusByBloque", () => {
     expect(await partidaStatusByBloque(emptyId)).toEqual([]);
   });
 
-  it("excludes another tenant", async () => {
-    const rows = await partidaStatusByBloque(otherProjectId);
-    expect(rows).toEqual([{ segmentId: null, notStarted: 1, inProgress: 0, concluded: 0 }]);
+  it("classifies a 0% partida with any registro as inProgress (matching partidaCardModel) and 0% with no registros as notStarted", async () => {
+    // otherPartida has progressPct = 0 AND 1 registro → inProgress.
+    // Adding an untouched 0% partida on emptyId confirms notStarted = 1.
+    const untouched = await prisma.partida.create({ data: { projectId: emptyId, name: "Sin iniciar", progressPct: 0 } });
+    try {
+      expect(await partidaStatusByBloque(emptyId)).toEqual([{ segmentId: null, notStarted: 1, inProgress: 0, concluded: 0 }]);
+      expect(await partidaStatusByBloque(otherProjectId)).toEqual([{ segmentId: null, notStarted: 0, inProgress: 1, concluded: 0 }]);
+    } finally {
+      await prisma.partida.delete({ where: { id: untouched.id } });
+    }
   });
 });
 

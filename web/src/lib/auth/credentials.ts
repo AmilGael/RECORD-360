@@ -2,7 +2,12 @@ import bcrypt from "bcryptjs";
 import type { Role, User } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { normalizeEmail } from "@/lib/auth/email";
-import { loginThrottleBlocked, loginThrottleFailure, loginThrottleReset } from "@/lib/auth/login-throttle";
+import {
+  EMAIL_THROTTLE_MAX_FAILURES,
+  loginThrottleBlocked,
+  loginThrottleFailure,
+  loginThrottleReset,
+} from "@/lib/auth/login-throttle";
 
 export type AuthedUser = { id: string; name: string; email: string; role: Role; companyId: string };
 
@@ -33,12 +38,20 @@ export async function verifyCredentials(
   rawEmail: string,
   password: string,
   throttleKey?: string | null,
+  emailThrottleKey?: string | null,
 ): Promise<AuthedUser | null> {
   if (throttleKey && (await loginThrottleBlocked(throttleKey))) return null;
+  if (emailThrottleKey && (await loginThrottleBlocked(emailThrottleKey, undefined, EMAIL_THROTTLE_MAX_FAILURES))) {
+    return null;
+  }
 
   const email = normalizeEmail(rawEmail);
   const user = email ? await findLoginUser(email) : null;
-  const fail = async () => { if (throttleKey) await loginThrottleFailure(throttleKey); return null; };
+  const fail = async () => {
+    if (throttleKey) await loginThrottleFailure(throttleKey);
+    if (emailThrottleKey) await loginThrottleFailure(emailThrottleKey, undefined, EMAIL_THROTTLE_MAX_FAILURES);
+    return null;
+  };
 
   if (!user || user.disabledAt || !user.passwordHash || !user.emailVerifiedAt) {
     await bcrypt.compare(password, DUMMY_HASH);
@@ -47,5 +60,6 @@ export async function verifyCredentials(
   if (!(await bcrypt.compare(password, user.passwordHash))) return fail();
 
   if (throttleKey) await loginThrottleReset(throttleKey);
+  if (emailThrottleKey) await loginThrottleReset(emailThrottleKey);
   return { id: user.id, name: user.name, email: user.email, role: user.role, companyId: user.companyId };
 }

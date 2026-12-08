@@ -109,9 +109,10 @@ function AttachmentPreview({ file, removeLabel, disabled, onRemove }: {
 }
 
 export function LogComposer({
-  partidaId, t, gpsCopy, syncErrors, locations, correction, reply, lang,
+  partidaId, userId, t, gpsCopy, syncErrors, locations, correction, reply, lang,
 }: {
   partidaId: string;
+  userId: string;
   t: ComposerT;
   gpsCopy: GpsCopy;
   syncErrors: SyncErrorLabels;
@@ -231,6 +232,7 @@ export function LogComposer({
     const item: QueuedRegistro = {
       id: crypto.randomUUID(),
       partidaId,
+      userId,
       text,
       category: (String(fd.get("category") ?? "").trim()) || null,
       gpsLat: coords?.lat ?? null,

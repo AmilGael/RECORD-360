@@ -52,14 +52,18 @@ export function toRequestListRow(row: Loaded, names: ReadonlyMap<string, string>
   };
 }
 
-/** List rows for one obra. Resolver names stay inside the company. */
+const MAX_CHANGE_REQUEST_ROWS = 200;
+
+/** List rows for one obra (capped to the most recent 200). Resolver names stay inside the company. */
 export async function loadChangeRequestRows(
   where: Prisma.ChangeRequestWhereInput,
   companyId: string,
+  take = MAX_CHANGE_REQUEST_ROWS,
 ): Promise<RequestListRow[]> {
   const rows = await prisma.changeRequest.findMany({
     where,
     orderBy: { createdAt: "desc" },
+    take,
     include: {
       segments: { select: { segment: { select: { id: true, name: true } } } },
       partidas: { select: { partida: { select: { id: true, name: true } } } },

@@ -93,6 +93,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         "Content-Type": "application/pdf",
         "Content-Disposition": `inline; filename="${filename}"`,
         "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (e) {

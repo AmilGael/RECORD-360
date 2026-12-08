@@ -11,8 +11,14 @@ import { UserError } from "@/lib/errors/user-error";
  * throws so the action rejects the request rather than storing bad data.
  */
 export function parseProgressPct(raw: unknown): number | null {
-  if (raw === null || raw === undefined || raw === "") return null;
-  const n = Number(raw);
+  if (raw === null || raw === undefined) return null;
+  let value: unknown = raw;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed === "") return null;
+    value = trimmed;
+  }
+  const n = Number(value);
   if (!Number.isInteger(n) || n < 0 || n > 100) {
     throw new UserError("progressRange");
   }
@@ -97,6 +103,14 @@ export function parseCategory(raw: unknown): RegistroCategory | null {
   return v as RegistroCategory;
 }
 
+/** Parse a required project or partida name: trimmed, internal whitespace collapsed, 1..max chars. */
+export function parseEntityName(raw: unknown, kind: "project" | "partida", max = 120): string {
+  const value = String(raw ?? "").trim().replace(/\s+/g, " ");
+  if (!value) throw new UserError(kind === "project" ? "projectNameRequired" : "partidaNameRequired");
+  if (value.length > max) throw new UserError(kind === "project" ? "projectNameTooLong" : "partidaNameTooLong");
+  return value;
+}
+
 /** Parse an optional segment (folder) name. Empty/whitespace → null; otherwise
  *  trimmed with internal whitespace collapsed, bounded to 80 chars. */
 export function parseSegment(raw: unknown): string | null {
@@ -107,4 +121,31 @@ export function parseSegment(raw: unknown): string | null {
     throw new UserError("blockNameTooLong");
   }
   return v;
+}
+
+/** Round a finite GPS coordinate to 6 decimal places (matching Decimal(9, 6)) without -0. */
+export function roundGps(value: number): number {
+  const rounded = Number(value.toFixed(6));
+  return rounded === 0 ? 0 : rounded;
+}
+
+/**
+ * Parse optional GPS coordinates for a registro.
+ * Both empty -> { lat: null, lng: null }.
+ * One-sided, non-numeric, non-finite, or out-of-range -> UserError("gpsInvalid").
+ * Valid coordinates are rounded to 6 decimal places so hash input matches DB storage.
+ */
+export function parseOptionalGps(
+  latRaw: unknown,
+  lngRaw: unknown,
+): { lat: number | null; lng: number | null } {
+  const latStr = latRaw == null ? "" : String(latRaw).trim();
+  const lngStr = lngRaw == null ? "" : String(lngRaw).trim();
+  if (!latStr && !lngStr) return { lat: null, lng: null };
+  if (!latStr || !lngStr) throw new UserError("gpsInvalid");
+  const lat = Number(latStr);
+  const lng = Number(lngStr);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new UserError("gpsInvalid");
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) throw new UserError("gpsInvalid");
+  return { lat: roundGps(lat), lng: roundGps(lng) };
 }
