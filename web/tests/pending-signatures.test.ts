@@ -240,10 +240,10 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 describe("concluding while the ledger is locked", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("a signature started on the open partida does not count as signing the conclusion", async () => {
+  it("a signature started on the open partida is refused when the partida is concluded meanwhile", async () => {
     const p = await partida("Carrera");
     as(admin());
-    // signPartida checks the password while it holds the ledger lock.
+    // signPartida checks the password before taking the ledger lock.
     const holding = gate(), release = gate();
     const compare = bcrypt.compare.bind(bcrypt) as (a: string, b: string) => Promise<boolean>;
     vi.spyOn(bcrypt, "compare").mockImplementationOnce((async (a: string, b: string) => {
@@ -254,14 +254,12 @@ describe("concluding while the ledger is locked", () => {
 
     const signing = signPartida(fd({ partidaId: p.id, password: PASSWORD }));
     await holding.opened;
-    const concluding = concludePartida(fd({ partidaId: p.id }));
-    await pause(300);
+    await concludePartida(fd({ partidaId: p.id }));
     release.open();
-    await Promise.all([signing, concluding]);
+    // Never backdated: the signer is asked to review and sign again.
+    await expect(signing).rejects.toMatchObject({ key: "partidaChangedSignAgain" });
 
-    const { completedAt } = await prisma.partida.findUniqueOrThrow({ where: { id: p.id } });
-    const { signedAt } = await prisma.signature.findFirstOrThrow({ where: { partidaId: p.id } });
-    expect(signedAt.getTime()).toBeLessThan(completedAt!.getTime());
+    expect(await prisma.signature.count({ where: { partidaId: p.id } })).toBe(0);
     expect(await waitingNames()).toEqual(["Carrera"]);
   });
 
