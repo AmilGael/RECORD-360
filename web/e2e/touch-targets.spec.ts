@@ -5,6 +5,7 @@ import { setLang, setTheme } from "./helpers/prefs";
 import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { OBRA, follow, startsWith } from "./helpers/partida";
 import { CONCLUDED_PARTIDA, ensureCocinaFixture } from "./helpers/cocina-fixture";
+import { assertNoHorizontalOverflow } from "./helpers/watch";
 
 // R-21: the controls the critique named are at least 44x44 on a phone.
 // "Marcar leída" is now the row's Hecho button, plus Marcar leídas once a row
@@ -146,4 +147,71 @@ test("R-21 the filter disclosure is a 44px target on a wide touch screen", async
   await follow(page, startsWith("Cocina"));
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), "coarse pointer").toBe(true);
   await expectTarget(page.locator(".partida-filter-bar .ui-disclosure-trigger"), "Filtrar");
+});
+
+async function expectFontFloor(locator: Locator, name: string) {
+  await expect(locator, name).toBeVisible();
+  const size = await locator.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(size, `${name} font-size >= 16px`).toBeGreaterThanOrEqual(16);
+}
+
+test("R-21 coarse-pointer 44px controls and 16px input floor on phone at 360px", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "needs the coarse pointer of the touch project");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await setLang(page, "es");
+  await setTheme(page, "light");
+
+  // Auth input 16px floor and 360px layout check
+  await page.goto("/login");
+  await expectFontFloor(page.locator(".raphel-auth .input").first(), "auth .input");
+  await assertNoHorizontalOverflow(page, "login 360px");
+
+  await loginAs(page, "admin");
+  await page.goto("/app");
+  await follow(page, startsWith(OBRA));
+  const obraUrl = new URL(page.url()).pathname;
+
+  // Breadcrumbs and Obra search input
+  await expectTarget(page.locator(".breadcrumbs-link").first(), "breadcrumbs-link");
+  await expectFontFloor(page.locator(".search-input").first(), "obra .search-input");
+  await assertNoHorizontalOverflow(page, "obra 360px");
+
+  // Segmented toggle items on bloque Recordatorios space
+  await follow(page, startsWith("Cocina"));
+  const blockUrl = new URL(page.url());
+  blockUrl.searchParams.set("space", "recordatorios");
+  await page.goto(blockUrl.toString());
+  const segItems = page.locator(".seg-toggle-item");
+  const segCount = await segItems.count();
+  expect(segCount, "seg-toggle-item present").toBeGreaterThan(0);
+  for (let i = 0; i < segCount; i++) {
+    await expectTarget(segItems.nth(i), `seg-toggle-item ${i}`);
+  }
+  await assertNoHorizontalOverflow(page, "recordatorios 360px");
+
+  // Informes inputs (textarea, LocaleDateInput) and CustomSelect options
+  await page.goto(`${obraUrl}/informes`);
+  await expectFontFloor(page.locator("textarea.input").first(), "informes textarea.input");
+  await expectFontFloor(page.locator(".date-field input.input").first(), "informes date .input");
+  const selectTrigger = page.locator(".ui-select-trigger").first();
+  await selectTrigger.click();
+  await expectTarget(page.locator(".ui-select-option").first(), "ui-select-option");
+  const selectSearch = page.locator(".ui-select-search input");
+  if (await selectSearch.isVisible()) {
+    await expectFontFloor(selectSearch, "ui-select-search input");
+  }
+  await page.keyboard.press("Escape");
+  await assertNoHorizontalOverflow(page, "informes 360px");
+
+  // Standalone .icon-action outside overflow panel on Admin directory
+  await page.goto("/app/admin");
+  const iconAction = page.locator(".icon-action").filter({ visible: true }).first();
+  await expectTarget(iconAction, "admin .icon-action");
+  await assertNoHorizontalOverflow(page, "admin 360px");
+
+  // Command palette input and items
+  await page.keyboard.press("ControlOrMeta+k");
+  await expectFontFloor(page.locator(".cmdk-input"), "cmdk-input");
+  await expectTarget(page.locator(".cmdk-item").first(), "cmdk-item");
+  await page.keyboard.press("Escape");
 });

@@ -69,6 +69,38 @@ for (const lang of langs) {
     await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible({ timeout: 20_000 });
   });
 
+  test(`Nueva solicitud preserves title and description when submitted without a bloque (${lang})`, async ({ page }) => {
+    await page.context().grantPermissions(["geolocation"]);
+    await page.context().setGeolocation({ latitude: 18.4861, longitude: -69.9312 });
+    await setLang(page, lang);
+    await loginAs(page, "admin");
+    const base = await obraPath(page);
+    await page.goto(`${base}/solicitudes`);
+    await page.waitForLoadState("networkidle");
+
+    await page.getByRole("button", { name: t.changes.new }).click();
+    const sheet = dialog(page, t.changes.new);
+    await expect(sheet).toBeVisible();
+
+    const title = `Solicitud sin bloque ${lang}`;
+    const description = `Detalle preservado tras error ${lang}`;
+    await pickRadio(sheet, t.requests.kindChange);
+    await pickRadio(sheet, t.requests.severityImportant);
+    await sheet.getByPlaceholder(t.changes.fieldTitle).fill(title);
+    await sheet.getByPlaceholder(t.changes.fieldDescription).fill(description);
+    await fillReminder(sheet, sdLocalInput(2));
+    await expect(sheet.getByText(t.gps.ready)).toBeVisible({ timeout: 15_000 });
+
+    const submit = sheet.getByRole("button", { name: t.changes.new });
+    await expect(submit).toBeEnabled();
+    await submit.click();
+
+    await expect(sheet.getByRole("alert")).toHaveText(t.serverErrors.segmentRequired);
+    await expect(sheet.getByPlaceholder(t.changes.fieldTitle)).toHaveValue(title);
+    await expect(sheet.getByPlaceholder(t.changes.fieldDescription)).toHaveValue(description);
+    await expect(sheet).toBeVisible();
+  });
+
   test(`Nueva partida opens in a sheet and creates the partida (${lang})`, async ({ page }) => {
     await setLang(page, lang);
     await loginAs(page, "admin");
