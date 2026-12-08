@@ -47,14 +47,17 @@ async function submitProfile(prev: Result | null, formData: FormData): Promise<R
   return { ok: true, seq };
 }
 
-function validateFile(file: File, kind: "photo" | "signature", t: T): string | null {
+/** Labels the file preview field reads; MemberProfileForm's `t` and the Settings forms both satisfy it. */
+export type FilePreviewLabels = Pick<T, "invalidFormat" | "fileTooLarge" | "chooseFile">;
+
+export function validateFile(file: File, kind: "photo" | "signature", t: FilePreviewLabels): string | null {
   const allowed = kind === "signature" ? SIGNATURE_TYPES : PHOTO_TYPES;
   if (!allowed.has(file.type)) return t.invalidFormat;
   if (file.size > MAX_IMAGE_BYTES) return t.fileTooLarge;
   return null;
 }
 
-function FilePreviewField({
+export function FilePreviewField({
   name,
   accept,
   hint,
@@ -74,7 +77,7 @@ function FilePreviewField({
   currentUrl: string | null;
   currentLabel: string;
   previewLabel: string;
-  t: T;
+  t: FilePreviewLabels;
   onValidate: (error: string | null) => void;
 }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);

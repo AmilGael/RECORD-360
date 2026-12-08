@@ -262,8 +262,8 @@ export function InformesTab({
               {state.missingFirma ? (
                 <>
                   {t.missingFirma}{" "}
-                  <Link href="/app/admin" className="underline font-semibold text-[var(--accent-text)]">
-                    {t.goToEquipo}
+                  <Link href="/app/settings#firma" className="underline font-semibold text-[var(--accent-text)]">
+                    {t.goToSettings}
                   </Link>
                 </>
               ) : state.missingSeal ? (
@@ -365,8 +365,8 @@ function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: nu
             {state.missingFirma ? (
               <>
                 {t.missingFirma}{" "}
-                <Link href="/app/admin" className="underline text-[var(--accent-text)]">
-                  {t.goToEquipo}
+                <Link href="/app/settings#firma" className="underline text-[var(--accent-text)]">
+                  {t.goToSettings}
                 </Link>
               </>
             ) : (
