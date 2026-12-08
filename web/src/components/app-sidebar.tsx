@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, Bell, Folder, LogOut, PanelLeft, ShieldCheck, Users } from "@/components/icons";
+import { AlertCircle, Bell, Folder, LogOut, PanelLeft, Settings, ShieldCheck, Users } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 
@@ -18,7 +18,7 @@ export type AppSidebarProps = {
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   labels: {
-    nav: { sites: string; notifications: string; team: string; pending: string; accessRequests?: string };
+    nav: { sites: string; notifications: string; team: string; settings: string; pending: string; accessRequests?: string };
     navigation: string;
     preferences: string;
     signOut: string;
@@ -135,6 +135,16 @@ export function AppSidebar({
               <span className="rail-hide-collapsed">{labels.nav.accessRequests}</span>
             </Link>
           )}
+          <Link
+            href="/app/settings"
+            className={`sidebar-link${isOn("/app/settings") ? " is-on" : ""}`}
+            title={collapsed ? labels.nav.settings : undefined}
+            aria-label={collapsed ? labels.nav.settings : undefined}
+            aria-current={isOn("/app/settings") ? "page" : undefined}
+          >
+            <Settings size={16} />
+            <span className="rail-hide-collapsed">{labels.nav.settings}</span>
+          </Link>
         </nav>
       </section>
 
@@ -159,7 +169,7 @@ export function AppSidebar({
 
       <div className="rail-footer">
         {user && (
-          <div className="rail-user rail-hide-collapsed">
+          <Link href="/app/settings" className="rail-user rail-hide-collapsed" title={labels.nav.settings}>
             <span className={`avatar is-sm ${user.roleClass}`} aria-hidden="true">
               {initialsOf(user.name)}
             </span>
@@ -167,7 +177,7 @@ export function AppSidebar({
               <span className="rail-user-name">{user.name}</span>
               <span className="rail-user-role">{user.roleLabel}</span>
             </div>
-          </div>
+          </Link>
         )}
         <div className="rail-prefs-row rail-hide-collapsed">
           <ThemeSwitcher initialTheme={theme} labels={labels.theme} />
