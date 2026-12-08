@@ -16,12 +16,22 @@ const LEGACY_INFORME_ERRORS: Record<string, ServerErrorKey> = {
   "No se pudo generar el informe. Intentalo de nuevo.": "informeFailed",
 };
 
+function isTimeoutOrAbortError(e: unknown): boolean {
+  if (e instanceof Anthropic.APIConnectionTimeoutError || e instanceof Anthropic.APIUserAbortError) {
+    return true;
+  }
+  if ((e instanceof DOMException || e instanceof Error) && (e.name === "TimeoutError" || e.name === "AbortError")) {
+    return true;
+  }
+  return false;
+}
+
 export function generationErrorKey(e: unknown): ServerErrorKey {
   if (e instanceof UserError) return e.key;
   if (e instanceof Anthropic.AuthenticationError) return "informeBadKey";
   if (
     e instanceof Anthropic.RateLimitError
-    || e instanceof Anthropic.APIConnectionTimeoutError
+    || isTimeoutOrAbortError(e)
     || (e instanceof Anthropic.APIError && Number(e.status) >= 529)
   ) {
     return "informeBusy";
