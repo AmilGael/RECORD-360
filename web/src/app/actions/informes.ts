@@ -68,7 +68,7 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
 
   const requester = await prisma.user.findFirst({
     where: { id: user.id, companyId: user.companyId },
-    select: { signatureKey: true },
+    select: { name: true, signatureKey: true },
   });
   if (!requester) throw new UserError("unauthorized");
   if (!requester.signatureKey) {
@@ -122,6 +122,10 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
     segmentId: scope.type === "segment" ? scope.id : null,
     partidaId: scope.type === "partida" ? scope.id : null,
     requestedById: user.id,
+    // Kept as they are now, retries included, so a later rename or new firma
+    // never changes an informe already issued.
+    requesterName: requester.name,
+    requesterSignatureKey: requester.signatureKey,
     archetype,
     brief,
     periodFrom: from,

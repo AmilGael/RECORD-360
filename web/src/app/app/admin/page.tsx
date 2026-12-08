@@ -1,4 +1,4 @@
-import { FileField } from "@/components/file-field";
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
@@ -6,14 +6,11 @@ import { cookies } from "next/headers";
 import { getDict } from "@/i18n/server";
 import { createUser } from "@/app/actions/admin";
 import { formResult, type FormError } from "@/lib/errors/form-result";
-import { updateCompanySealForm } from "@/app/actions/profile";
 import { AdminDirectory, type DirectoryRole } from "@/components/admin-directory";
 import { AdminInviteSheet } from "@/components/admin-invite-sheet";
 import { ArchiveRestoreButton } from "@/components/archive-restore-button";
 import { BackButton } from "@/components/back-button";
-import { Key, Upload } from "@/components/icons";
-import { InlineActionForm } from "@/components/inline-action-form";
-import { SubmitButton } from "@/components/submit-button";
+import { Key } from "@/components/icons";
 import { Disclosure } from "@/components/ui/disclosure";
 import type { Lang } from "@/i18n/dictionaries";
 import { formatTimestamp } from "@/lib/format/datetime";
@@ -88,11 +85,6 @@ export default async function AdminPage() {
     list.push({ id: a.project.id, name: a.project.name, archived: Boolean(a.project.archivedAt) });
     assignmentsByUser.set(a.userId, list);
   }
-
-  const company = await prisma.company.findUniqueOrThrow({
-    where: { id: user.companyId },
-    select: { sealKey: true },
-  });
 
   const cookieStore = await cookies();
   const resetSent = cookieStore.get(RESET_SENT_COOKIE)?.value === "1";
@@ -195,6 +187,9 @@ export default async function AdminPage() {
           resendInvite: A.resendInvite,
           profile: {
             editProfile: A.editProfile,
+            emailLabel: A.emailLabel,
+            emailHint: A.emailHint,
+            emailSavedProfileError: A.emailSavedProfileError,
             phone: `${A.phone} ${t.common.optional}`,
             phoneHint: t.common.phoneHint,
             photo: `${A.photo} ${t.common.optional}`,
@@ -295,36 +290,12 @@ export default async function AdminPage() {
       )}
 
       {isAdmin && (
-        <section className="card p-5 mt-7">
-          <h2 className="form-label m-0 mb-1.5">{A.sealTitle}</h2>
-          <p className="mono text-[0.75rem] text-[var(--steel)] m-0 mb-3.5">{A.sealHint}</p>
-          <div className="flex items-center gap-4 flex-wrap">
-            {company.sealKey ? (
-              <div className="seal-preview-plate">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/media/${company.sealKey}`} alt={A.sealTitle} />
-              </div>
-            ) : (
-              <span className="mono text-[0.75rem] text-[var(--steel)]">{A.noSeal}</span>
-            )}
-            <InlineActionForm
-              action={updateCompanySealForm}
-              className="inline-flex items-center gap-2.5 flex-wrap max-w-full"
-            >
-              <FileField
-                name="seal"
-                required
-                requiredMessage={t.serverErrors.fileRequired}
-                accept="image/png"
-                label={A.chooseFile}
-              />
-              <SubmitButton className="btn btn-ghost btn-sm">
-                <Upload size={13} />
-                <span>{A.sealUpload}</span>
-              </SubmitButton>
-            </InlineActionForm>
-          </div>
-        </section>
+        <p className="mono text-[0.75rem] text-[var(--steel)] mt-7 mb-0">
+          {A.sealMoved}{" "}
+          <Link href="/app/settings#empresa" className="underline font-semibold text-[var(--accent-text)]">
+            {A.openSettings}
+          </Link>
+        </p>
       )}
     </div>
   );

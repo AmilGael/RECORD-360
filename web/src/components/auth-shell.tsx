@@ -1,7 +1,7 @@
 import "@/app/raphel-auth.css";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { Lang } from "@/i18n/dictionaries";
+import { dictionaries, type Lang } from "@/i18n/dictionaries";
 import { LanguageSwitcher } from "@/components/language-switcher";
 
 export function AuthShell({
@@ -25,7 +25,7 @@ export function AuthShell({
             </b>
             <span className="tag">{blackBox}</span>
           </Link>
-          <LanguageSwitcher current={lang} />
+          <LanguageSwitcher current={lang} label={dictionaries[lang].ui.languageLabel} />
         </div>
       </header>
 

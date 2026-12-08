@@ -157,6 +157,44 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   box-shadow: 0 0 4px 2px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
+.raphel-app .auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.raphel-app .auth-password-wrap .input { padding-right: 44px; }
+.raphel-app .auth-password-toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--steel);
+  cursor: pointer;
+  transition: color 150ms var(--ease), background 150ms var(--ease);
+}
+.raphel-app .auth-password-toggle:hover { color: var(--ink); background: var(--paper-3); }
+.raphel-app .auth-password-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.raphel-app .auth-password-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 2px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  color: var(--steel);
+}
+.raphel-app .auth-hint-item { display: inline-flex; align-items: center; gap: 5px; }
+.raphel-app .auth-hint-item.is-ok { color: var(--state-active); }
+.raphel-app .auth-hint-item.is-bad { color: var(--state-blocked); }
+
 /* ==========================================================================
    3. FULL-BLEED ENTERPRISE APP SHELL (Rail + Contextual Topbar)
    ========================================================================== */
@@ -323,6 +361,9 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   background: color-mix(in srgb, var(--paper) 55%, var(--paper-2));
   border: 1px solid var(--line);
 }
+.raphel-app a.rail-user { color: inherit; text-decoration: none; transition: border-color 0.15s ease, background-color 0.15s ease; }
+.raphel-app a.rail-user:hover { border-color: var(--line-strong); background: var(--paper-2); }
+.raphel-app a.rail-user:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .raphel-app .rail-user-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .raphel-app .rail-user-name { font-size: 0.84rem; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .raphel-app .rail-user-role { font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel); }
@@ -351,7 +392,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   cursor: pointer;
   transition: background 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
 }
-.raphel-app .sidebar-icon-button { flex: 1; justify-content: flex-start; }
+.raphel-app .rail-prefs-row .sidebar-icon-button { flex: 1; justify-content: flex-start; }
 .raphel-app .sidebar-icon-button:hover,
 .raphel-app .sidebar-signout:hover { background: var(--paper-3); color: var(--ink); border-color: var(--line-strong); }
 .raphel-app .sidebar-signout { width: 100%; background: transparent; }
@@ -1725,7 +1766,23 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 .raphel-app .partida-due { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.78rem; margin: 0 0 8px; }
 .raphel-app dd.partida-due { font-size: inherit; margin: 2px 0 0; }
 .raphel-app .partida-card-due { font-size: 0.75rem; color: var(--steel); }
-.raphel-app #firma { scroll-margin-top: 76px; }
+.raphel-app #firma { scroll-margin-top: calc(var(--topbar-h) + 18px + var(--safe-t) + var(--offline-sync-bar-height, 0px)); }
+
+/* Settings: stacked section cards with anchors (#perfil, #firma, ...). */
+.raphel-app .settings-stack { display: grid; gap: 20px; }
+.raphel-app .settings-section { padding: 20px; scroll-margin-top: calc(var(--topbar-h) + 18px + var(--safe-t) + var(--offline-sync-bar-height, 0px)); }
+.raphel-app .settings-section-head { margin: 0 0 14px; }
+.raphel-app .settings-section-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.raphel-app .settings-section-head p { margin: 4px 0 0; font-size: 0.8125rem; color: var(--steel); }
+.raphel-app .settings-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; font-size: 0.875rem; }
+.raphel-app .settings-facts dt { font-family: var(--font-mono), monospace; font-size: 0.75rem; color: var(--steel); align-self: center; }
+.raphel-app .settings-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.raphel-app .settings-pref-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.raphel-app .settings-section-head + .settings-pref-row { border-top: 0; padding-top: 0; }
+.raphel-app .settings-section .form-stack { display: grid; gap: 14px; }
+.raphel-app .settings-section .form-stack .form-group { margin: 0; }
+.raphel-app .settings-section .form-stack .btn { justify-self: start; }
+.raphel-app .settings-section .form-hint { margin: 0; font-size: 0.8125rem; color: var(--steel); }
 
 /* Offline Sync Bar */
 .raphel-app:has(.offline-sync-bar) { --offline-sync-bar-height: 48px; }
@@ -1940,7 +1997,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 .raphel-app .team-tab .assignment-panel { margin-top: 0; max-width: none; padding: 18px; border-radius: var(--radius); box-shadow: var(--shadow-soft); }
 .raphel-app .team-tab .team-section {
   display: grid; gap: 12px; justify-items: stretch;
-  padding: 18px; margin-bottom: 0; scroll-margin-top: 76px;
+  padding: 18px; margin-bottom: 0; scroll-margin-top: calc(var(--topbar-h) + 18px + var(--safe-t) + var(--offline-sync-bar-height, 0px));
 }
 .raphel-app .team-tab .team-section h2,
 .raphel-app .team-tab .team-code { margin: 0; }
@@ -2025,12 +2082,19 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   .raphel-app .search-input,
   .raphel-app .ui-select-search input,
   .raphel-app .toast-undo,
-  .raphel-app .rail-recent-link { min-height: 44px; }
+  .raphel-app .rail-recent-link,
+  .raphel-app .settings-check-option { min-height: 44px; }
+  .raphel-app .settings-check-option { padding-block: 6px; }
+  .raphel-app .settings-check-option input[type="checkbox"] { width: 20px; height: 20px; }
   .raphel-app .toast-close,
   .raphel-app .search-clear,
   .raphel-app .ui-select-chip-remove,
   .raphel-app .rail-collapse-btn,
-  .raphel-app .capture-attachment .btn { min-width: 44px; min-height: 44px; }
+  .raphel-app .capture-attachment .btn,
+  .raphel-app .lang-switch button { min-width: 44px; min-height: 44px; }
+  .raphel-app .lang-switch button { display: inline-flex; align-items: center; justify-content: center; }
+  .raphel-app .auth-password-wrap .input { padding-right: 52px; }
+  .raphel-app .auth-password-toggle { right: 2px; width: 44px; height: 44px; }
 }
 
 /* The phone capture bar keeps its taller 48px buttons; the coarse-pointer

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { signOut } from "@/auth";
+import { signOutAction } from "@/app/actions/session";
 import { prisma } from "@/lib/db";
 import { getDict } from "@/i18n/server";
 import { requireFreshSession } from "@/lib/auth/session";
@@ -44,16 +44,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }),
   ]);
 
-  async function signOutAction() {
-    "use server";
-    await signOut({ redirectTo: "/login" });
-  }
-
   const commandItems: CommandPaletteItem[] = [
     { id: "nav-sites", group: t.sidebar.navigation, label: t.nav.sites, href: "/app", icon: "site" },
     { id: "nav-pending", group: t.sidebar.navigation, label: t.pendingWork.navLabel, meta: pendingCount > 0 ? String(pendingCount) : undefined, href: "/app/pending", icon: "pending" },
     { id: "nav-notifications", group: t.sidebar.navigation, label: t.nav.notifications, meta: unread > 0 ? String(unread) : undefined, href: "/app/notifications", icon: "notifications" },
     ...(isAdmin ? [{ id: "nav-team", group: t.sidebar.navigation, label: t.nav.team, href: "/app/admin", icon: "team" as const }] : []),
+    { id: "nav-settings", group: t.sidebar.navigation, label: t.nav.settings, href: "/app/settings", icon: "settings" },
     ...recentSites.map((site) => ({
       id: `site-${site.id}`,
       group: t.nav.sites,
@@ -97,6 +93,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               sites: t.nav.sites,
               notifications: t.nav.notifications,
               team: t.nav.team,
+              settings: t.nav.settings,
               pending: t.pendingWork.navLabel,
               accessRequests: t.operator.title,
             },
@@ -104,6 +101,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             preferences: t.sidebar.preferences,
             signOut: t.sidebar.signOut,
             theme: { light: t.sidebar.light, dark: t.sidebar.dark },
+            language: t.ui.languageLabel,
             brandTagline: t.common.blackBox,
             collapseSidebar: t.ui.collapseSidebar,
             expandSidebar: t.ui.expandSidebar,

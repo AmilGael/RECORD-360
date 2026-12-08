@@ -224,6 +224,7 @@ body {
     min-height: 44px;
   }
   .tab { align-items: center; }
+  .lang-switch button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 }
 
 /* ---------- inputs ---------- */
@@ -1261,9 +1262,16 @@ body {
 /* Phone appbar: anchors yield to the two commitments (enter / request access),
    which compact instead of wrapping. */
 @media (max-width: 700px) {
-  .lp-nav-links { gap: 10px; }
+  /* Wrap is a guard: if font metrics ever push the row past the viewport,
+     the last commitment drops to a new line instead of scrolling the page. */
+  .lp-nav-links { gap: 10px; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; }
   .lp-nav-links .lp-anchor { display: none; }
   .lp-nav-links .btn { padding: 0.42rem 0.7rem !important; font-size: 0.75rem !important; white-space: nowrap; }
+  /* The switcher's 44px touch targets already space ES and EN apart, so the
+     inner gap and the decorative dot go; that keeps the Spanish action row
+     on one line at 390px even with Linux font metrics. */
+  .lp-nav-links .lang-switch { gap: 0; }
+  .lp-nav-links .lang-switch .lang-sep { display: none; }
   /* The landing appbar's min-content (brand + tag + lang + two commitments)
      exceeds a phone viewport on one row; it becomes two — brand row, action
      row — instead of forcing the whole page into horizontal scroll. */

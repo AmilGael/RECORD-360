@@ -4,26 +4,9 @@
 import { Role, NotificationSeverity, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { createNotifications, type NewNotification } from "./create";
+import { isMutableEventKey, type EventKey } from "./event-keys";
 
-export const EVENT_KEYS = [
-  "block.created",
-  "block.closed",
-  "block.reopened",
-  "partida.created",
-  "partida.completed",
-  "partida.reopened",
-  "partida.deleted",
-  "request.created",
-  "alert.created",
-  "request.resolved",
-  "request.rejected",
-  "reminder.resolved",
-  "user.archived",
-  "informe.ready",
-  "informe.failed",
-] as const;
-
-export type EventKey = (typeof EVENT_KEYS)[number];
+export { EVENT_KEYS, MUTABLE_EVENT_KEYS, isMutableEventKey, type EventKey, type MutableEventKey } from "./event-keys";
 
 // Legacy `type` strings written before eventKey existed, mapped to their
 // canonical key. Notification filters must include these aliases.
@@ -110,9 +93,22 @@ export async function resolveRecipients(ev: DomainEvent, db: Pick<Prisma.Transac
 }
 
 export async function notifyEvent(ev: DomainEvent, db: Pick<Prisma.TransactionClient, "user" | "notification"> = prisma): Promise<number> {
-  const recipients = await resolveRecipients(ev, db);
+  let recipients = await resolveRecipients(ev, db);
   if (recipients.length === 0) return 0;
   const severity = ev.severity !== undefined ? ev.severity : DEFAULT_SEVERITY[ev.key] ?? null;
+  // Muting is the recipient's own choice, so it applies to explicit
+  // recipientIds as well as the default policy. CRITICAL always arrives.
+  if (isMutableEventKey(ev.key) && severity !== NotificationSeverity.CRITICAL) {
+    const muted = await db.user.findMany({
+      where: { id: { in: recipients }, mutedEventKeys: { has: ev.key } },
+      select: { id: true },
+    });
+    if (muted.length > 0) {
+      const mutedIds = new Set(muted.map((u) => u.id));
+      recipients = recipients.filter((id) => !mutedIds.has(id));
+      if (recipients.length === 0) return 0;
+    }
+  }
   const items: NewNotification[] = recipients.map((userId) => ({
     companyId: ev.companyId,
     userId,

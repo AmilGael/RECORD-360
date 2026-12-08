@@ -60,7 +60,7 @@ for (const lang of ["es", "en"] as const) {
           await retry.click();
           const alert = failed.getByRole("alert");
           await expect(alert).toBeVisible();
-          expect([t.informes.missingFirma + " " + t.informes.goToEquipo, t.serverErrors.informeNotConfigured]).toContain((await alert.innerText()).trim());
+          expect([t.informes.missingFirma + " " + t.informes.goToSettings, t.serverErrors.informeNotConfigured]).toContain((await alert.innerText()).trim());
         }
         await page.reload();
         await expect(failed.getByText(t.informes.statusFailed, { exact: true })).toBeVisible();
