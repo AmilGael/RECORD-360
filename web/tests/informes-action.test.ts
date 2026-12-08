@@ -60,6 +60,9 @@ describe("createInforme", () => {
     expect(informe.model).toBe("claude-sonnet-4-6");
     expect(informe.requestedById).toBe(managerId);
     expect(informe.archetype).toBe("OWNER");
+    // The signer is kept as they were when the informe was made.
+    expect(informe.requesterName).toBe("Mgr Inf");
+    expect(informe.requesterSignatureKey).toBe("firma-inf.png");
   });
   it("fails with a firma-specific error when the requester has no signature", async () => {
     authMock.mockResolvedValue({ user: { id: noFirmaId, companyId, role: "ADMIN" } });
@@ -225,6 +228,8 @@ describe("createInforme", () => {
 
     authMock.mockResolvedValueOnce({ user: { id: noFirmaId, companyId, role: "ADMIN" } });
     expect(await retryInforme(null, fd({ informeId: failed.id }))).toMatchObject({ ok: false });
+    // A retry snapshots the signer as they are at retry time.
+    await prisma.user.update({ where: { id: managerId }, data: { name: "Mgr Inf Renamed", signatureKey: "firma-inf-2.png" } });
     generateMock.mockClear();
     generateMock.mockResolvedValue("# Informe reintentado");
     const results = await Promise.all([
@@ -237,10 +242,14 @@ describe("createInforme", () => {
       status: "READY", projectId, archetype: failed.archetype,
       periodFrom: failed.periodFrom, periodTo: failed.periodTo,
       startedAt: expect.any(Date), finishedAt: expect.any(Date),
+      requesterName: "Mgr Inf Renamed", requesterSignatureKey: "firma-inf-2.png",
     });
-    expect(await prisma.informe.findUnique({ where: { id: failed.id } })).toMatchObject({ status: "FAILED", idempotencyKey: null });
+    expect(await prisma.informe.findUnique({ where: { id: failed.id } })).toMatchObject({
+      status: "FAILED", idempotencyKey: null, requesterName: "Mgr Inf", requesterSignatureKey: "firma-inf.png",
+    });
     expect(generateMock).toHaveBeenCalledTimes(1);
     expect(await prisma.notification.count({ where: notifyWhere })).toBe(readyBefore + 1);
+    await prisma.user.update({ where: { id: managerId }, data: { name: "Mgr Inf", signatureKey: "firma-inf.png" } });
   });
 
   it("times out orphaned work on read and prevents late results from notifying twice", async () => {
