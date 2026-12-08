@@ -308,7 +308,8 @@ export function PlanoViewer({
         </header>
 
         {status === "loading" && (
-          <div className="px-5 py-3 text-sm text-[var(--steel)] bg-[var(--paper-2)] border-b border-[var(--line)]">
+          <div role="status" className="flex items-center gap-2 px-5 py-3 text-sm text-[var(--steel)] bg-[var(--paper-2)] border-b border-[var(--line)]">
+            <span className="spinner" aria-hidden="true" />
             {t.viewerLoading}
           </div>
         )}

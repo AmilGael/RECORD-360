@@ -8,6 +8,7 @@ import { createInforme, retryInforme, type InformeResult } from "@/app/actions/i
 import { EmptyState } from "@/components/empty-state";
 import { LocaleDateInput } from "@/components/locale-date-input";
 import { SubmitButton } from "@/components/submit-button";
+import { DownloadLink } from "@/components/download-link";
 import { AlertTriangle, CheckCircle, Download, FileText, RotateCw, Sparkles } from "@/components/icons";
 import { CustomSelect } from "@/components/ui/select";
 import { RadioCardGroup } from "@/components/ui/segmented-control";
@@ -284,13 +285,13 @@ export function InformesTab({
             </h2>
             <p className="informes-card-desc m-0">{t.reportHint}</p>
           </div>
-          <a
+          <DownloadLink
             href={`/api/projects/${projectId}/report`}
             className="btn btn-ghost w-full justify-center no-underline"
           >
             <Download size={14} />
             <span>{t.downloadReport}</span>
-          </a>
+          </DownloadLink>
           {!hasCompanySeal && (
             <p className="text-xs text-[var(--steel)] m-0" role="note">
               {t.noSealNotice}
@@ -340,7 +341,7 @@ function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: nu
       <div className="cr-main flex flex-col gap-1 min-w-[200px]">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`state-badge ${badgeClass}`}>
-            {isRunning && <span className="live-dot" aria-hidden="true" />}
+            {isRunning && <span className="spinner" aria-hidden="true" />}
             {job.status === "READY" && <CheckCircle size={12} />}
             {job.status === "FAILED" && <AlertTriangle size={12} />}
             <span className="tabular">{statusText}</span>
@@ -383,10 +384,10 @@ function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: nu
 
       <div className="flex items-center gap-2 shrink-0">
         {job.status === "READY" && (
-          <a href={`/api/informes/${job.id}/pdf`} download className="btn btn-ghost btn-sm no-underline">
+          <DownloadLink href={`/api/informes/${job.id}/pdf`} className="btn btn-ghost btn-sm no-underline">
             <Download size={14} />
             <span>{t.downloadPdf}</span>
-          </a>
+          </DownloadLink>
         )}
         {job.canRetry && (
           <form action={action}>

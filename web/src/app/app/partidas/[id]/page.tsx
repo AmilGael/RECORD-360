@@ -10,6 +10,7 @@ import { PartidaVerifyButton } from "@/components/partida-verify-button";
 import { PartidaProgressForm } from "@/components/partida-progress-form";
 import { hasCompanyWideAccess } from "@/lib/authz/projects";
 import { loadPartida } from "@/lib/partida/load";
+import { DownloadLink } from "@/components/download-link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PendingEntries } from "@/components/pending-entries";
 import { SignPartidaForm } from "@/components/sign-partida-form";
@@ -138,9 +139,9 @@ export default async function PartidaPage({
             verifyError: t.partida.verifyError,
           }}
         />
-        <a href={`/api/partidas/${partida.id}/report`} className="btn btn-ghost" download>
+        <DownloadLink href={`/api/partidas/${partida.id}/report`} className="btn btn-ghost">
           {t.exports.partidaPdf}
-        </a>
+        </DownloadLink>
         {isOwner && (
           <div className="partida-detail-more">
             <PartidaArchiveMenu partidaId={partida.id} projectId={partida.projectId} t={{
