@@ -67,7 +67,7 @@ export async function removeProjectAssignment(formData: FormData) {
   });
   if (!assignment) throw new Error("Forbidden");
 
-  await prisma.projectAssignment.delete({ where: { id: assignment.id } });
+  await prisma.projectAssignment.deleteMany({ where: { id: assignment.id } });
   revalidatePath(`/app/projects/${assignment.projectId}`);
   revalidatePath("/app");
 }

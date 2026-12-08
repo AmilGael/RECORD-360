@@ -108,3 +108,30 @@ export function parseSegment(raw: unknown): string | null {
   }
   return v;
 }
+
+/** Round a finite GPS coordinate to 6 decimal places (matching Decimal(9, 6)) without -0. */
+export function roundGps(value: number): number {
+  const rounded = Number(value.toFixed(6));
+  return rounded === 0 ? 0 : rounded;
+}
+
+/**
+ * Parse optional GPS coordinates for a registro.
+ * Both empty -> { lat: null, lng: null }.
+ * One-sided, non-numeric, non-finite, or out-of-range -> UserError("gpsInvalid").
+ * Valid coordinates are rounded to 6 decimal places so hash input matches DB storage.
+ */
+export function parseOptionalGps(
+  latRaw: unknown,
+  lngRaw: unknown,
+): { lat: number | null; lng: number | null } {
+  const latStr = latRaw == null ? "" : String(latRaw).trim();
+  const lngStr = lngRaw == null ? "" : String(lngRaw).trim();
+  if (!latStr && !lngStr) return { lat: null, lng: null };
+  if (!latStr || !lngStr) throw new UserError("gpsInvalid");
+  const lat = Number(latStr);
+  const lng = Number(lngStr);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new UserError("gpsInvalid");
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) throw new UserError("gpsInvalid");
+  return { lat: roundGps(lat), lng: roundGps(lng) };
+}

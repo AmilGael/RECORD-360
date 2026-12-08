@@ -1,7 +1,7 @@
 "use server";
 import { prisma } from "@/lib/db";
 import { appendRegistro } from "@/lib/registro/append";
-import { parseCategory, parseLocation, parseReminderDueAt } from "@/lib/registro/validate";
+import { parseCategory, parseLocation, parseOptionalGps, parseReminderDueAt } from "@/lib/registro/validate";
 import { prepareAttachments } from "@/lib/registro/upload";
 import { storage } from "@/lib/storage";
 import { revalidatePath } from "next/cache";
@@ -26,9 +26,7 @@ export async function logRegistro(_prev: LogResult | null, formData: FormData): 
 
     const text = (String(formData.get("text") ?? "").trim()) || null;
     const category = parseCategory(formData.get("category"));
-    const latRaw = formData.get("gpsLat"); const lngRaw = formData.get("gpsLng");
-    const gpsLat = latRaw ? Number(latRaw) : null;
-    const gpsLng = lngRaw ? Number(lngRaw) : null;
+    const { lat: gpsLat, lng: gpsLng } = parseOptionalGps(formData.get("gpsLat"), formData.get("gpsLng"));
 
     const photos = formData.getAll("photos").filter((f): f is File => f instanceof File);
     const attachments = await prepareAttachments(photos, storage);

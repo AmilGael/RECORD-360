@@ -29,7 +29,11 @@ export async function deletePartida(formData: FormData) {
   if (role !== Role.ADMIN) throw new Error("Forbidden");
   const deletedAt = new Date();
   await prisma.$transaction(async (tx) => {
-    await tx.partida.update({ where: { id: p.id }, data: { deletedAt, deletedById: uid } });
+    const res = await tx.partida.updateMany({
+      where: { id: p.id, deletedAt: null },
+      data: { deletedAt, deletedById: uid },
+    });
+    if (res.count === 0) return;
     await writeAudit(tx, {
       companyId,
       actorId: uid,
@@ -51,7 +55,23 @@ export async function restorePartida(formData: FormData) {
   const p = await ownedPartida(String(formData.get("partidaId")), companyId);
   if (role !== Role.ADMIN) throw new Error("Forbidden");
   await prisma.$transaction(async (tx) => {
-    await tx.partida.update({ where: { id: p.id }, data: { deletedAt: null, deletedById: null } });
+    const [locked] = await tx.$queryRaw<
+      Array<{ id: string; deletedAt: Date | null; completedAt: Date | null; segmentId: string | null }>
+    >`SELECT "id", "deletedAt", "completedAt", "segmentId" FROM "Partida" WHERE "id" = ${p.id} FOR UPDATE`;
+    if (!locked || !locked.deletedAt) return;
+
+    if (locked.segmentId && !locked.completedAt) {
+      const [seg] = await tx.$queryRaw<
+        Array<{ closedAt: Date | null }>
+      >`SELECT "closedAt" FROM "Segment" WHERE "id" = ${locked.segmentId} FOR UPDATE`;
+      if (seg?.closedAt) throw new UserError("blockClosedRestore");
+    }
+
+    const res = await tx.partida.updateMany({
+      where: { id: p.id, deletedAt: { not: null } },
+      data: { deletedAt: null, deletedById: null },
+    });
+    if (res.count === 0) return;
     await writeAudit(tx, {
       companyId,
       actorId: uid,
@@ -71,38 +91,50 @@ export async function restorePartida(formData: FormData) {
 export async function purgePartida(formData: FormData) {
   const { id: uid, role, companyId } = await requireSession();
   if (role !== Role.ADMIN) throw new Error("Forbidden");
-  const p = await ownedPartida(String(formData.get("partidaId")), companyId);
-  const records = await prisma.registro.count({ where: { partidaId: p.id } });
-  if (records > 0) throw new UserError("cannotPurgePartida");
+  const partidaId = String(formData.get("partidaId"));
 
-  const [staff, assignments, actor] = await Promise.all([
-    prisma.user.findMany({ where: { companyId, role: { in: [Role.ADMIN, Role.MANAGER] }, disabledAt: null }, select: { id: true } }),
-    prisma.projectAssignment.findMany({ where: { projectId: p.projectId }, select: { userId: true } }),
-    prisma.user.findFirst({ where: { id: uid }, select: { name: true } }),
-  ]);
-  const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignments.map((a) => a.userId)])].filter((rid) => rid !== uid);
+  const purged = await prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<
+      Array<{ id: string; projectId: string; name: string }>
+    >`SELECT pt."id", pt."projectId", pt."name"
+      FROM "Partida" pt
+      JOIN "Project" pr ON pr."id" = pt."projectId"
+      WHERE pt."id" = ${partidaId} AND pr."companyId" = ${companyId}
+      FOR UPDATE OF pt`;
+    if (!locked) throw new Error("Forbidden");
 
-  await prisma.$transaction(async (tx) => {
-    await tx.changeRequestPartida.deleteMany({ where: { partidaId: p.id } });
-    await tx.partida.delete({ where: { id: p.id } });
+    const records = await tx.registro.count({ where: { partidaId: locked.id } });
+    if (records > 0) throw new UserError("cannotPurgePartida");
+
+    await tx.changeRequestPartida.deleteMany({ where: { partidaId: locked.id } });
+    await tx.partida.delete({ where: { id: locked.id } });
     await writeAudit(tx, {
       companyId,
       actorId: uid,
       action: "partida.purge",
       targetType: "Partida",
-      targetId: p.id,
-      summary: `Partida borrada definitivamente: ${p.name}`,
-      metadata: { projectId: p.projectId },
+      targetId: locked.id,
+      summary: `Partida borrada definitivamente: ${locked.name}`,
+      metadata: { projectId: locked.projectId },
     });
+    return locked;
   });
-  revalidatePath(`/app/projects/${p.projectId}`);
-  revalidatePath(`/app/partidas/${p.id}`);
+
+  const [staff, assignments, actor] = await Promise.all([
+    prisma.user.findMany({ where: { companyId, role: { in: [Role.ADMIN, Role.MANAGER] }, disabledAt: null }, select: { id: true } }),
+    prisma.projectAssignment.findMany({ where: { projectId: purged.projectId }, select: { userId: true } }),
+    prisma.user.findFirst({ where: { id: uid }, select: { name: true } }),
+  ]);
+  const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignments.map((a) => a.userId)])].filter((rid) => rid !== uid);
+
+  revalidatePath(`/app/projects/${purged.projectId}`);
+  revalidatePath(`/app/partidas/${purged.id}`);
   revalidatePath("/app");
   await createNotifications(recipientIds.map((userId) => ({
     companyId,
     userId,
     type: "delete.permanent",
-    ...messageFields("delete.partida", { name: p.name, actor: actor?.name ?? null }),
+    ...messageFields("delete.partida", { name: purged.name, actor: actor?.name ?? null }),
   })));
 }
 

@@ -10,7 +10,7 @@ import { createActivationToken, activationUrl } from "@/lib/auth/tokens";
 import { requireSuperAdmin } from "@/lib/auth/operator";
 import { normalizeEmail } from "@/lib/auth/email";
 import { writeAudit } from "@/lib/audit/log";
-import { Role } from "@prisma/client";
+import { Prisma, Role } from "@prisma/client";
 import { userText } from "@/lib/errors/form-result";
 
 export type RequestAccessState = { status: "idle" | "sent" | "error"; message?: string };
@@ -84,59 +84,111 @@ export async function approveRequest(formData: FormData): Promise<void> {
   const operator = await requireSuperAdmin();
   const requestId = String(formData.get("requestId"));
 
-  const req = await prisma.accessRequest.findUnique({ where: { id: requestId } });
-  if (!req || req.status !== "PENDING") { revalidatePath(OPERATOR_PATH); return; } // idempotent no-op
+  let createdOutcome: { email: string; contactName: string; rawToken: string } | null = null;
+  try {
+    createdOutcome = await prisma.$transaction(async (tx) => {
+      const req = await tx.accessRequest.findUnique({ where: { id: requestId } });
+      if (!req || req.status !== "PENDING") return null;
 
-  // If the email already has an account, resolve the request without creating a duplicate.
-  const existing = await prisma.user.findUnique({ where: { email: req.email } });
-  if (existing) {
-    await prisma.accessRequest.update({
-      where: { id: req.id },
-      data: { status: "APPROVED", reviewedById: operator.id, reviewedAt: new Date() },
+      const now = new Date();
+      const claimed = await tx.accessRequest.updateMany({
+        where: { id: req.id, status: "PENDING" },
+        data: { status: "APPROVED", reviewedById: operator.id, reviewedAt: now },
+      });
+      if (claimed.count === 0) return null; // lost race
+
+      // If the email already has an account, resolve the request without creating a duplicate.
+      const existing = await tx.user.findFirst({
+        where: { email: { equals: req.email, mode: "insensitive" } },
+        select: { id: true, companyId: true },
+      });
+      if (existing) {
+        await writeAudit(tx, {
+          companyId: existing.companyId,
+          actorId: operator.id,
+          action: "access_request.approved_existing",
+          targetType: "AccessRequest",
+          targetId: req.id,
+          summary: `Solicitud de acceso resuelta (cuenta existente): ${req.businessName} (${req.email})`,
+        });
+        return null;
+      }
+
+      const company = await tx.company.create({ data: { name: req.businessName } });
+      const created = await tx.user.create({
+        data: { email: req.email, name: req.contactName, role: Role.ADMIN, companyId: company.id },
+      });
+      await tx.accessRequest.update({
+        where: { id: req.id },
+        data: { createdCompanyId: company.id, createdUserId: created.id },
+      });
+      const rawToken = await createActivationToken(created.id, now, tx);
+      await writeAudit(tx, {
+        companyId: company.id,
+        actorId: operator.id,
+        action: "access_request.approved",
+        targetType: "Company",
+        targetId: company.id,
+        summary: `Solicitud de acceso aprobada para ${req.businessName} (${req.email})`,
+      });
+      return { email: req.email, contactName: req.contactName, rawToken };
     });
-    revalidatePath(OPERATOR_PATH);
-    return;
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      // Another flow concurrently created an account for this email; resolve cleanly as APPROVED.
+      await prisma.$transaction(async (tx) => {
+        const req = await tx.accessRequest.findUnique({ where: { id: requestId } });
+        if (!req || req.status !== "PENDING") return;
+        const claimed = await tx.accessRequest.updateMany({
+          where: { id: req.id, status: "PENDING" },
+          data: { status: "APPROVED", reviewedById: operator.id, reviewedAt: new Date() },
+        });
+        if (claimed.count === 0) return;
+        const existing = await tx.user.findFirst({
+          where: { email: { equals: req.email, mode: "insensitive" } },
+          select: { companyId: true },
+        });
+        await writeAudit(tx, {
+          companyId: existing?.companyId ?? operator.companyId,
+          actorId: operator.id,
+          action: "access_request.approved_existing",
+          targetType: "AccessRequest",
+          targetId: req.id,
+          summary: `Solicitud de acceso resuelta (cuenta existente): ${req.businessName} (${req.email})`,
+        });
+      });
+    } else {
+      throw err;
+    }
   }
 
-  const user = await prisma.$transaction(async (tx) => {
-    const company = await tx.company.create({ data: { name: req.businessName } });
-    const created = await tx.user.create({
-      data: { email: req.email, name: req.contactName, role: Role.ADMIN, companyId: company.id },
-    });
-    await tx.accessRequest.update({
-      where: { id: req.id },
-      data: {
-        status: "APPROVED",
-        reviewedById: operator.id,
-        reviewedAt: new Date(),
-        createdCompanyId: company.id,
-        createdUserId: created.id,
-      },
-    });
-    await writeAudit(tx, {
-      companyId: company.id,
-      actorId: operator.id,
-      action: "access_request.approved",
-      targetType: "Company",
-      targetId: company.id,
-      summary: `Approved access request for ${req.businessName} (${req.email})`,
-    });
-    return created;
-  });
-
-  const raw = await createActivationToken(user.id);
-  await mailer.send(accountActivationEmail(req.email, req.contactName, activationUrl(raw)));
+  if (createdOutcome) {
+    await mailer.send(
+      accountActivationEmail(createdOutcome.email, createdOutcome.contactName, activationUrl(createdOutcome.rawToken)),
+    );
+  }
   revalidatePath(OPERATOR_PATH);
 }
 
 export async function rejectRequest(formData: FormData): Promise<void> {
   const operator = await requireSuperAdmin();
   const requestId = String(formData.get("requestId"));
-  const req = await prisma.accessRequest.findUnique({ where: { id: requestId } });
-  if (!req || req.status !== "PENDING") { revalidatePath(OPERATOR_PATH); return; }
-  await prisma.accessRequest.update({
-    where: { id: req.id },
-    data: { status: "REJECTED", reviewedById: operator.id, reviewedAt: new Date() },
+  await prisma.$transaction(async (tx) => {
+    const req = await tx.accessRequest.findUnique({ where: { id: requestId } });
+    if (!req || req.status !== "PENDING") return;
+    const claimed = await tx.accessRequest.updateMany({
+      where: { id: req.id, status: "PENDING" },
+      data: { status: "REJECTED", reviewedById: operator.id, reviewedAt: new Date() },
+    });
+    if (claimed.count === 0) return;
+    await writeAudit(tx, {
+      companyId: operator.companyId,
+      actorId: operator.id,
+      action: "access_request.rejected",
+      targetType: "AccessRequest",
+      targetId: req.id,
+      summary: `Solicitud de acceso rechazada: ${req.businessName} (${req.email})`,
+    });
   });
   revalidatePath(OPERATOR_PATH);
 }

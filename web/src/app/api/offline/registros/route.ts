@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { isIdempotencyConflict } from "@/lib/registro/retry";
 import { appendRegistro } from "@/lib/registro/append";
-import { parseCategory, parseLocation, parseOfflineReminderDueAt } from "@/lib/registro/validate";
+import { parseCategory, parseLocation, parseOfflineReminderDueAt, parseOptionalGps } from "@/lib/registro/validate";
 import { prepareAttachments } from "@/lib/registro/upload";
 import { storage } from "@/lib/storage";
 import { revalidatePath } from "next/cache";
@@ -23,6 +23,7 @@ const USER_ERROR_CODES: Partial<Record<ServerErrorKey, SyncErrorCode>> = {
   correctionTarget: "correction_target",
   replyTarget: "reply_target",
   capturedAtInvalid: "captured_at",
+  gpsInvalid: "gps_invalid",
 };
 
 function rejected(code: SyncErrorCode, status: number) {
@@ -51,9 +52,7 @@ export async function POST(request: Request) {
 
     const text = (String(form.get("text") ?? "").trim()) || null;
     const category = parseCategory(form.get("category"));
-    const latRaw = form.get("gpsLat"); const lngRaw = form.get("gpsLng");
-    const gpsLat = latRaw ? Number(latRaw) : null;
-    const gpsLng = lngRaw ? Number(lngRaw) : null;
+    const { lat: gpsLat, lng: gpsLng } = parseOptionalGps(form.get("gpsLat"), form.get("gpsLng"));
 
     const files = form.getAll("photos").filter((f): f is File => f instanceof File);
 

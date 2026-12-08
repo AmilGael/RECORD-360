@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireProjectStructureAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { revalidatePath } from "next/cache";
 import { requireFreshSession } from "@/lib/auth/session";
+import { retryOnConflict } from "@/lib/registro/retry";
 import { formResult, type FormError } from "@/lib/errors/form-result";
 
 function parseTagList(raw: unknown) {
@@ -26,7 +27,7 @@ export async function setPartidaTags(formData: FormData) {
   await requireProjectStructureAccess({ id: user.id, companyId: user.companyId, role: user.role }, partida.projectId);
 
   const names = parseTagList(formData.get("tags"));
-  await prisma.$transaction(async (tx) => {
+  await retryOnConflict(() => prisma.$transaction(async (tx) => {
     await tx.partidaTagOnPartida.deleteMany({ where: { partidaId } });
     for (const name of names) {
       const tag = await tx.partidaTag.upsert({
@@ -36,7 +37,7 @@ export async function setPartidaTags(formData: FormData) {
       });
       await tx.partidaTagOnPartida.create({ data: { partidaId, tagId: tag.id } });
     }
-  });
+  }));
   revalidatePath(`/app/projects/${partida.projectId}`);
   revalidatePath(`/app/partidas/${partidaId}`);
 }

@@ -113,6 +113,7 @@ export default async function PartidaPage({
     correction_target: t.offlineCapture.errorCorrectionTarget,
     reply_target: t.offlineCapture.errorReplyTarget,
     captured_at: t.offlineCapture.errorCapturedAt,
+    gps_invalid: t.offlineCapture.errorGpsInvalid,
   };
 
   return (

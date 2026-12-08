@@ -1,6 +1,7 @@
 "use server";
 import { messageFields } from "@/lib/notifications/messages";
 import { prisma } from "@/lib/db";
+import { writeAudit } from "@/lib/audit/log";
 import { revalidatePath } from "next/cache";
 import { NotificationSeverity, Role } from "@prisma/client";
 import { parseChangeTitle, parseReminderDueAt, parseResolutionNote, parseRequestGps, parseRequestKind, parseRequestSeverity } from "@/lib/cambios/validate";
@@ -109,41 +110,76 @@ export async function resolveChangeRequest(formData: FormData) {
 
   const resolutionNote = parseResolutionNote(formData.get("resolutionNote"));
 
-  const resolvedAt = new Date();
   if (action === "REJECT") {
-    await prisma.changeRequest.update({ where: { id: cr.id }, data: { status: "REJECTED", resolvedById: user.id, resolvedAt, rejectionReason: resolutionNote, resolutionNote } });
+    const resolvedAt = new Date();
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.changeRequest.updateMany({
+        where: { id: cr.id, status: "OPEN" },
+        data: { status: "REJECTED", resolvedById: user.id, resolvedAt, rejectionReason: resolutionNote, resolutionNote },
+      });
+      if (claimed.count === 0) throw new UserError("changeAlreadyResolved");
+      await writeAudit(tx, {
+        companyId: user.companyId,
+        actorId: user.id,
+        action: "change_request.rejected",
+        targetType: "ChangeRequest",
+        targetId: cr.id,
+        summary: `Solicitud rechazada ${cr.code}: ${cr.title}`,
+        metadata: { projectId: cr.projectId, code: cr.code },
+      });
+    });
   } else if (action === "INTEGRATE") {
     const segmentIds = cr.segments.map((s) => s.segmentId);
-    const markerPartidas = segmentIds.length
-      ? await prisma.partida.findMany({
-        where: { projectId: cr.projectId, segmentId: { in: segmentIds }, deletedAt: null },
-        select: { id: true },
-        orderBy: { createdAt: "asc" },
-      })
-      : cr.partidas.map((p) => ({ id: p.partidaId }));
-    const markerPartidaIds = markerPartidas.map((p) => p.id);
-    const seal = computeChangeSeal({
-      code: cr.code, title: cr.title, description: cr.description,
-      costImpact: null,
-      daysImpact: null, partidaIds: markerPartidaIds,
-      authorId: cr.authorId, resolvedById: user.id, resolvedAt,
-    });
     const markerText = `Solicitud de cambio ${cr.code} integrada: ${cr.title}`;
-    await retryOnConflict(() => prisma.$transaction(async (tx) => {
-      await tx.changeRequest.update({ where: { id: cr.id }, data: { status: "INTEGRATED", resolvedById: user.id!, resolvedAt, seal, resolutionNote } });
-      if (segmentIds.length && markerPartidaIds.length) {
+    const markerPartidaIds = await retryOnConflict(() => prisma.$transaction(async (tx) => {
+      const resolvedAt = new Date();
+      const claimed = await tx.changeRequest.updateMany({
+        where: { id: cr.id, status: "OPEN" },
+        data: { status: "INTEGRATED", resolvedById: user.id!, resolvedAt, resolutionNote },
+      });
+      if (claimed.count === 0) throw new UserError("changeAlreadyResolved");
+
+      const markerPartidas = segmentIds.length
+        ? await tx.partida.findMany({
+          where: { projectId: cr.projectId, segmentId: { in: segmentIds }, deletedAt: null },
+          select: { id: true },
+          orderBy: { createdAt: "asc" },
+        })
+        : cr.partidas.map((p) => ({ id: p.partidaId }));
+      const ids = markerPartidas.map((p) => p.id);
+
+      const seal = computeChangeSeal({
+        code: cr.code, title: cr.title, description: cr.description,
+        costImpact: null,
+        daysImpact: null, partidaIds: ids,
+        authorId: cr.authorId, resolvedById: user.id, resolvedAt,
+      });
+
+      await tx.changeRequest.update({ where: { id: cr.id }, data: { seal } });
+
+      if (segmentIds.length && ids.length) {
         await tx.changeRequestPartida.createMany({
-          data: markerPartidaIds.map((partidaId) => ({ changeRequestId: cr.id, partidaId })),
+          data: ids.map((partidaId) => ({ changeRequestId: cr.id, partidaId })),
           skipDuplicates: true,
         });
       }
-      for (const partidaId of markerPartidaIds) {
+      for (const partidaId of ids) {
         await appendRegistroTx(tx, {
           partidaId, authorId: user.id!, category: null, text: markerText,
           progressPct: null, gpsLat: null, gpsLng: null, locationId: null,
           attachments: [], changeRequestId: cr.id,
         });
       }
+      await writeAudit(tx, {
+        companyId: user.companyId,
+        actorId: user.id,
+        action: "change_request.integrated",
+        targetType: "ChangeRequest",
+        targetId: cr.id,
+        summary: `Solicitud integrada ${cr.code}: ${cr.title}`,
+        metadata: { projectId: cr.projectId, code: cr.code, partidaIds: ids },
+      });
+      return ids;
     }));
     // The integration appended markers to each affected partida — refresh them.
     for (const partidaId of markerPartidaIds) {

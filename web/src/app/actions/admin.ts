@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Prisma, Role, TokenPurpose } from "@prisma/client";
 import { parseSegment } from "@/lib/registro/validate";
+import { retryOnConflict } from "@/lib/registro/retry";
 import { resolveSegment } from "@/lib/project/segments";
 import { requireProjectStructureAccess } from "@/lib/authz/projects";
 import { writeAudit } from "@/lib/audit/log";
@@ -75,16 +76,18 @@ export async function createProject(formData: FormData) {
     ? await uploadBrandedImage(cover, storage)
     : null;
   const ownerName = parseOwnerName(formData.get("ownerName"));
-  await prisma.project.create({
+  const name = String(formData.get("name"));
+  const description = String(formData.get("description") ?? "") || null;
+  await retryOnConflict(() => prisma.project.create({
     data: {
       companyId,
-      name: String(formData.get("name")),
-      description: String(formData.get("description") ?? "") || null,
+      name,
+      description,
       ownerName,
       registrationCode: generateRegistrationCode(),
       coverImageKey,
     },
-  });
+  }));
   revalidatePath("/app");
 }
 
@@ -169,20 +172,38 @@ export async function deleteSegment(formData: FormData) {
   if (role !== Role.ADMIN) throw new Error("Forbidden");
 
   const segmentId = String(formData.get("segmentId"));
-  const segment = await prisma.segment.findFirst({
-    where: { id: segmentId, project: { companyId } },
-    select: { id: true, name: true, projectId: true },
-  });
-  if (!segment) throw new Error("Forbidden");
 
-  const [partidas, documents, crLinks] = await Promise.all([
-    prisma.partida.count({ where: { segmentId } }), // includes soft-deleted — history must move first
-    prisma.document.count({ where: { segmentId } }),
-    prisma.changeRequestSegment.count({ where: { segmentId } }),
-  ]);
-  if (partidas > 0 || documents > 0 || crLinks > 0) {
-    throw new UserError("cannotDeleteBlock");
-  }
+  const segment = await prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<
+      Array<{ id: string; name: string; projectId: string }>
+    >`SELECT s."id", s."name", s."projectId"
+      FROM "Segment" s
+      JOIN "Project" p ON p."id" = s."projectId"
+      WHERE s."id" = ${segmentId} AND p."companyId" = ${companyId}
+      FOR UPDATE OF s`;
+    if (!locked) throw new Error("Forbidden");
+
+    const [partidas, documents, crLinks] = await Promise.all([
+      tx.partida.count({ where: { segmentId: locked.id } }), // includes soft-deleted — history must move first
+      tx.document.count({ where: { segmentId: locked.id } }),
+      tx.changeRequestSegment.count({ where: { segmentId: locked.id } }),
+    ]);
+    if (partidas > 0 || documents > 0 || crLinks > 0) {
+      throw new UserError("cannotDeleteBlock");
+    }
+
+    await tx.segment.delete({ where: { id: locked.id } });
+    await writeAudit(tx, {
+      companyId,
+      actorId,
+      action: "segment.purge",
+      targetType: "Segment",
+      targetId: locked.id,
+      summary: `Bloque borrado definitivamente: ${locked.name}`,
+      metadata: { projectId: locked.projectId },
+    });
+    return locked;
+  });
 
   const [staff, assignments, actor] = await Promise.all([
     prisma.user.findMany({ where: { companyId, role: { in: [Role.ADMIN, Role.MANAGER] }, disabledAt: null }, select: { id: true } }),
@@ -191,18 +212,6 @@ export async function deleteSegment(formData: FormData) {
   ]);
   const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignments.map((a) => a.userId)])].filter((uid) => uid !== actorId);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.segment.delete({ where: { id: segment.id } });
-    await writeAudit(tx, {
-      companyId,
-      actorId,
-      action: "segment.purge",
-      targetType: "Segment",
-      targetId: segment.id,
-      summary: `Bloque borrado definitivamente: ${segment.name}`,
-      metadata: { projectId: segment.projectId },
-    });
-  });
   await createNotifications(recipientIds.map((userId) => ({
     companyId,
     userId,
@@ -258,27 +267,27 @@ export async function purgeProject(formData: FormData) {
   if (role !== Role.ADMIN) throw new Error("Forbidden");
 
   const id = String(formData.get("projectId"));
-  const project = await prisma.project.findFirst({ where: { id, companyId } });
-  if (!project) throw new Error("Forbidden");
-  if (!project.archivedAt) throw new UserError("archiveBeforePurge");
 
-  const [partidas, changes, documents] = await Promise.all([
-    prisma.partida.count({ where: { projectId: id } }),
-    prisma.changeRequest.count({ where: { projectId: id } }),
-    prisma.document.count({ where: { projectId: id } }),
-  ]);
-  if (partidas > 0 || changes > 0 || documents > 0) {
-    throw new UserError("cannotPurgeObra");
-  }
+  const { projectName, assignedUserIds } = await prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<
+      Array<{ id: string; name: string; archivedAt: Date | null }>
+    >`SELECT "id", "name", "archivedAt" FROM "Project" WHERE "id" = ${id} AND "companyId" = ${companyId} FOR UPDATE`;
+    if (!locked) throw new Error("Forbidden");
+    if (!locked.archivedAt) throw new UserError("archiveBeforePurge");
 
-  const [staff, assignments, actor] = await Promise.all([
-    prisma.user.findMany({ where: { companyId, role: { in: [Role.ADMIN, Role.MANAGER] }, disabledAt: null }, select: { id: true } }),
-    prisma.projectAssignment.findMany({ where: { projectId: id }, select: { userId: true } }),
-    prisma.user.findFirst({ where: { id: actorId }, select: { name: true } }),
-  ]);
-  const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignments.map((a) => a.userId)])].filter((uid) => uid !== actorId);
+    const [partidas, changes, documents, informes] = await Promise.all([
+      tx.partida.count({ where: { projectId: id } }),
+      tx.changeRequest.count({ where: { projectId: id } }),
+      tx.document.count({ where: { projectId: id } }),
+      tx.informe.count({ where: { projectId: id } }),
+    ]);
+    if (partidas > 0 || changes > 0 || documents > 0 || informes > 0) {
+      throw new UserError("cannotPurgeObra");
+    }
 
-  await prisma.$transaction(async (tx) => {
+    // Snapshot assignments inside the transaction before the cascading project delete removes them.
+    const assignments = await tx.projectAssignment.findMany({ where: { projectId: id }, select: { userId: true } });
+
     await tx.location.deleteMany({ where: { projectId: id } });
     await tx.segment.deleteMany({ where: { projectId: id } });
     await tx.project.delete({ where: { id } });
@@ -288,15 +297,23 @@ export async function purgeProject(formData: FormData) {
       action: "project.purge",
       targetType: "Project",
       targetId: id,
-      summary: `Obra borrada definitivamente: ${project.name}`,
+      summary: `Obra borrada definitivamente: ${locked.name}`,
     });
+    return { projectName: locked.name, assignedUserIds: assignments.map((a) => a.userId) };
   });
+
+  const [staff, actor] = await Promise.all([
+    prisma.user.findMany({ where: { companyId, role: { in: [Role.ADMIN, Role.MANAGER] }, disabledAt: null }, select: { id: true } }),
+    prisma.user.findFirst({ where: { id: actorId }, select: { name: true } }),
+  ]);
+  const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignedUserIds])].filter((uid) => uid !== actorId);
+
   revalidatePath("/app");
   await createNotifications(recipientIds.map((userId) => ({
     companyId,
     userId,
     type: "delete.permanent",
-    ...messageFields("delete.project", { name: project.name, actor: actor?.name ?? null }),
+    ...messageFields("delete.project", { name: projectName, actor: actor?.name ?? null }),
   })));
   redirect("/app");
 }

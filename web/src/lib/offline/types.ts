@@ -51,6 +51,7 @@ export const SYNC_ERROR_CODES = [
   "correction_target",
   "reply_target",
   "captured_at",
+  "gps_invalid",
 ] as const;
 
 export type SyncErrorCode = (typeof SYNC_ERROR_CODES)[number];

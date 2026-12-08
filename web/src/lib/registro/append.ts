@@ -4,6 +4,7 @@ import { retryOnConflict } from "./retry";
 import type { RegistroCategory, AttachmentType } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import { lockPartidaLedger } from "./ledger-lock";
+import { roundGps } from "./validate";
 
 const LEDGER_VERSION = 2;
 
@@ -33,6 +34,8 @@ export async function appendRegistroTx(tx: Prisma.TransactionClient, input: Appe
   });
   const prevHash = tip ? tip.hash : GENESIS_PREV_HASH;
   const serverCreatedAt = new Date();
+  const gpsLat = input.gpsLat === null ? null : roundGps(input.gpsLat);
+  const gpsLng = input.gpsLng === null ? null : roundGps(input.gpsLng);
   // LEDGER CONTRACT: relational back-pointers (correctionOfId, replyToId, changeRequestId)
   // and offline-capture metadata (idempotencyKey, clientCapturedAt) are metadata,
   // NOT ledger content — they MUST stay out of this hash payload.
@@ -41,14 +44,14 @@ export async function appendRegistroTx(tx: Prisma.TransactionClient, input: Appe
   const hash = computeHash(prevHash, {
     ledgerVersion: LEDGER_VERSION, category: input.category, text: input.text,
     progressPct: input.progressPct, authorId: input.authorId, locationId: input.locationId,
-    gpsLat: input.gpsLat, gpsLng: input.gpsLng, serverCreatedAt,
+    gpsLat, gpsLng, serverCreatedAt,
     attachments: input.attachments.map((a) => ({ fileType: a.fileType, sha256: a.sha256 })),
   });
   const created = await tx.registro.create({
     data: {
       partidaId: input.partidaId, authorId: input.authorId, category: input.category,
       text: input.text, progressPct: input.progressPct,
-      gpsLat: input.gpsLat, gpsLng: input.gpsLng, locationId: input.locationId,
+      gpsLat, gpsLng, locationId: input.locationId,
       ledgerVersion: LEDGER_VERSION, serverCreatedAt, prevHash, hash,
       correctionOfId: input.correctionOfId ?? null,
       replyToId: input.replyToId ?? null,
