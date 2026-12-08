@@ -44,6 +44,8 @@ export type AdminDirectoryCopy = {
   resendInvite: string;
   profile: {
     editProfile: string;
+    emailLabel: string;
+    emailHint: string;
     phone: string;
     phoneHint: string;
     photo: string;
@@ -295,6 +297,8 @@ export function AdminDirectory({
                       <MemberProfileForm
                         userId={u.id}
                         memberName={u.name}
+                        email={u.email}
+                        isAdmin={isAdmin}
                         phone={u.phone}
                         photoUrl={u.photoUrl}
                         signatureUrl={u.signatureUrl}
