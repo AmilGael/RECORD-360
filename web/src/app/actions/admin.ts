@@ -514,9 +514,11 @@ export async function updateUserEmail(formData: FormData) {
           id: { not: target.id },
           email: { equals: email, mode: "insensitive" },
         },
-        select: { id: true },
+        select: { id: true, companyId: true },
       });
-      if (existing) throw new UserError("emailTaken");
+      if (existing) {
+        throw new UserError(existing.companyId === actor.companyId ? "emailTaken" : "emailUnavailable");
+      }
 
       await tx.user.update({
         where: { id: target.id },
@@ -534,7 +536,16 @@ export async function updateUserEmail(formData: FormData) {
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      throw new UserError("emailTaken");
+      // Only confirm an existing account if it belongs to the caller's company.
+      const existingInCompany = await prisma.user.findFirst({
+        where: {
+          id: { not: target.id },
+          companyId: actor.companyId,
+          email: { equals: email, mode: "insensitive" },
+        },
+        select: { id: true },
+      });
+      throw new UserError(existingInCompany ? "emailTaken" : "emailUnavailable");
     }
     throw e;
   }

@@ -120,10 +120,10 @@ describe("updateUserEmail", () => {
       await rejectedText(updateUserEmail(fd({ userId: residentId, email: legacyMixedEmail.toLowerCase() }))),
     ).toBe(dictionaries.es.serverErrors.emailTaken);
 
-    // Another company's user email, submitted uppercased
+    // Another company's user email, submitted uppercased — must not confirm existence
     expect(
       await rejectedText(updateUserEmail(fd({ userId: residentId, email: outsiderEmail.toUpperCase() }))),
-    ).toBe(dictionaries.es.serverErrors.emailTaken);
+    ).toBe(dictionaries.es.serverErrors.emailUnavailable);
   });
 
   it("rejects MANAGER", async () => {
@@ -174,6 +174,9 @@ describe("updateUserEmail", () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const dupErr = await updateUserEmailForm(null, fd({ userId: residentId, email: managerEmail.toUpperCase() }));
     expect(dupErr).toEqual({ error: dictionaries.es.serverErrors.emailTaken });
+
+    const crossErr = await updateUserEmailForm(null, fd({ userId: residentId, email: outsiderEmail.toUpperCase() }));
+    expect(crossErr).toEqual({ error: dictionaries.es.serverErrors.emailUnavailable });
 
     const ok = await updateUserEmailForm(null, fd({ userId: legacyMixedId, email: `legacy-fixed-${s}@obra.do` }));
     expect(ok).toBeNull();

@@ -157,6 +157,7 @@ export default async function SettingsPage() {
               passwordsDiffer: S.securityPasswordsDiffer,
               save: S.securitySavePassword,
               saving: S.securitySavingPassword,
+              savedChanges: t.ui.savedChanges,
               otherSessions: S.securityOtherSessions,
             }}
           />

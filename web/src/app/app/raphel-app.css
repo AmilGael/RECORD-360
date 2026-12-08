@@ -157,6 +157,44 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   box-shadow: 0 0 4px 2px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
+.raphel-app .auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.raphel-app .auth-password-wrap .input { padding-right: 44px; }
+.raphel-app .auth-password-toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--steel);
+  cursor: pointer;
+  transition: color 150ms var(--ease), background 150ms var(--ease);
+}
+.raphel-app .auth-password-toggle:hover { color: var(--ink); background: var(--paper-3); }
+.raphel-app .auth-password-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.raphel-app .auth-password-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 2px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  color: var(--steel);
+}
+.raphel-app .auth-hint-item { display: inline-flex; align-items: center; gap: 5px; }
+.raphel-app .auth-hint-item.is-ok { color: var(--state-active); }
+.raphel-app .auth-hint-item.is-bad { color: var(--state-blocked); }
+
 /* ==========================================================================
    3. FULL-BLEED ENTERPRISE APP SHELL (Rail + Contextual Topbar)
    ========================================================================== */
@@ -2050,6 +2088,8 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   .raphel-app .ui-select-chip-remove,
   .raphel-app .rail-collapse-btn,
   .raphel-app .capture-attachment .btn { min-width: 44px; min-height: 44px; }
+  .raphel-app .auth-password-wrap .input { padding-right: 52px; }
+  .raphel-app .auth-password-toggle { right: 2px; width: 44px; height: 44px; }
 }
 
 /* The phone capture bar keeps its taller 48px buttons; the coarse-pointer
