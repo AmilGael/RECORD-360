@@ -6,7 +6,7 @@ import { IndexedDbQueue } from "@/lib/offline/queue";
 import { SYNC_PROGRESS_EVENT } from "@/lib/offline/sync-events";
 import { attachmentKindForType } from "@/lib/storage/upload-types";
 import { syncNeedsAttention } from "@/lib/offline/sync";
-import type { QueuedAttachment, QueuedRegistro } from "@/lib/offline/types";
+import { belongsToUser, type QueuedAttachment, type QueuedRegistro } from "@/lib/offline/types";
 import { syncErrorText, type SyncErrorLabels } from "@/lib/offline/capture-status";
 
 let queue: IndexedDbQueue | null = null;
@@ -46,13 +46,13 @@ function recoverableFiles(item: QueuedRegistro) {
 
 // Entries on this phone for this partida. Once the server accepts them,
 // the global sync provider refreshes the timeline.
-export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
+export function PendingEntries({ partidaId, userId, t }: { partidaId: string; userId: string; t: T }) {
   const [items, setItems] = useState<QueuedRegistro[]>([]);
   useEffect(() => {
     let active = true;
     function reload() {
       void getQueue().forPartida(partidaId).then((rows) => {
-        if (active) setItems(rows);
+        if (active) setItems(rows.filter((row) => belongsToUser(row, userId)));
       }).catch(() => {});
     }
     reload();
@@ -63,19 +63,19 @@ export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
       window.removeEventListener("raphl:queue-changed", reload);
       window.removeEventListener(SYNC_PROGRESS_EVENT, reload);
     };
-  }, [partidaId]);
+  }, [partidaId, userId]);
 
   function queueChanged() {
     window.dispatchEvent(new Event("raphl:queue-changed"));
   }
 
   function retry(id: string) {
-    void getQueue().update(id, (item) => item.status === "syncing" ? null : retryPatch)
+    void getQueue().update(id, (item) => (!belongsToUser(item, userId) || item.status === "syncing") ? null : retryPatch)
       .then(queueChanged).catch(() => {});
   }
 
   function removeUnsupported(id: string) {
-    void getQueue().update(id, (item) => recoverableFiles(item).length
+    void getQueue().update(id, (item) => (belongsToUser(item, userId) && recoverableFiles(item).length)
       ? { ...retryPatch, attachments: item.attachments.filter((file) => !isUnsupported(file)) }
       : null).then(queueChanged).catch(() => {});
   }

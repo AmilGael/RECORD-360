@@ -110,6 +110,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }}
         offlineBar={
           <OfflineProvider
+            userId={userId}
             t={{
               queuedOne: t.offlineCapture.queuedOne,
               queuedMany: t.offlineCapture.queuedMany,
