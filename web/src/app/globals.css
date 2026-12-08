@@ -1265,6 +1265,9 @@ body {
   .lp-nav-links { gap: 10px; }
   .lp-nav-links .lp-anchor { display: none; }
   .lp-nav-links .btn { padding: 0.42rem 0.7rem !important; font-size: 0.75rem !important; white-space: nowrap; }
+  /* The switcher's 44px touch targets already space ES · EN apart; dropping
+     its inner gap keeps the Spanish action row inside a 390px viewport. */
+  .lp-nav-links .lang-switch { gap: 0; }
   /* The landing appbar's min-content (brand + tag + lang + two commitments)
      exceeds a phone viewport on one row; it becomes two — brand row, action
      row — instead of forcing the whole page into horizontal scroll. */
