@@ -8,6 +8,8 @@ import { writeAudit } from "@/lib/audit/log";
 import { formResult, type FormError } from "@/lib/errors/form-result";
 import { UserError } from "@/lib/errors/user-error";
 
+const MAX_CURRENT_PASSWORD_BYTES = 1024;
+
 export async function changeOwnPassword(formData: FormData): Promise<void> {
   const actor = await requireFreshSession();
   const currentPassword = String(formData.get("currentPassword") ?? "");
@@ -17,6 +19,10 @@ export async function changeOwnPassword(formData: FormData): Promise<void> {
   const policy = validatePassword(password);
   if (!policy.ok) throw new UserError(policy.key, { min: MIN_PASSWORD_LENGTH });
   if (password !== confirm) throw new UserError("passwordMismatch");
+
+  if (Buffer.byteLength(currentPassword, "utf8") > MAX_CURRENT_PASSWORD_BYTES) {
+    throw new UserError("wrongCurrentPassword");
+  }
 
   const user = await prisma.user.findUnique({ where: { id: actor.id }, select: { passwordHash: true } });
   if (!user?.passwordHash || !(await bcrypt.compare(currentPassword, user.passwordHash))) {

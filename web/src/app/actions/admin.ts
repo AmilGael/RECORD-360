@@ -30,10 +30,15 @@ const RESET_SENT_COOKIE = "r360_reset_sent";
 
 const ADMIN_ROLES: Role[] = [Role.ADMIN, Role.MANAGER];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_DISALLOWED_RE = /[\p{Cc}\p{Cf}]/u;
 
 function parseEmail(raw: FormDataEntryValue | null): string {
-  const email = normalizeEmail(raw);
-  if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
+  const rawStr = String(raw ?? "");
+  if (EMAIL_DISALLOWED_RE.test(rawStr)) {
+    throw new UserError("invalidEmail");
+  }
+  const email = normalizeEmail(rawStr);
+  if (!email || email.length > 254 || EMAIL_DISALLOWED_RE.test(email) || !EMAIL_RE.test(email)) {
     throw new UserError("invalidEmail");
   }
   return email;
@@ -313,13 +318,25 @@ export async function createUser(formData: FormData) {
   // Inactive user: no password, not verified. They activate via the emailed link.
   let user;
   try {
-    user = await prisma.user.create({
-      data: { email, name, role: submitted as Role, companyId },
+    user = await prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findFirst({
+        where: { email: { equals: email, mode: "insensitive" } },
+        select: { id: true, companyId: true },
+      });
+      if (existing) {
+        throw new UserError(existing.companyId === companyId ? "emailTaken" : "emailUnavailable");
+      }
+      return tx.user.create({
+        data: { email, name, role: submitted as Role, companyId },
+      });
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       // Only confirm an existing account if it belongs to the caller's company.
-      const existingInCompany = await prisma.user.findFirst({ where: { email, companyId }, select: { id: true } });
+      const existingInCompany = await prisma.user.findFirst({
+        where: { companyId, email: { equals: email, mode: "insensitive" } },
+        select: { id: true },
+      });
       throw new UserError(existingInCompany ? "emailTaken" : "emailUnavailable");
     }
     throw e;
@@ -523,6 +540,10 @@ export async function updateUserEmail(formData: FormData) {
       await tx.user.update({
         where: { id: target.id },
         data: { email },
+      });
+      await tx.verificationToken.updateMany({
+        where: { userId: target.id, consumedAt: null },
+        data: { consumedAt: new Date() },
       });
       await writeAudit(tx, {
         companyId: actor.companyId,

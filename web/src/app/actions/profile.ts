@@ -11,7 +11,7 @@ import { formResult, type FormError } from "@/lib/errors/form-result";
 
 const ADMIN_ROLES: Role[] = [Role.ADMIN, Role.MANAGER];
 
-type ProfileTarget = { id: string; name: string; signatureKey: string | null };
+type ProfileTarget = { id: string };
 
 /**
  * Shared body of the member and self-service profile actions: phone, photo and
@@ -24,31 +24,52 @@ async function applyProfileChanges(
   formData: FormData,
   name?: string,
 ): Promise<boolean> {
-  const data: { name?: string; phone?: string | null; photoKey?: string; signatureKey?: string } = {};
-
-  if (name !== undefined) data.name = name;
+  let phone: string | null | undefined;
   if (formData.has("phone")) {
-    const phone = String(formData.get("phone") ?? "").trim();
-    if (phone.length > 30) throw new UserError("phoneTooLong");
-    data.phone = phone || null;
+    const trimmed = String(formData.get("phone") ?? "").trim();
+    if (trimmed.length > 30) throw new UserError("phoneTooLong");
+    phone = trimmed || null;
   }
+
+  let photoKey: string | undefined;
   const photo = formData.get("photo");
   if (photo instanceof File && photo.size > 0) {
-    data.photoKey = await uploadBrandedImage(photo, storage);
+    photoKey = await uploadBrandedImage(photo, storage);
   }
-  // Distinguish first-time vs replacement firma for the audit trail (WS2C):
-  // decide BEFORE the update, from the pre-update target row.
-  let signatureAction: "signature.added" | "signature.replaced" | null = null;
+
+  let signatureKey: string | undefined;
   const signature = formData.get("signature");
   if (signature instanceof File && signature.size > 0) {
     // Firma contract: PNG with transparent/white background (architect requirement).
-    data.signatureKey = await uploadBrandedImage(signature, storage, { pngOnly: true });
-    signatureAction = target.signatureKey ? "signature.replaced" : "signature.added";
+    signatureKey = await uploadBrandedImage(signature, storage, { pngOnly: true });
   }
-  if (Object.keys(data).length === 0) return false;
 
-  const displayName = data.name ?? target.name;
-  await prisma.$transaction(async (tx) => {
+  if (name === undefined && phone === undefined && photoKey === undefined && signatureKey === undefined) {
+    return false;
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<
+      Array<{ name: string; phone: string | null; signatureKey: string | null }>
+    >`SELECT "name", "phone", "signatureKey" FROM "User" WHERE "id" = ${target.id} FOR UPDATE`;
+    if (!locked) throw new Error("Forbidden");
+
+    const data: { name?: string; phone?: string | null; photoKey?: string; signatureKey?: string } = {};
+    if (name !== undefined && name !== locked.name) data.name = name;
+    if (phone !== undefined && phone !== locked.phone) data.phone = phone;
+    if (photoKey !== undefined) data.photoKey = photoKey;
+    if (signatureKey !== undefined) data.signatureKey = signatureKey;
+
+    if (Object.keys(data).length === 0) return false;
+
+    // Distinguish first-time vs replacement firma for the audit trail (WS2C)
+    // from the locked row so concurrent first-time uploads serialize cleanly.
+    const signatureAction: "signature.added" | "signature.replaced" | null =
+      signatureKey !== undefined
+        ? (locked.signatureKey ? "signature.replaced" : "signature.added")
+        : null;
+
+    const displayName = data.name ?? locked.name;
     await tx.user.update({ where: { id: target.id }, data });
     await writeAudit(tx, {
       companyId: actor.companyId,
@@ -70,8 +91,8 @@ async function applyProfileChanges(
           : `Firma reemplazada: ${displayName}`,
       });
     }
+    return true;
   });
-  return true;
 }
 
 /** Set a member's phone, photo and/or firma. ADMIN/MANAGER, same company. */
@@ -83,7 +104,10 @@ export async function updateUserProfile(formData: FormData) {
   const target = await prisma.user.findFirst({ where: { id: userId, companyId: actor.companyId } });
   if (!target) throw new Error("Forbidden");
 
-  if (await applyProfileChanges(actor, target, formData)) revalidatePath("/app/admin");
+  if (await applyProfileChanges(actor, target, formData)) {
+    revalidatePath("/app/admin");
+    revalidatePath("/app/settings");
+  }
 }
 
 /**
@@ -94,13 +118,16 @@ export async function updateOwnProfile(formData: FormData) {
   const actor = await requireFreshSession();
   const target = await prisma.user.findFirst({
     where: { id: actor.id, companyId: actor.companyId },
-    select: { id: true, name: true, signatureKey: true },
+    select: { id: true },
   });
   if (!target) throw new Error("Forbidden");
 
   let name: string | undefined;
   if (formData.has("name")) {
-    name = String(formData.get("name") ?? "").trim();
+    name = String(formData.get("name") ?? "")
+      .replace(/\p{Cf}/gu, "")
+      .replace(/[\p{Cc}\s]+/gu, " ")
+      .trim();
     if (!name) throw new UserError("nameRequired");
     if (name.length > 80) throw new UserError("nameTooLong");
   }
