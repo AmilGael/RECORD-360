@@ -42,6 +42,11 @@ export default async function InformesPage({ params }: { params: Promise<{ id: s
       informes={[]}
       t={t.informes}
       archetypes={t.archetypes}
+      ui={{
+        archetypeDesc: t.ui.archetypeDesc,
+        noResults: t.ui.noResults,
+        historyHeading: t.ui.historyHeading,
+      }}
       hasCompanySeal={companyHasSeal}
       isAdmin={sessionUser.role === "ADMIN"}
       history={

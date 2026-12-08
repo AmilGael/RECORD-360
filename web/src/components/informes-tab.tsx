@@ -1,10 +1,11 @@
 "use client";
-import { useActionState, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { InformeStatus } from "@prisma/client";
-import { dictionaries, type Dict, type Lang } from "@/i18n/dictionaries";
+import type { Dict, Lang } from "@/i18n/dictionaries";
 import { createInforme, retryInforme, type InformeResult } from "@/app/actions/informes";
+import { ActionForm } from "@/components/action-form";
 import { EmptyState } from "@/components/empty-state";
 import { LocaleDateInput } from "@/components/locale-date-input";
 import { SubmitButton } from "@/components/submit-button";
@@ -92,6 +93,7 @@ export function InformesTab({
   informes,
   t,
   archetypes,
+  ui,
   now,
   lang,
   hasCompanySeal = true,
@@ -104,6 +106,7 @@ export function InformesTab({
   informes: InformeRow[];
   t: T;
   archetypes: Dict["archetypes"];
+  ui: Pick<Dict["ui"], "archetypeDesc" | "noResults" | "historyHeading">;
   now: number;
   lang: Lang;
   history?: ReactNode;
@@ -113,7 +116,6 @@ export function InformesTab({
   /** ADMIN can upload the seal, so the missing-seal notice links them to Settings. */
   isAdmin?: boolean;
 }) {
-  const ui = dictionaries[lang].ui;
   const noSealNotice = isAdmin ? (
     <>
       {t.noSealAdminNotice}{" "}
@@ -125,9 +127,18 @@ export function InformesTab({
     t.noSealNotice
   );
   const [state, formAction, pending] = useActionState<InformeResult | null, FormData>(createInforme, null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [brief, setBrief] = useState("");
   const [archetype, setArchetype] = useState<string>("");
   const [scopeRef, setScopeRef] = useState(`project:${projectId}`);
+
+  useEffect(() => {
+    if (!state?.ok) return;
+    formRef.current?.reset();
+    setBrief("");
+    setArchetype("");
+    setScopeRef(`project:${projectId}`);
+  }, [state, projectId]);
 
   const briefId = useId();
   const scopeId = useId();
@@ -161,7 +172,7 @@ export function InformesTab({
     <div className="tab-stage flex flex-col gap-6">
       <div className="informes-grid">
         {/* AI generator */}
-        <form action={formAction} className="informes-card flex flex-col gap-4">
+        <ActionForm ref={formRef} onAction={formAction} pending={pending} className="informes-card flex flex-col gap-4">
           <input type="hidden" name="projectId" value={projectId} />
 
           <div>
@@ -287,7 +298,7 @@ export function InformesTab({
               )}
             </p>
           )}
-        </form>
+        </ActionForm>
 
         {/* Deterministic period report (no AI) */}
         <section className="informes-card flex flex-col gap-3">

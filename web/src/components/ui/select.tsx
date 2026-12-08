@@ -30,6 +30,8 @@ export type CustomSelectProps = {
   searchPlaceholder?: string;
   emptyText?: string;
   required?: boolean;
+  /** Set false when the enclosing form validates selection itself (keeps aria-required). */
+  nativeRequired?: boolean;
   disabled?: boolean;
   className?: string;
   ariaLabel?: string;
@@ -53,6 +55,8 @@ export type MultiSelectProps = {
   searchPlaceholder?: string;
   emptyText?: string;
   required?: boolean;
+  /** Set false when the enclosing form validates selection itself (keeps aria-required). */
+  nativeRequired?: boolean;
   disabled?: boolean;
   className?: string;
   ariaLabel?: string;
@@ -98,6 +102,7 @@ export function CustomSelect({
   searchPlaceholder = "",
   emptyText = "",
   required = false,
+  nativeRequired = true,
   disabled = false,
   className,
   ariaLabel,
@@ -292,7 +297,7 @@ export function CustomSelect({
       onKeyDown={handleKeyDown}
     >
       {name && <input type="hidden" name={name} value={current} disabled={disabled} />}
-      {required && (
+      {required && nativeRequired && (
         <input
           type="text"
           tabIndex={-1}
@@ -407,6 +412,7 @@ export function MultiSelect({
   searchPlaceholder = "",
   emptyText = "",
   required = false,
+  nativeRequired = true,
   disabled = false,
   className,
   ariaLabel,
@@ -579,7 +585,7 @@ export function MultiSelect({
         current.map((val) => (
           <input key={val} type="hidden" name={name} value={val} disabled={disabled} />
         ))}
-      {required && (
+      {required && nativeRequired && (
         <input
           type="text"
           tabIndex={-1}

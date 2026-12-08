@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/empty-state";
 import { FileText, Search, X } from "@/components/icons";
 import { PlanoViewer } from "@/components/plano-viewer";
 import { matchesPlanosQuery } from "@/lib/planos/match";
+import { replaceUrlPreservingState } from "@/lib/ui/replace-url";
 
 export type PlanoCard = {
   id: string;
@@ -72,7 +73,7 @@ export function PlanosGrid({
       if (next === current) return;
       if (next) url.searchParams.set("pq", next);
       else url.searchParams.delete("pq");
-      window.history.replaceState(null, "", url);
+      replaceUrlPreservingState(url);
     }, 250);
     return () => window.clearTimeout(id);
   }, [q]);

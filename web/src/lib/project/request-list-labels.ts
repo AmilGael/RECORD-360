@@ -20,5 +20,12 @@ export function requestListLabels(t: Dict) {
     severityLabel: t.requests.severityLabel, severityImportant: t.requests.severityImportant, severityCritical: t.requests.severityCritical,
     gps: t.gps, gpsRequired: t.requests.gpsRequired,
     close: t.project.panelClose, seal: t.changes.seal,
+    savedChanges: t.ui.savedChanges, noResults: t.ui.noResults, removeItem: t.ui.removeItem,
+    segmentRequired: t.serverErrors.segmentRequired,
+    segmentCountOne: t.ui.segmentCountOne, segmentsCount: t.ui.segmentsCount,
+    clearSearch: t.ui.clearSearch, reminderFuture: t.serverErrors.reminderFuture,
+    filterAll: t.notifications.filters.statusAll, filterStatusLabel: t.notifications.filters.statusLabel,
+    filterOpen: t.changes.filterOpen, filterIntegrated: t.changes.filterIntegrated, filterRejected: t.changes.filterRejected,
+    searchPlaceholder: t.changes.searchPlaceholder, noResultsHint: t.pendingWork.noResultsHint,
   };
 }

@@ -106,7 +106,7 @@ export function PendingEntries({ partidaId, t }: { partidaId: string; t: T }) {
               {item.attachments.length > 0 && ` · ${attachmentLabel}`}
             </div>
             {needsAttention && item.status !== "syncing" && (
-              <p className="queued-entry-error text-sm">{error}{stalled && <span>{t.retryScheduled}</span>}</p>
+              <p role="alert" className="queued-entry-error text-sm">{error}{stalled && <span>{t.retryScheduled}</span>}</p>
             )}
             {(stalled || item.status === "error" || item.status === "blocked") && (
               <div className="queued-entry-actions">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { ActionForm } from "@/components/action-form";
 import { Plus } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { SubmitButton } from "@/components/submit-button";
@@ -46,7 +47,7 @@ export function AdminInviteSheet({
   const handledSeq = useRef(0);
   const { toast } = useToast();
 
-  const [state, formAction] = useActionState<InviteState, FormData>(
+  const [state, formAction, pending] = useActionState<InviteState, FormData>(
     async (prev, formData) => {
       const result = await action(null, formData);
       const seq = prev.seq + 1;
@@ -87,7 +88,7 @@ export function AdminInviteSheet({
         closeLabel={t.close}
         size="lg"
       >
-        <form key={formKey} action={formAction} className="flex flex-col gap-4">
+        <ActionForm key={formKey} onAction={formAction} pending={pending} className="flex flex-col gap-4">
           {showError && state.status === "error" && (
             <p role="alert" className="form-error m-0">
               {state.message}
@@ -140,7 +141,7 @@ export function AdminInviteSheet({
           </div>
 
           <SubmitButton className="btn btn-accent w-full mt-1">{t.create}</SubmitButton>
-        </form>
+        </ActionForm>
       </Sheet>
     </>
   );

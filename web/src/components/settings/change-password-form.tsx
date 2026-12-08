@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useRef } from "react";
 import { changeOwnPasswordForm } from "@/app/actions/account";
+import { ActionForm } from "@/components/action-form";
 import { PasswordField, PasswordFields } from "@/components/password-fields";
 import { SubmitButton } from "@/components/submit-button";
 import { useToast } from "@/components/ui/toast";
@@ -34,7 +35,7 @@ export function ChangePasswordForm({ labels }: {
     otherSessions: string;
   };
 }) {
-  const [state, formAction] = useActionState<Result | null, FormData>(submitPassword, null);
+  const [state, formAction, pending] = useActionState<Result | null, FormData>(submitPassword, null);
   const handledSeq = useRef(0);
   const errorId = useId();
   const { toast } = useToast();
@@ -47,7 +48,7 @@ export function ChangePasswordForm({ labels }: {
   }, [state, labels.savedChanges, toast]);
 
   return (
-    <form key={state?.resetSeq ?? 0} action={formAction} className="form-stack">
+    <ActionForm key={state?.resetSeq ?? 0} onAction={formAction} pending={pending} className="form-stack">
       <div className="form-group">
         <label className="form-label" htmlFor="current-password">{labels.currentPassword}</label>
         <PasswordField
@@ -75,6 +76,6 @@ export function ChangePasswordForm({ labels }: {
       {hasError && state && !state.ok && <p id={errorId} className="form-error m-0" role="alert">{state.error}</p>}
       <SubmitButton className="btn btn-accent" pendingLabel={labels.saving}>{labels.save}</SubmitButton>
       <p className="form-hint">{labels.otherSessions}</p>
-    </form>
+    </ActionForm>
   );
 }

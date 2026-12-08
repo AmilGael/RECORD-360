@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Search, X } from "@/components/icons";
 import { ProjectSearchResultsPanel, type SearchResultsView } from "@/components/project-search-results";
+import { replaceUrlPreservingState } from "@/lib/ui/replace-url";
 
 type T = {
   searchObra: string;
@@ -48,7 +49,7 @@ export function ObraSearch({
       if (next !== current) {
         if (next) url.searchParams.set("q", next);
         else url.searchParams.delete("q");
-        window.history.replaceState(null, "", url);
+        replaceUrlPreservingState(url);
       }
       if (next.length < 2) {
         setLoading(false);

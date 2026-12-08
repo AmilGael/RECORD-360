@@ -11,6 +11,7 @@ import type { PartidaPreview } from "@/lib/partida/preview";
 import { PartidaPanelView, type PanelCopy, type PartidaPanelShell } from "@/components/partida-panel";
 import { ProjectFileTree, type PartidaTreeRow } from "@/components/project-file-tree";
 import { Sheet } from "@/components/sheet";
+import { replaceUrlPreservingState } from "@/lib/ui/replace-url";
 
 type SegmentGroup = { id: string; name: string; closedAt: string | null; partidas: PartidaTreeRow[] };
 
@@ -54,6 +55,7 @@ function findShell(segments: SegmentGroup[], ungrouped: PartidaTreeRow[], id: st
         completedAt: row.completedAt ?? null,
         dueDate: row.dueDate ?? null,
         tags: (row.tags ?? []).map((x) => x.tag.name),
+        segmentId: s.id,
         segmentName: s.name,
         segmentClosedAt: s.closedAt,
       };
@@ -68,6 +70,7 @@ function findShell(segments: SegmentGroup[], ungrouped: PartidaTreeRow[], id: st
     completedAt: row.completedAt ?? null,
     dueDate: row.dueDate ?? null,
     tags: (row.tags ?? []).map((x) => x.tag.name),
+    segmentId: null,
     segmentName: null,
     segmentClosedAt: null,
   };
@@ -125,7 +128,10 @@ export function PartidaWorkspace({
   const [offline, setOffline] = useState(false);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const refetchAbortRef = useRef<AbortController | null>(null);
   const skipFirstFetch = useRef(Boolean(initialPreview && initialPreview.id === initialSelectedId));
 
   useEffect(() => {
@@ -152,16 +158,12 @@ export function PartidaWorkspace({
   // This runs after the sheet's own effect (child effects first), so `p` lands
   // on the sheet's entry and the entry underneath never carries it: popping
   // back, by gesture or by Escape, lands on the workspace without `p`.
-  // State is { sheet: true } on the sheet's entry, else null: no __NA, so
-  // Next 15.5's patched replaceState copies its internals in and syncs the
-  // router's URL, while the flag the sheet checks before popping survives.
   useEffect(() => {
     const url = new URL(window.location.href);
     if (selectedId) url.searchParams.set("p", selectedId);
     else url.searchParams.delete("p");
     if (url.href === window.location.href) return;
-    const onSheetEntry = (window.history.state as { sheet?: boolean } | null)?.sheet === true;
-    window.history.replaceState(onSheetEntry ? { sheet: true } : null, "", url);
+    replaceUrlPreservingState(url);
   }, [selectedId]);
 
   const select = useCallback((id: string) => setSelectedId(id), []);
@@ -251,15 +253,31 @@ export function PartidaWorkspace({
       .finally(() => {
         if (!ac.signal.aborted) setLoadingPreview(false);
       });
-    return () => ac.abort();
+    return () => {
+      ac.abort();
+      refetchAbortRef.current?.abort();
+    };
   }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps -- fetch only on selection change
 
   async function refetch(id: string) {
-    const res = await fetch(`/api/partidas/${id}/preview`, { cache: "no-store" });
-    if (!res.ok) return;
-    const data = await res.json() as PartidaPreview;
-    setPreview(data);
-    applyRowPatch(data.id, rowPatchFrom(data));
+    if (selectedIdRef.current !== id) return;
+    refetchAbortRef.current?.abort();
+    const ac = new AbortController();
+    refetchAbortRef.current = ac;
+    try {
+      const res = await fetch(`/api/partidas/${id}/preview`, { signal: ac.signal, cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json() as PartidaPreview;
+      applyRowPatch(data.id, rowPatchFrom(data));
+      if (!ac.signal.aborted && selectedIdRef.current === id) {
+        setPreview(data);
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      throw err;
+    } finally {
+      if (refetchAbortRef.current === ac) refetchAbortRef.current = null;
+    }
   }
 
   // The whole save is one async transition: the optimistic patches hold until
@@ -270,7 +288,7 @@ export function PartidaWorkspace({
     fd.set("partidaId", id);
     for (const [key, value] of Object.entries(fields)) fd.set(key, value);
     setFormError(null);
-    setBusy(true);
+    setBusyId(id);
     startTransition(async () => {
       applyPreview(previewPatch);
       applyOptRow({ id, patch: rowPatch });
@@ -279,16 +297,17 @@ export function PartidaWorkspace({
         // of throwing: Next masks thrown action messages in production.
         const result = await PANEL_ACTIONS[action](null, fd);
         if (result?.error) {
-          setFormError(result.error);
+          if (selectedIdRef.current === id) setFormError(result.error);
           return;
         }
         await refetch(id);
         router.refresh();
-      } catch {
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         // The request itself failed (offline, or the server never answered).
-        setFormError(panelT.panelOffline);
+        if (selectedIdRef.current === id) setFormError(panelT.panelOffline);
       } finally {
-        setBusy(false);
+        setBusyId((current) => (current === id ? null : current));
       }
     });
   }
@@ -338,7 +357,7 @@ export function PartidaWorkspace({
             nowMs={nowMs}
             t={panelT}
             formError={formError}
-            busy={busy}
+            busy={busyId === shell.id}
             offline={offline}
             segments={segmentOptions}
             onProgress={(id, progressPct) => run("progress", id, { progressPct: String(progressPct) }, { progressPct }, { progressPct })}
