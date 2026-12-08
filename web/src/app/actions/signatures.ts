@@ -6,16 +6,57 @@ import { projectAccessWhere } from "@/lib/authz/projects";
 import { computeSignatureSeal } from "@/lib/signatures/seal";
 import { lockPartidaLedger } from "@/lib/registro/ledger-lock";
 import { requireFreshSession } from "@/lib/auth/session";
+import { isRateLimited, rateLimit, rateLimitReset } from "@/lib/auth/rate-limit";
 import { toUserMessage, UserError } from "@/lib/errors/user-error";
 import { getDict } from "@/i18n/server";
+
+const SIGN_MAX_FAILURES = 5;
+const SIGN_WINDOW_MS = 15 * 60_000;
+const STATEMENT_MAX_LEN = 1000;
 
 export async function signPartida(formData: FormData): Promise<void> {
   const user = await requireFreshSession();
   const partidaId = String(formData.get("partidaId") ?? "");
 
   const password = String(formData.get("password") ?? "");
-  let signedAt = new Date();
   const statement = String(formData.get("statement") ?? "").trim() || null;
+  if (statement && statement.length > STATEMENT_MAX_LEN) {
+    throw new UserError("statementTooLong");
+  }
+
+  // Verify access and password BEFORE taking the per-partida ledger lock so
+  // bcrypt CPU time never blocks concurrent registro appends on the partida.
+  const partidaPrecheck = await prisma.partida.findFirst({
+    where: {
+      id: partidaId,
+      deletedAt: null,
+      project: projectAccessWhere({ id: user.id, companyId: user.companyId, role: user.role }),
+    },
+    select: { id: true },
+  });
+  if (!partidaPrecheck) throw new Error("Forbidden");
+
+  const rateLimitKey = `sign:${user.id}`;
+  if (await isRateLimited(rateLimitKey, SIGN_MAX_FAILURES, SIGN_WINDOW_MS)) {
+    throw new UserError("signTooManyAttempts");
+  }
+
+  const preSigner = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { passwordHash: true, companyId: true, role: true, disabledAt: true },
+  });
+  if (!preSigner || preSigner.disabledAt) throw new Error("Unauthorized");
+  if (preSigner.companyId !== user.companyId || preSigner.role !== user.role) throw new Error("Forbidden");
+
+  const passwordOk = preSigner.passwordHash ? await bcrypt.compare(password, preSigner.passwordHash) : false;
+  if (!passwordOk) {
+    const exceeded = await rateLimit(rateLimitKey, SIGN_MAX_FAILURES, SIGN_WINDOW_MS);
+    if (exceeded) throw new UserError("signTooManyAttempts");
+    throw new UserError("wrongPassword");
+  }
+  await rateLimitReset(rateLimitKey);
+
+  let signedAt = new Date();
   await prisma.$transaction(async (tx) => {
     await lockPartidaLedger(tx, partidaId);
     const partida = await tx.partida.findFirst({
@@ -30,13 +71,10 @@ export async function signPartida(formData: FormData): Promise<void> {
 
     const signerRecord = await tx.user.findUnique({
       where: { id: user.id },
-      select: { passwordHash: true, name: true, role: true, companyId: true, disabledAt: true },
+      select: { name: true, role: true, companyId: true, disabledAt: true },
     });
     if (!signerRecord || signerRecord.disabledAt) throw new Error("Unauthorized");
     if (signerRecord.companyId !== user.companyId || signerRecord.role !== user.role) throw new Error("Forbidden");
-
-    const passwordOk = signerRecord.passwordHash ? await bcrypt.compare(password, signerRecord.passwordHash) : false;
-    if (!passwordOk) throw new UserError("wrongPassword");
 
     const latestRegistro = await tx.registro.findFirst({
       where: { partidaId },

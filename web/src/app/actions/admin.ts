@@ -348,15 +348,26 @@ export async function createUser(formData: FormData) {
 }
 
 export async function resendInvite(formData: FormData) {
-  const { companyId, role } = await requireSession();
+  const { id: actorId, companyId, role } = await requireSession();
   if (role !== Role.ADMIN) throw new Error("Forbidden");
 
   const userId = String(formData.get("userId"));
   const target = await prisma.user.findFirst({ where: { id: userId, companyId } });
-  if (!target) throw new Error("Forbidden");
+  if (!target || target.role === Role.SUPERADMIN || target.disabledAt) throw new Error("Forbidden");
   if (target.emailVerifiedAt) throw new UserError("alreadyActivated"); // only pending users
 
-  const raw = await createActivationToken(target.id);
+  const raw = await prisma.$transaction(async (tx) => {
+    const token = await createActivationToken(target.id, new Date(), tx);
+    await writeAudit(tx, {
+      companyId,
+      actorId,
+      action: "user.invite_resent",
+      targetType: "User",
+      targetId: target.id,
+      summary: `Invitación reenviada a ${target.email}`,
+    });
+    return token;
+  });
   await mailer.send(accountActivationEmail(target.email, target.name, activationUrl(raw)));
   revalidatePath("/app/admin");
 }
@@ -364,8 +375,7 @@ export async function resendInvite(formData: FormData) {
 /**
  * Send a company member a single-use password-reset link (2h TTL).
  * ADMIN-only. Tenant-scoped: cannot reset users from another company.
- * Unactivated members are refused — they must use their activation link
- * ("Reenviar invitación") instead. No credential is generated or emailed.
+ * Unactivated, disabled, or SUPERADMIN targets are refused. No credential is generated or emailed.
  */
 export async function resetUserPassword(formData: FormData) {
   const { id: actorId, companyId, role } = await requireSession();
@@ -374,20 +384,23 @@ export async function resetUserPassword(formData: FormData) {
   const userId = String(formData.get("userId"));
 
   const target = await prisma.user.findFirst({ where: { id: userId, companyId } });
-  if (!target || !target.emailVerifiedAt) throw new Error("Forbidden");
+  if (!target || !target.emailVerifiedAt || target.role === Role.SUPERADMIN || target.disabledAt) {
+    throw new Error("Forbidden");
+  }
 
-  await prisma.$transaction(async (tx) => {
+  const raw = await prisma.$transaction(async (tx) => {
+    const token = await createToken(target.id, TokenPurpose.PASSWORD_RESET, new Date(), tx);
     await writeAudit(tx, {
       companyId,
       actorId,
       action: "user.password_reset",
       targetType: "User",
       targetId: userId,
-      summary: `Admin sent password-reset link to ${target.email}`,
+      summary: `Enlace de restablecimiento enviado a ${target.email}`,
     });
+    return token;
   });
 
-  const raw = await createToken(target.id, TokenPurpose.PASSWORD_RESET);
   await sendBestEffort(passwordResetLinkEmail(target.email, target.name, resetUrl(raw)));
 
   (await cookies()).set(RESET_SENT_COOKIE, "1", {
