@@ -8,6 +8,8 @@ vi.mock("@/auth", () => ({ auth: authMock }));
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
 
 import { updateUserEmail, updateUserEmailForm } from "@/app/actions/admin";
+import { createActivationToken, createToken, verifyActivationToken, verifyToken } from "@/lib/auth/tokens";
+import { TokenPurpose } from "@prisma/client";
 import { rejectedText } from "./helpers/user-message";
 
 const s = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -69,6 +71,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.verificationToken.deleteMany({ where: { user: { companyId: { in: [companyId, otherCompanyId] } } } });
   await prisma.auditLog.deleteMany({ where: { companyId: { in: [companyId, otherCompanyId] } } });
   await prisma.user.deleteMany({ where: { companyId: { in: [companyId, otherCompanyId] } } });
   await prisma.company.deleteMany({ where: { id: { in: [companyId, otherCompanyId] } } });
@@ -183,5 +186,20 @@ describe("updateUserEmail", () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: legacyMixedId } })).email).toBe(
       `legacy-fixed-${s}@obra.do`,
     );
+  });
+
+  it("consumes outstanding ACTIVATION and PASSWORD_RESET tokens when the email changes", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const activationToken = await createActivationToken(unverifiedId);
+    const resetToken = await createToken(residentId, TokenPurpose.PASSWORD_RESET);
+
+    expect(await verifyActivationToken(activationToken)).toBeTruthy();
+    expect(await verifyToken(resetToken, TokenPurpose.PASSWORD_RESET)).toBeTruthy();
+
+    await updateUserEmail(fd({ userId: unverifiedId, email: `unv-revoked-${s}@obra.do` }));
+    await updateUserEmail(fd({ userId: residentId, email: `res-revoked-${s}@obra.do` }));
+
+    expect(await verifyActivationToken(activationToken)).toBeNull();
+    expect(await verifyToken(resetToken, TokenPurpose.PASSWORD_RESET)).toBeNull();
   });
 });

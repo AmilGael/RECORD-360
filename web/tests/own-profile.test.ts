@@ -112,4 +112,33 @@ describe("updateOwnProfile", () => {
     expect(await updateOwnProfileForm(null, fd({ name: " " }))).toEqual({ error: "Escribe tu nombre." });
     expect(await updateOwnProfileForm(null, fd({ phone: "809-555-0101" }))).toBeNull();
   });
+
+  it("rejects a zero-width-only name with nameRequired", async () => {
+    asResident();
+    const before = (await prisma.user.findUniqueOrThrow({ where: { id: residentId } })).name;
+    expect(await rejectedText(updateOwnProfile(fd({ name: "\u200B\u200C\uFEFF" })))).toBe("Escribe tu nombre.");
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: residentId } })).name).toBe(before);
+  });
+
+  it("collapses newlines and control characters in name to single spaces", async () => {
+    asResident();
+    await updateOwnProfile(fd({ name: "Rosa\nPérez" }));
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: residentId } })).name).toBe("Rosa Pérez");
+
+    await updateOwnProfile(fd({ name: "Rosa\u0000\tPérez\u200B" }));
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: residentId } })).name).toBe("Rosa Pérez");
+  });
+
+  it("writes no audit row on a no-op save", async () => {
+    asResident();
+    const current = await prisma.user.findUniqueOrThrow({ where: { id: residentId } });
+    const countBefore = await prisma.auditLog.count({ where: { targetId: residentId } });
+
+    revalidatePathMock.mockClear();
+    await updateOwnProfile(fd({ name: current.name, phone: current.phone ?? "" }));
+
+    const countAfter = await prisma.auditLog.count({ where: { targetId: residentId } });
+    expect(countAfter).toBe(countBefore);
+    expect(revalidatePathMock).not.toHaveBeenCalled();
+  });
 });

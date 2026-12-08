@@ -94,9 +94,32 @@ describe("updateUserProfile", () => {
     const unactivated = (await prisma.user.create({ data: { email: `unact-${Date.now()}@x.do`, name: "Unactivated", role: "RESIDENT", companyId, passwordHash: "x" } })).id;
     const before = await prisma.user.findUniqueOrThrow({ where: { id: unactivated } });
     expect(before.emailVerifiedAt).toBeNull();
+    revalidatePathMock.mockClear();
     await updateUserProfile(fd({ userId: unactivated, signature: png("firma-unact.png") }));
     const after = await prisma.user.findUniqueOrThrow({ where: { id: unactivated } });
     expect(after.signatureKey).toBeTruthy();
+    expect(revalidatePathMock).toHaveBeenCalledWith("/app/admin");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/app/settings");
+  });
+
+  it("serializes concurrent first-time firma uploads into one signature.added and one signature.replaced", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const target = (await prisma.user.create({
+      data: { email: `race-${Date.now()}-${Math.random().toString(16).slice(2)}@x.do`, name: "Race", role: "RESIDENT", companyId, passwordHash: "x" },
+    })).id;
+
+    await Promise.all([
+      updateUserProfile(fd({ userId: target, signature: png("race1.png") })),
+      updateUserProfile(fd({ userId: target, signature: png("race2.png") })),
+    ]);
+
+    const actions = (
+      await prisma.auditLog.findMany({
+        where: { companyId, targetId: target, action: { in: ["signature.added", "signature.replaced"] } },
+        select: { action: true },
+      })
+    ).map((a) => a.action).sort();
+    expect(actions).toEqual(["signature.added", "signature.replaced"]);
   });
 });
 

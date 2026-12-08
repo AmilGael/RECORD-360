@@ -6,6 +6,7 @@ const authMock = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth: authMock }));
 
 import { changeOwnPassword } from "@/app/actions/account";
+import { dictionaries } from "@/i18n/dictionaries";
 import { rejectedText } from "./helpers/user-message";
 
 let companyId = "", userId = "";
@@ -59,5 +60,28 @@ describe("changeOwnPassword", () => {
 
   it("rejects a confirmation that doesn't match", async () => {
     expect(await rejectedText(call("old-password-123", "new-password-456", "different-password-456"))).toBeTruthy();
+  });
+
+  it("rejects new passwords over 72 UTF-8 bytes and leaves the hash unchanged", async () => {
+    const before = (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).passwordHash;
+
+    expect(await rejectedText(call("new-password-456", "a".repeat(73)))).toBe(
+      dictionaries.es.serverErrors.passwordTooLong,
+    );
+    expect(await rejectedText(call("new-password-456", "ñ".repeat(37)))).toBe(
+      dictionaries.es.serverErrors.passwordTooLong,
+    );
+
+    const after = (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).passwordHash;
+    expect(after).toBe(before);
+  });
+
+  it("rejects an oversized currentPassword (>1024 bytes) as wrongCurrentPassword", async () => {
+    const before = (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).passwordHash;
+    expect(await rejectedText(call("a".repeat(1025), "valid-new-password-123"))).toBe(
+      dictionaries.es.serverErrors.wrongCurrentPassword,
+    );
+    const after = (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).passwordHash;
+    expect(after).toBe(before);
   });
 });
