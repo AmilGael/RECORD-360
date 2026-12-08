@@ -369,6 +369,10 @@ model Informe {
   segmentId     String?
   partidaId     String?
   requestedById String
+  // The signer as they were when this attempt was made (owner decision 1).
+  // Null on informes made before the snapshot: the PDF falls back to the user.
+  requesterName         String?
+  requesterSignatureKey String?
   // WS7: audience archetype. Nullable = legacy informes created before archetypes;
   // new writes always set it.
   archetype     InformeArchetype?
