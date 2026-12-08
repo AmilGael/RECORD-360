@@ -9,6 +9,7 @@ import { BackButton } from "@/components/back-button";
 import { LogOut } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { CompanySealCard } from "@/components/settings/company-seal-card";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
 import { NotificationPrefsForm } from "@/components/settings/notification-prefs-form";
 import { OwnProfileForm, OwnSignatureForm } from "@/components/settings/own-profile-form";
@@ -30,10 +31,11 @@ export default async function SettingsPage() {
       signatureKey: true,
       role: true,
       mutedEventKeys: true,
-      company: { select: { name: true } },
+      company: { select: { name: true, sealKey: true } },
     },
   });
 
+  const isAdmin = user.role === "ADMIN";
   const fileLabels = { invalidFormat: A.invalidFormat, fileTooLarge: A.fileTooLarge, chooseFile: A.chooseFile };
   const saveLabels = { save: S.save, saving: S.saving, savedChanges: t.ui.savedChanges };
 
@@ -166,6 +168,26 @@ export default async function SettingsPage() {
             </button>
           </form>
         </section>
+
+        {isAdmin && (
+          <section id="empresa" className="card settings-section" aria-labelledby="empresa-title">
+            <div className="settings-section-head">
+              <h2 id="empresa-title">{S.companyTitle}</h2>
+              <p>{S.companyHint}</p>
+            </div>
+            <CompanySealCard
+              sealKey={user.company.sealKey}
+              labels={{
+                sealTitle: A.sealTitle,
+                sealHint: A.sealHint,
+                noSeal: A.noSeal,
+                sealUpload: A.sealUpload,
+                chooseFile: A.chooseFile,
+                fileRequired: t.serverErrors.fileRequired,
+              }}
+            />
+          </section>
+        )}
       </div>
     </div>
   );

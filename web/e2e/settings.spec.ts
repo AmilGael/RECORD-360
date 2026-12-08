@@ -11,8 +11,9 @@ import { assertNoHorizontalOverflow } from "./helpers/watch";
 import { assertLocalDatabase } from "./setup/carga-load";
 
 // /app/settings: every role reaches it, adds their own firma and edits their
-// name. One throwaway company per run, so the real e2e accounts never gain a
-// firma or a new name.
+// name; only ADMIN sees Empresa (the company seal), and the admin page and the
+// informes notices point there. One throwaway company per run, so the real
+// e2e accounts never gain a firma or a new name.
 
 const prisma = new PrismaClient();
 const t = dictionaries.es;
@@ -156,4 +157,50 @@ test("the missing-firma message in Informes links to Settings", async ({ page })
   if (text !== t.serverErrors.informeNotConfigured) {
     await expect(alert.getByRole("link", { name: t.informes.goToSettings })).toHaveAttribute("href", "/app/settings#firma");
   }
+});
+
+test.describe("empresa", () => {
+  test("ADMIN sees the company seal in Settings, and the admin page links there", async ({ page }) => {
+    await login(page, "ADMIN");
+    await page.goto("/app/settings");
+    const empresa = page.locator("#empresa");
+    await expect(empresa).toBeVisible();
+    await expect(empresa.getByRole("heading", { name: t.settings.companyTitle })).toBeVisible();
+    await expect(empresa.locator("input[type=file][name=seal]")).toHaveCount(1);
+    await expect(empresa.getByRole("button", { name: t.admin.sealUpload })).toBeVisible();
+
+    await page.goto("/app/admin");
+    await expect(page.locator("input[name=seal]")).toHaveCount(0);
+    await expect(page.getByText(t.admin.sealMoved)).toBeVisible();
+    await expect(page.getByRole("link", { name: t.admin.openSettings })).toHaveAttribute("href", "/app/settings#empresa");
+  });
+
+  test("MANAGER and RESIDENT see no Empresa section", async ({ page }) => {
+    for (const role of ["MANAGER", "RESIDENT"] as const) {
+      await page.context().clearCookies();
+      await login(page, role);
+      await page.goto("/app/settings");
+      await expect(page.locator("#perfil")).toBeVisible();
+      await expect(page.locator("#empresa"), role).toHaveCount(0);
+    }
+  });
+
+  test("the missing-seal notice in Informes links ADMIN to Settings; others are told to ask an admin", async ({ page }) => {
+    await prisma.company.update({ where: { id: companyId }, data: { sealKey: null } });
+    try {
+      await login(page, "ADMIN");
+      await page.goto(projectTabHref(projectId, "informes"));
+      const adminNote = page.getByRole("note").filter({ hasText: t.informes.noSealAdminNotice }).first();
+      await expect(adminNote).toBeVisible();
+      await expect(adminNote.getByRole("link", { name: t.informes.goToSettings })).toHaveAttribute("href", "/app/settings#empresa");
+
+      await page.context().clearCookies();
+      await login(page, "RESIDENT");
+      await page.goto(projectTabHref(projectId, "informes"));
+      await expect(page.getByRole("note").filter({ hasText: t.informes.noSealNotice }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: t.informes.goToSettings })).toHaveCount(0);
+    } finally {
+      await prisma.company.update({ where: { id: companyId }, data: { sealKey: "e2e-seal-placeholder.png" } });
+    }
+  });
 });

@@ -43,6 +43,7 @@ export default async function InformesPage({ params }: { params: Promise<{ id: s
       t={t.informes}
       archetypes={t.archetypes}
       hasCompanySeal={companyHasSeal}
+      isAdmin={sessionUser.role === "ADMIN"}
       history={
         <Suspense fallback={<SlowLoad label={t.informes.loading} slow={t.informes.slow} variant="informes" />}>
           <InformesHistorySection

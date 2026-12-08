@@ -132,6 +132,7 @@ export async function updateCompanySeal(formData: FormData) {
     });
   });
   revalidatePath("/app/admin");
+  revalidatePath("/app/settings");
 }
 
 export async function updateUserProfileForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
