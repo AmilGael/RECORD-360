@@ -25,6 +25,8 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const WALL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+const WALL_INPUT_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(?:\.(\d{1,9}))?$/;
+const OFFSET_INSTANT_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)$/i;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const partsFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -134,20 +136,42 @@ export function isDateOnly(v: string): boolean {
 }
 
 /**
- * Server-side parse of a date/time form value. An offset-less wall time is read
- * in `tz` (forms and old offline-queue entries send those); anything else —
- * ISO with Z or an offset — goes to `new Date` unchanged. Garbage yields an
- * Invalid Date for the caller to reject.
+ * Server-side parse of a date/time form value.
+ * - Offset-less wall times ("YYYY-MM-DDTHH:mm", optional ":ss" and ".sss") go
+ *   through `zonedWallTimeToUtc` in `tz`.
+ * - ISO datetimes with an explicit `Z` or numeric offset go to `new Date`.
+ * - Bare dates ("YYYY-MM-DD") and any other format yield an Invalid Date.
  */
 export function parseInstantInput(v: string, tz: string = APP_TIME_ZONE): Date {
-  if (WALL_RE.test(v)) {
+  const wallMatch = WALL_INPUT_RE.exec(v);
+  if (wallMatch) {
     try {
-      return zonedWallTimeToUtc(v, tz);
+      const base = zonedWallTimeToUtc(wallMatch[1], tz);
+      const frac = wallMatch[2];
+      if (!frac) return base;
+      const ms = Number(frac.slice(0, 3).padEnd(3, "0"));
+      return new Date(base.getTime() + ms);
     } catch {
       return new Date(NaN);
     }
   }
-  return new Date(v);
+  const offsetMatch = OFFSET_INSTANT_RE.exec(v);
+  if (offsetMatch) {
+    try {
+      checkedWall(
+        +offsetMatch[1],
+        +offsetMatch[2],
+        +offsetMatch[3],
+        +offsetMatch[4],
+        +offsetMatch[5],
+        offsetMatch[6] ? +offsetMatch[6] : 0,
+      );
+      return new Date(v);
+    } catch {
+      return new Date(NaN);
+    }
+  }
+  return new Date(NaN);
 }
 
 /**
