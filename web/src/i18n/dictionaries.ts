@@ -663,6 +663,7 @@ export const dictionaries = {
     notifications: {
       title: "Notificaciones",
       empty: "Sin notificaciones.",
+      settingsLink: "Ajustes de notificaciones",
       lanesLabel: "Bandeja de notificaciones",
       laneAction: "Requiere acción",
       laneActivity: "Actividad",
@@ -719,6 +720,28 @@ export const dictionaries = {
           "informe.ready": "Informe listo",
           "informe.failed": "Informe fallido",
         },
+      },
+    },
+    // Settings page strings. Task 6 adds the #notificaciones section; the
+    // Settings page task adds its own keys alongside these.
+    settings: {
+      notificationsTitle: "Notificaciones",
+      notificationsIntro: "Elige qué actividad no quieres ver en tu bandeja. Solo cambia lo que ves dentro de la app.",
+      notificationsAlways: "Las solicitudes, alertas, informes, usuarios archivados y cualquier aviso crítico siempre llegan.",
+      notificationsGroupLabel: "Actividad que puedes silenciar",
+      notificationsSave: "Guardar preferencias",
+      notificationsSaving: "Guardando…",
+      notificationsMute: {
+        "block.created": "Silenciar bloques creados",
+        "block.closed": "Silenciar bloques cerrados",
+        "block.reopened": "Silenciar bloques reabiertos",
+        "partida.created": "Silenciar partidas creadas",
+        "partida.completed": "Silenciar partidas concluidas",
+        "partida.reopened": "Silenciar partidas reabiertas",
+        "partida.deleted": "Silenciar partidas eliminadas",
+        "request.resolved": "Silenciar solicitudes resueltas",
+        "request.rejected": "Silenciar solicitudes rechazadas",
+        "reminder.resolved": "Silenciar recordatorios resueltos",
       },
     },
     breadcrumb: {
@@ -1613,6 +1636,7 @@ export const dictionaries = {
     notifications: {
       title: "Notifications",
       empty: "No notifications.",
+      settingsLink: "Notification settings",
       lanesLabel: "Notification inbox",
       laneAction: "Needs action",
       laneActivity: "Activity",
@@ -1669,6 +1693,28 @@ export const dictionaries = {
           "informe.ready": "Report ready",
           "informe.failed": "Report failed",
         },
+      },
+    },
+    // Settings page strings. Task 6 adds the #notificaciones section; the
+    // Settings page task adds its own keys alongside these.
+    settings: {
+      notificationsTitle: "Notifications",
+      notificationsIntro: "Choose which activity you don't want in your inbox. This only changes what you see in the app.",
+      notificationsAlways: "Requests, alerts, reports, archived users and anything critical always arrive.",
+      notificationsGroupLabel: "Activity you can mute",
+      notificationsSave: "Save preferences",
+      notificationsSaving: "Saving…",
+      notificationsMute: {
+        "block.created": "Mute blocks created",
+        "block.closed": "Mute blocks closed",
+        "block.reopened": "Mute blocks reopened",
+        "partida.created": "Mute work items created",
+        "partida.completed": "Mute work items completed",
+        "partida.reopened": "Mute work items reopened",
+        "partida.deleted": "Mute work items deleted",
+        "request.resolved": "Mute requests resolved",
+        "request.rejected": "Mute requests rejected",
+        "reminder.resolved": "Mute reminders resolved",
       },
     },
     breadcrumb: {

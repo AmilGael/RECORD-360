@@ -57,6 +57,8 @@ model User {
   phone        String?
   photoKey     String?
   signatureKey String?
+  // Notification event keys this user muted (in-app only; see MUTABLE_EVENT_KEYS).
+  mutedEventKeys     String[]            @default([])
   companyId          String
   company            Company             @relation(fields: [companyId], references: [id])
   projectAssignments ProjectAssignment[]
