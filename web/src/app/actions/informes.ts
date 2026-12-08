@@ -10,6 +10,7 @@ import { INFORME_JOB_TIMEOUT_MS } from "@/lib/informes/timeout";
 import { UserError, toUserMessage } from "@/lib/errors/user-error";
 import { getDict } from "@/i18n/server";
 import { requireFreshSession } from "@/lib/auth/session";
+import { rateLimit } from "@/lib/auth/rate-limit";
 import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
 import { Prisma, type InformeArchetype, type InformeStatus } from "@prisma/client";
 import { ARCHETYPE_VALUES } from "@/lib/informes/archetypes";
@@ -52,6 +53,11 @@ function parseRequest(formData: FormData): Request {
   };
   return { brief, archetype, scope: { type, id } as ReportScope, from: parseDate("from"), to: parseDate("to") };
 }
+
+const INFORME_USER_LIMIT = 10;
+const INFORME_USER_WINDOW_MS = 60 * 60 * 1000;
+const INFORME_COMPANY_LIMIT = 50;
+const INFORME_COMPANY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const logMissingKey = () => console.error("[informes] ANTHROPIC_API_KEY is not set");
 
@@ -114,6 +120,15 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
   if (holder && holder.status !== "FAILED") {
     if (previous) revalidatePath(historyPath);
     return answered(holder);
+  }
+
+  // Enforce per-user hourly and per-company daily generation caps before
+  // creating a new attempt and invoking Anthropic.
+  if (await rateLimit(`informe:user:${user.id}`, INFORME_USER_LIMIT, INFORME_USER_WINDOW_MS)) {
+    throw new UserError("informeRateLimitedUser");
+  }
+  if (await rateLimit(`informe:company:${user.companyId}`, INFORME_COMPANY_LIMIT, INFORME_COMPANY_WINDOW_MS)) {
+    throw new UserError("informeRateLimitedCompany");
   }
 
   const source: Attempt | null = previous ?? holder;
