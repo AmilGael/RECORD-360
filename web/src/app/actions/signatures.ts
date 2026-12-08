@@ -26,10 +26,9 @@ export async function signPartida(formData: FormData): Promise<void> {
 
   // Verify access and password BEFORE taking the per-partida ledger lock so
   // bcrypt CPU time never blocks concurrent registro appends on the partida.
-  // Snapshot whether the partida was still open when the sign attempt started
-  // so a concurrent concludePartida during bcrypt never turns a pre-conclusion
-  // signature into one that appears to sign off on the conclusion.
-  const startedAt = new Date();
+  // Snapshot the partida's conclusion state: if it changes while the password
+  // is being checked, the signer did not see what they would be signing, so the
+  // attempt is refused (never backdated) and they sign again.
   const partidaPrecheck = await prisma.partida.findFirst({
     where: {
       id: partidaId,
@@ -87,11 +86,10 @@ export async function signPartida(formData: FormData): Promise<void> {
     });
     const chainHead = latestRegistro?.hash ?? "";
 
-    const now = new Date();
-    signedAt =
-      !partidaPrecheck.completedAt && partida.completedAt && now >= partida.completedAt
-        ? new Date(Math.min(startedAt.getTime(), partida.completedAt.getTime() - 1))
-        : now;
+    if ((partidaPrecheck.completedAt?.getTime() ?? null) !== (partida.completedAt?.getTime() ?? null)) {
+      throw new UserError("partidaChangedSignAgain");
+    }
+    signedAt = new Date();
     const seal = computeSignatureSeal({
       partidaId,
       signerId: user.id,
