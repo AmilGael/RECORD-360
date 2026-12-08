@@ -7,7 +7,6 @@ import { formatDate, formatRecordTime } from "@/lib/format/datetime";
 import { requestHoldLine } from "@/lib/project/request-hold";
 import { projectTabHref } from "@/lib/project/tabs";
 import { changeRequesterLine } from "@/lib/cambios/requester";
-import { verifyChangeSeal } from "@/lib/cambios/seal";
 import { CambioEvidenceGallery, CambioResolutionForm } from "@/components/cambios-create-sheet";
 import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle, ChevronRight, Clock, Pin } from "@/components/icons";
 import { SealChip } from "@/components/seal-chip";
@@ -52,27 +51,6 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
     unknown: C.requesterUnknown,
   });
   const hasPlace = lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng);
-
-  const sealValid =
-    cr.status === "INTEGRATED" && cr.seal
-      ? verifyChangeSeal({
-          seal: cr.seal,
-          sealVersion: cr.sealVersion,
-          code: cr.code,
-          kind: cr.kind,
-          severity: cr.severity,
-          title: cr.title,
-          description: cr.description,
-          resolutionNote: cr.resolutionNote,
-          costImpact: cr.costImpact == null ? null : String(cr.costImpact),
-          daysImpact: cr.daysImpact,
-          segmentIds: cr.segments.map((s) => s.segmentId),
-          partidaIds: cr.partidas.map((p) => p.partidaId),
-          authorId: cr.authorId,
-          resolvedById: cr.resolvedById,
-          resolvedAt: cr.resolvedAt,
-        })
-      : false;
 
   const isManager = u.role === "ADMIN" || u.role === "MANAGER";
   // ADMIN may resolve their own request (small-team reality — single admin who also files requests).
@@ -242,12 +220,7 @@ export default async function CambioDetail({ params }: { params: Promise<{ id: s
           <Field label={C.seal}>
             <div className="flex flex-col gap-1">
               {cr.resolvedAt && <span>{formatRecordTime(cr.resolvedAt, lang as Lang)}</span>}
-              <SealChip
-                app
-                label={sealValid ? t.record.sealImmutable : t.partida.verifyBroken}
-                hash={cr.seal}
-                extra={{ label: C.seal, value: `v${cr.sealVersion}` }}
-              />
+              <SealChip app label={t.record.sealImmutable} hash={cr.seal} />
             </div>
           </Field>
         )}
