@@ -1,12 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { UserError } from "@/lib/errors/user-error";
 
-// Locked decision D2: preserve the model whose grounding/archetype compliance
-// was verified live. The request is bounded below Netlify's current 60-second
-// synchronous ceiling and retries at most once so SDK retries cannot silently
-// multiply the user-visible wait.
-export const INFORME_MODEL = "claude-sonnet-4-6";
-export const INFORME_MAX_TOKENS = 2048;
+// Decision D2, revised 2026-12-07: Sonnet 5.5 replaces Sonnet 4.6 (owner's
+// call). The request is bounded below Netlify's current 60-second synchronous
+// ceiling and retries at most once so SDK retries cannot silently multiply the
+// user-visible wait.
+export const INFORME_MODEL = "claude-sonnet-5-5";
+// The prompt contract caps output at 900 words. Sonnet 5.5's tokenizer uses
+// ~30% more tokens than Sonnet 4.6 for the same text, so the old 2048 would
+// sit right at the edge for 900 Spanish words; 3072 restores the headroom.
+export const INFORME_MAX_TOKENS = 3072;
 export const INFORME_TIMEOUT_MS = 50_000;
 export const INFORME_MAX_RETRIES = 1;
 
@@ -31,14 +34,18 @@ export async function generateInformeContent(system: string, userMessage: string
   }); // reads ANTHROPIC_API_KEY
   const res = await client.messages.create({
     model: INFORME_MODEL,
-    // The prompt contract caps output at 900 words. 2048 tokens leaves safe
-    // Spanish-language headroom without reserving twice the required output.
     max_tokens: INFORME_MAX_TOKENS,
-    thinking: { type: "disabled" },
+    // Sonnet 5.5 rejects `thinking: {type: "disabled"}` with a 400.
+    // `between_tools` is its thinking-off setting (Sonnet 5.5 only, effort
+    // high or below, no other field). SDK 0.104 predates it, hence the cast.
+    thinking: { type: "between_tools" } as unknown as Anthropic.ThinkingConfigParam,
     output_config: { effort: "low" },
     system,
     messages: [{ role: "user", content: userMessage }],
   });
+  // A safety decline is an HTTP 200 with stop_reason "refusal"; any partial
+  // text in it is not a report.
+  if (res.stop_reason === "refusal") throw new UserError("informeEmpty");
   const text = res.content.find((b) => b.type === "text");
   if (!text || text.type !== "text" || !text.text.trim()) throw new UserError("informeEmpty");
   return text.text;
