@@ -29,6 +29,15 @@ import { formResult, type FormError } from "@/lib/errors/form-result";
 const RESET_SENT_COOKIE = "r360_reset_sent";
 
 const ADMIN_ROLES: Role[] = [Role.ADMIN, Role.MANAGER];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function parseEmail(raw: FormDataEntryValue | null): string {
+  const email = normalizeEmail(raw);
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
+    throw new UserError("invalidEmail");
+  }
+  return email;
+}
 
 /** Require a signed-in user; returns their tenant + role. */
 async function requireSession() {
@@ -298,7 +307,7 @@ export async function createUser(formData: FormData) {
   const submitted = String(formData.get("role"));
   if (!ASSIGNABLE_ROLES.includes(submitted as Role)) throw new UserError("roleInvalid");
 
-  const email = normalizeEmail(String(formData.get("email")));
+  const email = parseEmail(formData.get("email"));
   const name = String(formData.get("name")).trim();
 
   // Inactive user: no password, not verified. They activate via the emailed link.
@@ -479,6 +488,61 @@ export async function restoreUser(formData: FormData) {
   revalidatePath("/app/admin");
 }
 
+/**
+ * Change a company member's email address. ADMIN-only, same company.
+ * Keeps `emailVerifiedAt` unchanged so active members can keep signing in and
+ * unactivated members stay pending; the admin vouches for the new address.
+ */
+export async function updateUserEmail(formData: FormData) {
+  const actor = await requireFreshSession();
+  if (actor.role !== Role.ADMIN) throw new Error("Forbidden");
+
+  const userId = String(formData.get("userId") ?? "");
+  const target = await prisma.user.findFirst({ where: { id: userId, companyId: actor.companyId } });
+  if (!target || target.role === Role.SUPERADMIN) throw new Error("Forbidden");
+
+  const email = parseEmail(formData.get("email"));
+  if (email === target.email) {
+    revalidatePath("/app/admin");
+    return;
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findFirst({
+        where: {
+          id: { not: target.id },
+          email: { equals: email, mode: "insensitive" },
+        },
+        select: { id: true },
+      });
+      if (existing) throw new UserError("emailTaken");
+
+      await tx.user.update({
+        where: { id: target.id },
+        data: { email },
+      });
+      await writeAudit(tx, {
+        companyId: actor.companyId,
+        actorId: actor.id,
+        action: "user.email_changed",
+        targetType: "User",
+        targetId: target.id,
+        summary: `Correo cambiado: ${target.email} → ${email}`,
+        metadata: { oldEmail: target.email, newEmail: email },
+      });
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      throw new UserError("emailTaken");
+    }
+    throw e;
+  }
+
+  revalidatePath("/app/admin");
+  revalidatePath("/app/settings");
+}
+
 export async function createProjectForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
   return formResult("createProject", () => createProject(formData));
 }
@@ -527,4 +591,8 @@ export async function archiveUserForm(_prev: FormError | null, formData: FormDat
 
 export async function restoreUserForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
   return formResult("restoreUser", () => restoreUser(formData));
+}
+
+export async function updateUserEmailForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("updateUserEmail", () => updateUserEmail(formData));
 }

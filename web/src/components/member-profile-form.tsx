@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { updateUserEmailForm } from "@/app/actions/admin";
 import { updateUserProfileForm } from "@/app/actions/profile";
 import { FileField } from "@/components/file-field";
 import { Pencil } from "@/components/icons";
@@ -10,6 +11,8 @@ import { useToast } from "@/components/ui/toast";
 
 type T = {
   editProfile: string;
+  emailLabel?: string;
+  emailHint?: string;
   phone: string;
   phoneHint: string;
   photo: string;
@@ -160,6 +163,8 @@ function FilePreviewField({
 export function MemberProfileForm({
   userId,
   memberName,
+  email,
+  isAdmin = false,
   phone,
   photoUrl,
   signatureUrl,
@@ -167,13 +172,45 @@ export function MemberProfileForm({
 }: {
   userId: string;
   memberName?: string;
+  email?: string;
+  isAdmin?: boolean;
   phone: string | null;
   photoUrl: string | null;
   signatureUrl: string | null;
   t: T;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, formAction] = useActionState<Result | null, FormData>(submitProfile, null);
+  const [state, formAction] = useActionState<Result | null, FormData>(
+    async (prev, formData) => {
+      const seq = (prev?.seq ?? 0) + 1;
+      const rawEmail = isAdmin && formData.has("email") ? String(formData.get("email") ?? "") : null;
+      const emailChanged = rawEmail !== null && rawEmail.trim() !== (email ?? "");
+
+      if (emailChanged) {
+        const emailFd = new FormData();
+        emailFd.set("userId", userId);
+        emailFd.set("email", rawEmail);
+        const emailResult = await updateUserEmailForm(null, emailFd);
+        if (emailResult?.error) return { ok: false, error: emailResult.error, seq };
+      }
+
+      const rawPhone = String(formData.get("phone") ?? "").trim();
+      const phoneChanged = rawPhone !== (phone ?? "");
+      const photo = formData.get("photo");
+      const hasPhoto = photo instanceof File && photo.size > 0;
+      const signature = formData.get("signature");
+      const hasSignature = signature instanceof File && signature.size > 0;
+      const profileChanged = phoneChanged || hasPhoto || hasSignature;
+
+      if (!emailChanged || profileChanged) {
+        const result = await submitProfile(prev, formData);
+        if (!result.ok) return { ok: false, error: result.error, seq };
+      }
+
+      return { ok: true, seq };
+    },
+    null,
+  );
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [signatureError, setSignatureError] = useState<string | null>(null);
   const handledSeq = useRef(0);
@@ -219,6 +256,29 @@ export function MemberProfileForm({
       >
         <form action={formAction} className="flex flex-col gap-4">
           <input type="hidden" name="userId" value={userId} />
+
+          {isAdmin && (
+            <div className="form-group m-0">
+              <label className="form-label" htmlFor={`member-email-${userId}`}>
+                {t.emailLabel}
+              </label>
+              <input
+                key={email ?? ""}
+                id={`member-email-${userId}`}
+                name="email"
+                type="email"
+                required
+                defaultValue={email ?? ""}
+                autoComplete="email"
+                className="input w-full mt-1"
+              />
+              {t.emailHint && (
+                <p className="mono text-[0.75rem] text-[var(--steel)] mt-1.5 mb-0">
+                  {t.emailHint}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="form-group m-0">
             <label className="form-label" htmlFor={`member-phone-${userId}`}>

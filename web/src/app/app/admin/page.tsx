@@ -195,6 +195,8 @@ export default async function AdminPage() {
           resendInvite: A.resendInvite,
           profile: {
             editProfile: A.editProfile,
+            emailLabel: A.emailLabel,
+            emailHint: A.emailHint,
             phone: `${A.phone} ${t.common.optional}`,
             phoneHint: t.common.phoneHint,
             photo: `${A.photo} ${t.common.optional}`,
