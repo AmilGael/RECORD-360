@@ -43,6 +43,7 @@ export default async function InformesPage({ params }: { params: Promise<{ id: s
       t={t.informes}
       archetypes={t.archetypes}
       hasCompanySeal={companyHasSeal}
+      isAdmin={sessionUser.role === "ADMIN"}
       history={
         <Suspense fallback={<SlowLoad label={t.informes.loading} slow={t.informes.slow} variant="informes" />}>
           <InformesHistorySection
@@ -71,11 +72,11 @@ async function InformesHistorySection({
     orderBy: { createdAt: "desc" },
     take: 30,
     select: {
-      id: true, brief: true, createdAt: true, requestedById: true, segmentId: true, partidaId: true,
+      id: true, brief: true, createdAt: true, requestedById: true, requesterName: true, segmentId: true, partidaId: true,
       archetype: true, status: true, errorMessage: true, startedAt: true, retry: { select: { id: true } },
     },
   });
-  const informeRequesterIds = [...new Set(informeRows.map((i) => i.requestedById))];
+  const informeRequesterIds = [...new Set(informeRows.filter((i) => i.requesterName === null).map((i) => i.requestedById))];
   const informeRequesters = informeRequesterIds.length
     ? await prisma.user.findMany({ where: { id: { in: informeRequesterIds }, companyId: sessionUser.companyId }, select: { id: true, name: true } })
     : [];
@@ -97,7 +98,7 @@ async function InformesHistorySection({
           id: i.id,
           brief: i.brief,
           createdAt: formatTimestamp(i.createdAt, lang),
-          requesterName: informeRequesterMap.get(i.requestedById) ?? t.common.unknownName,
+          requesterName: i.requesterName ?? informeRequesterMap.get(i.requestedById) ?? t.common.unknownName,
           scopeLabel: i.partidaId ? t.informes.scopePartida : i.segmentId ? t.informes.scopeSegment : t.informes.scopeProject,
           archetypeLabel: i.archetype === "OWNER" ? t.archetypes.owner
             : i.archetype === "SENIOR_MANAGEMENT" ? t.archetypes.senior

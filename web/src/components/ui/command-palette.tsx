@@ -18,11 +18,12 @@ import {
   Clock,
   Folder,
   Search,
+  Settings,
   Users,
 } from "@/components/icons";
 import { focusableIn } from "@/components/ui/focusable";
 
-export type CommandPaletteIcon = "site" | "pending" | "notifications" | "team" | "action";
+export type CommandPaletteIcon = "site" | "pending" | "notifications" | "team" | "settings" | "action";
 
 export type CommandPaletteItem = {
   id: string;
@@ -82,6 +83,8 @@ function ItemIcon({ icon }: { icon?: CommandPaletteIcon }) {
       return <Bell size={15} />;
     case "team":
       return <Users size={15} />;
+    case "settings":
+      return <Settings size={15} />;
     case "action":
     default:
       return <ChevronRight size={15} />;

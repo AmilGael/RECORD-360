@@ -29,6 +29,20 @@ import { formResult, type FormError } from "@/lib/errors/form-result";
 const RESET_SENT_COOKIE = "r360_reset_sent";
 
 const ADMIN_ROLES: Role[] = [Role.ADMIN, Role.MANAGER];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_DISALLOWED_RE = /[\p{Cc}\p{Cf}]/u;
+
+function parseEmail(raw: FormDataEntryValue | null): string {
+  const rawStr = String(raw ?? "");
+  if (EMAIL_DISALLOWED_RE.test(rawStr)) {
+    throw new UserError("invalidEmail");
+  }
+  const email = normalizeEmail(rawStr);
+  if (!email || email.length > 254 || EMAIL_DISALLOWED_RE.test(email) || !EMAIL_RE.test(email)) {
+    throw new UserError("invalidEmail");
+  }
+  return email;
+}
 
 /** Require a signed-in user; returns their tenant + role. */
 async function requireSession() {
@@ -298,19 +312,31 @@ export async function createUser(formData: FormData) {
   const submitted = String(formData.get("role"));
   if (!ASSIGNABLE_ROLES.includes(submitted as Role)) throw new UserError("roleInvalid");
 
-  const email = normalizeEmail(String(formData.get("email")));
+  const email = parseEmail(formData.get("email"));
   const name = String(formData.get("name")).trim();
 
   // Inactive user: no password, not verified. They activate via the emailed link.
   let user;
   try {
-    user = await prisma.user.create({
-      data: { email, name, role: submitted as Role, companyId },
+    user = await prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findFirst({
+        where: { email: { equals: email, mode: "insensitive" } },
+        select: { id: true, companyId: true },
+      });
+      if (existing) {
+        throw new UserError(existing.companyId === companyId ? "emailTaken" : "emailUnavailable");
+      }
+      return tx.user.create({
+        data: { email, name, role: submitted as Role, companyId },
+      });
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       // Only confirm an existing account if it belongs to the caller's company.
-      const existingInCompany = await prisma.user.findFirst({ where: { email, companyId }, select: { id: true } });
+      const existingInCompany = await prisma.user.findFirst({
+        where: { companyId, email: { equals: email, mode: "insensitive" } },
+        select: { id: true },
+      });
       throw new UserError(existingInCompany ? "emailTaken" : "emailUnavailable");
     }
     throw e;
@@ -479,6 +505,76 @@ export async function restoreUser(formData: FormData) {
   revalidatePath("/app/admin");
 }
 
+/**
+ * Change a company member's email address. ADMIN-only, same company.
+ * Keeps `emailVerifiedAt` unchanged so active members can keep signing in and
+ * unactivated members stay pending; the admin vouches for the new address.
+ */
+export async function updateUserEmail(formData: FormData) {
+  const actor = await requireFreshSession();
+  if (actor.role !== Role.ADMIN) throw new Error("Forbidden");
+
+  const userId = String(formData.get("userId") ?? "");
+  const target = await prisma.user.findFirst({ where: { id: userId, companyId: actor.companyId } });
+  if (!target || target.role === Role.SUPERADMIN) throw new Error("Forbidden");
+
+  const email = parseEmail(formData.get("email"));
+  if (email === target.email) {
+    revalidatePath("/app/admin");
+    return;
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findFirst({
+        where: {
+          id: { not: target.id },
+          email: { equals: email, mode: "insensitive" },
+        },
+        select: { id: true, companyId: true },
+      });
+      if (existing) {
+        throw new UserError(existing.companyId === actor.companyId ? "emailTaken" : "emailUnavailable");
+      }
+
+      await tx.user.update({
+        where: { id: target.id },
+        data: { email },
+      });
+      await tx.verificationToken.updateMany({
+        where: { userId: target.id, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+      await writeAudit(tx, {
+        companyId: actor.companyId,
+        actorId: actor.id,
+        action: "user.email_changed",
+        targetType: "User",
+        targetId: target.id,
+        summary: `Correo cambiado: ${target.email} → ${email}`,
+        metadata: { oldEmail: target.email, newEmail: email },
+      });
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      // Only confirm an existing account if it belongs to the caller's company.
+      const existingInCompany = await prisma.user.findFirst({
+        where: {
+          id: { not: target.id },
+          companyId: actor.companyId,
+          email: { equals: email, mode: "insensitive" },
+        },
+        select: { id: true },
+      });
+      throw new UserError(existingInCompany ? "emailTaken" : "emailUnavailable");
+    }
+    throw e;
+  }
+
+  revalidatePath("/app/admin");
+  revalidatePath("/app/settings");
+}
+
 export async function createProjectForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
   return formResult("createProject", () => createProject(formData));
 }
@@ -527,4 +623,8 @@ export async function archiveUserForm(_prev: FormError | null, formData: FormDat
 
 export async function restoreUserForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
   return formResult("restoreUser", () => restoreUser(formData));
+}
+
+export async function updateUserEmailForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
+  return formResult("updateUserEmail", () => updateUserEmail(formData));
 }

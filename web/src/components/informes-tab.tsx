@@ -103,6 +103,7 @@ export function InformesTab({
   now,
   lang,
   hasCompanySeal = true,
+  isAdmin = false,
   history,
 }: {
   projectId: string;
@@ -117,9 +118,21 @@ export function InformesTab({
   /** Server-computed for every role. Without a seal neither AI generation nor
    * PDF export is permitted, preventing persisted-but-unexportable informes. */
   hasCompanySeal?: boolean;
+  /** ADMIN can upload the seal, so the missing-seal notice links them to Settings. */
+  isAdmin?: boolean;
 }) {
   const ui = dictionaries[lang].ui;
   const downloadError = dictionaries[lang].serverErrors.generic;
+  const noSealNotice = isAdmin ? (
+    <>
+      {t.noSealAdminNotice}{" "}
+      <Link href="/app/settings#empresa" className="underline font-semibold text-[var(--accent-text)]">
+        {t.goToSettings}
+      </Link>
+    </>
+  ) : (
+    t.noSealNotice
+  );
   const [state, formAction, pending] = useActionState<InformeResult | null, FormData>(createInforme, null);
   const [brief, setBrief] = useState("");
   const [archetype, setArchetype] = useState<string>("");
@@ -250,7 +263,7 @@ export function InformesTab({
             {!hasCompanySeal && (
               <p role="note" className="text-xs text-[var(--steel)] m-0 flex items-center gap-1.5 flex-1 min-w-[200px]">
                 <AlertTriangle size={14} className="text-[var(--brass)] shrink-0" />
-                <span>{t.noSealNotice}</span>
+                <span>{noSealNotice}</span>
               </p>
             )}
           </div>
@@ -272,12 +285,12 @@ export function InformesTab({
               {state.missingFirma ? (
                 <>
                   {t.missingFirma}{" "}
-                  <Link href="/app/admin" className="underline font-semibold text-[var(--accent-text)]">
-                    {t.goToEquipo}
+                  <Link href="/app/settings#firma" className="underline font-semibold text-[var(--accent-text)]">
+                    {t.goToSettings}
                   </Link>
                 </>
               ) : state.missingSeal ? (
-                t.noSealNotice
+                noSealNotice
               ) : (
                 state.error
               )}
@@ -304,7 +317,7 @@ export function InformesTab({
           </DownloadLink>
           {!hasCompanySeal && (
             <p className="text-xs text-[var(--steel)] m-0" role="note">
-              {t.noSealNotice}
+              {noSealNotice}
             </p>
           )}
         </section>
@@ -392,8 +405,8 @@ function InformeHistoryRow({
             {state.missingFirma ? (
               <>
                 {t.missingFirma}{" "}
-                <Link href="/app/admin" className="underline text-[var(--accent-text)]">
-                  {t.goToEquipo}
+                <Link href="/app/settings#firma" className="underline text-[var(--accent-text)]">
+                  {t.goToSettings}
                 </Link>
               </>
             ) : (
