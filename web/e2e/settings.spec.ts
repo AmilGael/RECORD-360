@@ -1,3 +1,5 @@
+import { copyFile, mkdir, rm } from "node:fs/promises";
+import path from "node:path";
 import bcrypt from "bcryptjs";
 import { PrismaClient, type Role } from "@prisma/client";
 import type { Page } from "@playwright/test";
@@ -23,13 +25,20 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 type Account = { id: string; email: string };
 let companyId = "";
 let projectId = "";
+let sealKey = "";
+let sealPath = "";
 const accounts = {} as Record<"ADMIN" | "MANAGER" | "RESIDENT", Account>;
 
 test.beforeAll(async () => {
   assertLocalDatabase();
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  // A seal key is enough to enable the informe form; generation stops at the firma check first.
-  const company = await prisma.company.create({ data: { name: `E2E Ajustes ${stamp}`, sealKey: "e2e-seal-placeholder.png" } });
+  // Seed a real PNG behind sealKey so /app/settings#empresa renders its <img> cleanly
+  // and the informe form stays enabled until the firma check.
+  sealKey = `e2e-seal-${stamp}.png`;
+  sealPath = path.join(process.cwd(), ".uploads", sealKey);
+  await mkdir(path.dirname(sealPath), { recursive: true });
+  await copyFile(path.join(process.cwd(), "e2e/fixtures/firma.png"), sealPath);
+  const company = await prisma.company.create({ data: { name: `E2E Ajustes ${stamp}`, sealKey } });
   companyId = company.id;
   const passwordHash = await bcrypt.hash(PASSWORD, 4);
   for (const role of ["ADMIN", "MANAGER", "RESIDENT"] as const satisfies readonly Role[]) {
@@ -57,6 +66,9 @@ test.afterAll(async () => {
     await prisma.project.deleteMany({ where: { companyId } });
     await prisma.user.deleteMany({ where: { companyId } });
     await prisma.company.delete({ where: { id: companyId } });
+  }
+  if (sealPath) {
+    await rm(sealPath, { force: true });
   }
   await prisma.$disconnect();
 });
@@ -135,7 +147,7 @@ test("the command palette lists Settings for a resident", async ({ page }, info)
   test.skip(info.project.name === "phone", "the palette shortcut is a keyboard path");
   await login(page, "RESIDENT");
   await page.keyboard.press("ControlOrMeta+k");
-  const option = page.getByRole("option", { name: new RegExp(escapeRe(t.nav.settings)) });
+  const option = page.getByRole("option", { name: t.nav.settings, exact: true });
   await expect(option).toBeVisible();
   await option.click();
   await expect(page).toHaveURL(/\/app\/settings/);
@@ -200,7 +212,7 @@ test.describe("empresa", () => {
       await expect(page.getByRole("note").filter({ hasText: t.informes.noSealNotice }).first()).toBeVisible();
       await expect(page.getByRole("link", { name: t.informes.goToSettings })).toHaveCount(0);
     } finally {
-      await prisma.company.update({ where: { id: companyId }, data: { sealKey: "e2e-seal-placeholder.png" } });
+      await prisma.company.update({ where: { id: companyId }, data: { sealKey } });
     }
   });
 });
