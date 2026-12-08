@@ -24,8 +24,8 @@ export function CompanySealCard({
 }) {
   return (
     <div>
-      <h3 className="form-label m-0 mb-1.5">{labels.sealTitle}</h3>
-      <p className="mono text-[0.75rem] text-[var(--steel)] m-0 mb-3.5">{labels.sealHint}</p>
+      <h3 id="seal-title" className="form-label m-0 mb-1.5">{labels.sealTitle}</h3>
+      <p id="seal-hint" className="mono text-[0.75rem] text-[var(--steel)] m-0 mb-3.5">{labels.sealHint}</p>
       <div className="flex items-center gap-4 flex-wrap">
         {sealKey ? (
           <div className="seal-preview-plate">
@@ -45,6 +45,8 @@ export function CompanySealCard({
             requiredMessage={labels.fileRequired}
             accept="image/png"
             label={labels.chooseFile}
+            aria-labelledby="seal-title"
+            aria-describedby="seal-hint"
           />
           <SubmitButton className="btn btn-ghost btn-sm">
             <Upload size={13} />

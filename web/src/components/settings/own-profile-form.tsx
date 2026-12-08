@@ -1,20 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { updateOwnProfileForm } from "@/app/actions/profile";
 import { FilePreviewField, type FilePreviewLabels } from "@/components/member-profile-form";
 import { SubmitButton } from "@/components/submit-button";
 import { useToast } from "@/components/ui/toast";
 
 type Result =
-  | { ok: true; seq: number }
-  | { ok: false; error: string; seq: number };
+  | { ok: true; seq: number; resetSeq: number }
+  | { ok: false; error: string; seq: number; resetSeq: number };
 
 async function submitOwnProfile(prev: Result | null, formData: FormData): Promise<Result> {
   const result = await updateOwnProfileForm(null, formData);
   const seq = (prev?.seq ?? 0) + 1;
-  if (result?.error) return { ok: false, error: result.error, seq };
-  return { ok: true, seq };
+  if (result?.error) return { ok: false, error: result.error, seq, resetSeq: prev?.resetSeq ?? 0 };
+  return { ok: true, seq, resetSeq: seq };
 }
 
 /** Toast once per successful save; the error of the latest attempt stays inline. */
@@ -62,20 +62,36 @@ export function OwnProfileForm({
   labels: OwnProfileLabels;
 }) {
   const [state, formAction] = useActionState<Result | null, FormData>(submitOwnProfile, null);
+  const [nameValue, setNameValue] = useState(name);
+  const [phoneValue, setPhoneValue] = useState(phone ?? "");
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const errorId = useId();
+  const hasError = Boolean(state && !state.ok);
+
+  useEffect(() => {
+    setNameValue(name);
+  }, [name]);
+
+  useEffect(() => {
+    setPhoneValue(phone ?? "");
+  }, [phone]);
+
   useSavedToast(state, labels.savedChanges);
 
   return (
-    <form key={attemptKey(state)} action={formAction} className="form-stack">
+    <form action={formAction} className="form-stack">
       <div className="form-group">
         <label className="form-label" htmlFor="settings-name">{labels.name}</label>
         <input
           id="settings-name"
           name="name"
-          defaultValue={name}
+          value={nameValue}
+          onChange={(e) => setNameValue(e.target.value)}
           required
           maxLength={80}
           autoComplete="name"
+          aria-invalid={hasError || undefined}
+          aria-describedby={hasError ? errorId : undefined}
           className="input w-full mt-1"
         />
       </div>
@@ -84,15 +100,19 @@ export function OwnProfileForm({
         <input
           id="settings-phone"
           name="phone"
-          defaultValue={phone ?? ""}
+          value={phoneValue}
+          onChange={(e) => setPhoneValue(e.target.value)}
           maxLength={30}
           placeholder={labels.phoneHint}
           inputMode="tel"
           autoComplete="tel"
+          aria-invalid={hasError || undefined}
+          aria-describedby={hasError ? errorId : undefined}
           className="input w-full mt-1"
         />
       </div>
       <FilePreviewField
+        key={state?.resetSeq ?? 0}
         name="photo"
         accept="image/jpeg,image/png,image/webp"
         hint={labels.photoHint}
@@ -103,9 +123,10 @@ export function OwnProfileForm({
         previewLabel={labels.newPhotoPreview}
         t={labels}
         onValidate={setPhotoError}
+        formErrorId={hasError ? errorId : undefined}
       />
-      {state && !state.ok && (
-        <p role="alert" className="form-error m-0">{state.error}</p>
+      {hasError && state && !state.ok && (
+        <p id={errorId} role="alert" className="form-error m-0">{state.error}</p>
       )}
       <SubmitButton className="btn btn-accent" pendingLabel={labels.saving} disabled={Boolean(photoError)}>
         {labels.save}
@@ -136,7 +157,9 @@ export function OwnSignatureForm({
   const [fileError, setFileError] = useState<string | null>(null);
   // The attempt during which a file was picked; any later attempt has an empty input.
   const [pickedIn, setPickedIn] = useState<number | null>(null);
+  const errorId = useId();
   const hasFile = pickedIn === attemptKey(state);
+  const hasError = Boolean(state && !state.ok);
   useSavedToast(state, labels.savedChanges);
 
   return (
@@ -161,9 +184,10 @@ export function OwnSignatureForm({
         previewLabel={labels.newSignaturePreview}
         t={labels}
         onValidate={setFileError}
+        formErrorId={hasError ? errorId : undefined}
       />
-      {state && !state.ok && (
-        <p role="alert" className="form-error m-0">{state.error}</p>
+      {hasError && state && !state.ok && (
+        <p id={errorId} role="alert" className="form-error m-0">{state.error}</p>
       )}
       <SubmitButton className="btn btn-accent" pendingLabel={labels.saving} disabled={!hasFile || Boolean(fileError)}>
         {labels.save}

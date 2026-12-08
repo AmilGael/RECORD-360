@@ -10,11 +10,24 @@ import { Upload } from "@/components/icons";
  * as soon as a file is picked.
  */
 export function FileField({
-  label, icon = <Upload size={12} />, submitOnChange = false, className = "btn btn-ghost", onChange, onInvalid, disabled, requiredMessage, ...input
+  label,
+  icon = <Upload size={12} />,
+  submitOnChange = false,
+  className = "btn btn-ghost",
+  onChange,
+  onInvalid,
+  disabled,
+  requiredMessage,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
+  ...input
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: string; icon?: ReactNode; submitOnChange?: boolean; requiredMessage?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const errorId = useId();
+  const labelTextId = useId();
   const [missing, setMissing] = useState(false);
   const [names, setNames] = useState("");
   const { pending } = useFormStatus();
@@ -37,19 +50,25 @@ export function FileField({
     if (submitOnChange && files.length > 0) event.target.form?.requestSubmit();
   }
 
+  const describedBy = [ariaDescribedBy, missing ? errorId : undefined].filter(Boolean).join(" ") || undefined;
+  const computedLabelledBy = ariaLabelledBy ? `${ariaLabelledBy} ${labelTextId}` : undefined;
+
   return (
     <span className="file-field">
       <button
         ref={trigger}
         type="button"
-        aria-describedby={missing ? errorId : undefined}
+        aria-label={ariaLabelledBy ? undefined : ariaLabel}
+        aria-labelledby={computedLabelledBy}
+        aria-describedby={describedBy}
+        aria-invalid={missing || ariaInvalid ? true : undefined}
         className={className}
         disabled={disabled || pending}
         aria-busy={submitOnChange && pending}
         onClick={() => ref.current?.click()}
       >
         {icon}
-        {label}
+        <span id={labelTextId}>{label}</span>
       </button>
       <input ref={ref} type="file" hidden tabIndex={-1} disabled={disabled} onChange={picked} {...input}
         onInvalid={(event) => {

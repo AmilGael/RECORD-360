@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useId, useRef } from "react";
 import { changeOwnPasswordForm } from "@/app/actions/account";
 import { PasswordField, PasswordFields } from "@/components/password-fields";
 import { SubmitButton } from "@/components/submit-button";
@@ -25,6 +25,7 @@ export function ChangePasswordForm({ labels }: {
     showPassword: string;
     hidePassword: string;
     passwordRule: string;
+    passwordTooLong: string;
     passwordsMatch: string;
     passwordsDiffer: string;
     save: string;
@@ -35,7 +36,9 @@ export function ChangePasswordForm({ labels }: {
 }) {
   const [state, formAction] = useActionState<Result | null, FormData>(submitPassword, null);
   const handledSeq = useRef(0);
+  const errorId = useId();
   const { toast } = useToast();
+  const hasError = Boolean(state && !state.ok);
 
   useEffect(() => {
     if (!state?.ok || state.seq === handledSeq.current) return;
@@ -53,6 +56,8 @@ export function ChangePasswordForm({ labels }: {
           autoComplete="current-password"
           showLabel={labels.showPassword}
           hideLabel={labels.hidePassword}
+          aria-describedby={hasError ? errorId : undefined}
+          aria-invalid={hasError || undefined}
         />
       </div>
       <PasswordFields
@@ -61,10 +66,13 @@ export function ChangePasswordForm({ labels }: {
         showLabel={labels.showPassword}
         hideLabel={labels.hidePassword}
         ruleLabel={labels.passwordRule}
+        tooLongLabel={labels.passwordTooLong}
         matchLabel={labels.passwordsMatch}
         differLabel={labels.passwordsDiffer}
+        errorId={hasError ? errorId : undefined}
+        invalid={hasError}
       />
-      {state && !state.ok && <p className="form-error m-0" role="alert">{state.error}</p>}
+      {hasError && state && !state.ok && <p id={errorId} className="form-error m-0" role="alert">{state.error}</p>}
       <SubmitButton className="btn btn-accent" pendingLabel={labels.saving}>{labels.save}</SubmitButton>
       <p className="form-hint">{labels.otherSessions}</p>
     </form>

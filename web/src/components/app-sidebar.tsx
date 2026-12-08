@@ -23,6 +23,7 @@ export type AppSidebarProps = {
     preferences: string;
     signOut: string;
     theme: { light: string; dark: string };
+    language?: string;
     brandTagline: string;
     collapseSidebar?: string;
     expandSidebar?: string;
@@ -181,7 +182,7 @@ export function AppSidebar({
         )}
         <div className="rail-prefs-row rail-hide-collapsed">
           <ThemeSwitcher initialTheme={theme} labels={labels.theme} />
-          <LanguageSwitcher current={currentLang} />
+          <LanguageSwitcher current={currentLang} label={labels.language} />
         </div>
         <form action={onSignOut}>
           <button

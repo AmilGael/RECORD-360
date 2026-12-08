@@ -101,6 +101,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             preferences: t.sidebar.preferences,
             signOut: t.sidebar.signOut,
             theme: { light: t.sidebar.light, dark: t.sidebar.dark },
+            language: t.ui.languageLabel,
             brandTagline: t.common.blackBox,
             collapseSidebar: t.ui.collapseSidebar,
             expandSidebar: t.ui.expandSidebar,

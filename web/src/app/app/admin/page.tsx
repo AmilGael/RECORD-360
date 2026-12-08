@@ -189,6 +189,7 @@ export default async function AdminPage() {
             editProfile: A.editProfile,
             emailLabel: A.emailLabel,
             emailHint: A.emailHint,
+            emailSavedProfileError: A.emailSavedProfileError,
             phone: `${A.phone} ${t.common.optional}`,
             phoneHint: t.common.phoneHint,
             photo: `${A.photo} ${t.common.optional}`,

@@ -224,6 +224,7 @@ body {
     min-height: 44px;
   }
   .tab { align-items: center; }
+  .lang-switch button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 }
 
 /* ---------- inputs ---------- */

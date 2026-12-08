@@ -119,7 +119,7 @@ export default async function SettingsPage() {
           </div>
           <div className="settings-pref-row">
             <span className="text-sm">{S.preferencesLanguage}</span>
-            <LanguageSwitcher current={lang} />
+            <LanguageSwitcher current={lang} label={S.preferencesLanguage} />
           </div>
         </section>
 
@@ -153,6 +153,7 @@ export default async function SettingsPage() {
               showPassword: S.securityShowPassword,
               hidePassword: S.securityHidePassword,
               passwordRule: S.securityPasswordRule,
+              passwordTooLong: S.securityPasswordTooLong,
               passwordsMatch: S.securityPasswordsMatch,
               passwordsDiffer: S.securityPasswordsDiffer,
               save: S.securitySavePassword,

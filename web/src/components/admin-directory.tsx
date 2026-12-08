@@ -46,6 +46,7 @@ export type AdminDirectoryCopy = {
     editProfile: string;
     emailLabel: string;
     emailHint: string;
+    emailSavedProfileError?: string;
     phone: string;
     phoneHint: string;
     photo: string;
