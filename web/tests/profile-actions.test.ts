@@ -121,6 +121,25 @@ describe("updateUserProfile", () => {
     ).map((a) => a.action).sort();
     expect(actions).toEqual(["signature.added", "signature.replaced"]);
   });
+
+  it("forbids MANAGER from changing an ADMIN signature or profile", async () => {
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    await expect(updateUserProfile(fd({ userId: adminId, signature: png("forged.png") }))).rejects.toThrow(/Forbidden/);
+    await expect(updateUserProfile(fd({ userId: adminId, phone: "809-999-9999" }))).rejects.toThrow(/Forbidden/);
+  });
+
+  it("forbids editing a SUPERADMIN or a disabled target", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const s = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const superAdmin = await prisma.user.create({
+      data: { email: `sa-${s}@x.do`, name: "SA", role: "SUPERADMIN", companyId, passwordHash: "x" },
+    });
+    const disabled = await prisma.user.create({
+      data: { email: `dis-${s}@x.do`, name: "Dis", role: "RESIDENT", companyId, passwordHash: "x", disabledAt: new Date() },
+    });
+    await expect(updateUserProfile(fd({ userId: superAdmin.id, signature: png("sa.png") }))).rejects.toThrow(/Forbidden/);
+    await expect(updateUserProfile(fd({ userId: disabled.id, phone: "809-111-1111" }))).rejects.toThrow(/Forbidden/);
+  });
 });
 
 describe("updateCompanySeal", () => {

@@ -90,4 +90,16 @@ describe("login lockout", () => {
     expect(err).toBeInstanceOf(CredentialsSignin);
     expect(err.code).toBe("locked");
   });
+
+  it("locks an email across rotating IPs after 20 failures via the email-only throttle key", async () => {
+    const email = `spray-${tag}@example.do`;
+    await activeUser(email);
+    for (let i = 0; i < 20; i += 1) {
+      const res = await authorizeCredentials({ email, password: "wrong-password" }, loginRequest(`10.1.0.${i + 1}`));
+      expect(res).toBeNull();
+    }
+    const err = await authorizeCredentials({ email, password: PASSWORD }, loginRequest("10.2.0.99")).catch((e) => e);
+    expect(err).toBeInstanceOf(CredentialsSignin);
+    expect(err.code).toBe("locked");
+  });
 });

@@ -81,4 +81,31 @@ describe("partida soft delete (ADMIN only)", () => {
     await expect(purgePartida(fd(p.id))).rejects.toThrow();
     await prisma.partida.delete({ where: { id: p.id } });
   });
+
+  it("rejects restoring an open partida into a closed block", async () => {
+    asAdmin();
+    const seg = await prisma.segment.create({
+      data: { projectId, name: `ClosedRestore-${Date.now()}`, closedAt: new Date(), closedById: adminId },
+    });
+    const p = await prisma.partida.create({
+      data: { projectId, segmentId: seg.id, name: "Deleted Open", deletedAt: new Date(), deletedById: adminId },
+    });
+    expect(await rejectedText(restorePartida(fd(p.id)))).toMatch(/cerrado/i);
+    expect((await prisma.partida.findUniqueOrThrow({ where: { id: p.id } })).deletedAt).not.toBeNull();
+    await prisma.partida.delete({ where: { id: p.id } });
+    await prisma.segment.delete({ where: { id: seg.id } });
+  });
+
+  it("deletePartida and restorePartida are idempotent with a single audit entry on double submit", async () => {
+    asAdmin();
+    const p = await prisma.partida.create({ data: { projectId, name: "DoubleSubmit" } });
+    await deletePartida(fd(p.id));
+    await deletePartida(fd(p.id));
+    expect(await prisma.auditLog.count({ where: { targetId: p.id, action: "partida.delete" } })).toBe(1);
+
+    await restorePartida(fd(p.id));
+    await restorePartida(fd(p.id));
+    expect(await prisma.auditLog.count({ where: { targetId: p.id, action: "partida.restore" } })).toBe(1);
+    await prisma.partida.delete({ where: { id: p.id } });
+  });
 });
