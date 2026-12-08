@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
+import { rateLimitReset } from "@/lib/auth/rate-limit";
 import { buildInformeSystem, buildInformeUserMessage } from "@/lib/informes/prompt";
 import { projectTabHref } from "@/lib/project/tabs";
 import { dictionaries } from "@/i18n/dictionaries";
@@ -87,8 +88,18 @@ describe("informe actions in the requester's language", () => {
     projectId = (await prisma.project.create({ data: { companyId, name: `Lang ${s}`, registrationCode: generateRegistrationCode() } })).id;
     authMock.mockResolvedValue({ user: { id: userId, companyId, role: "MANAGER" } });
   });
+  beforeEach(async () => {
+    await Promise.all([
+      rateLimitReset(`informe:user:${userId}`),
+      rateLimitReset(`informe:company:${companyId}`),
+    ]);
+  });
   afterAll(async () => {
     delete process.env.ANTHROPIC_API_KEY;
+    await Promise.all([
+      rateLimitReset(`informe:user:${userId}`),
+      rateLimitReset(`informe:company:${companyId}`),
+    ]);
     await prisma.notification.deleteMany({ where: { companyId } });
     await prisma.informe.deleteMany({ where: { projectId } });
     await prisma.project.delete({ where: { id: projectId } });

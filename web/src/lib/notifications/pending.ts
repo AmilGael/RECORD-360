@@ -69,7 +69,7 @@ function sortRank(item: PendingItem): number {
 
 export async function loadPendingItems(user: SessionUser, filters: PendingFilters = {}): Promise<PendingItem[]> {
   const now = new Date();
-  const accessWhere = projectAccessWhere(user);
+  const activeAccessWhere = { AND: [projectAccessWhere(user), { archivedAt: null }] };
   const wants = (...kinds: PendingKind[]) => !filters.kind || kinds.includes(filters.kind);
   // Signature items are IMPORTANT and never overdue, so these filters would
   // discard every one: don't read them at all.
@@ -81,8 +81,7 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
       ? Promise.resolve([])
       : prisma.changeRequest.findMany({
           where: {
-            status: "OPEN",
-            project: accessWhere,
+            ...openRequestWhere(user),
             ...(filters.projectId ? { projectId: filters.projectId } : {}),
             ...(filters.kind === "request"
               ? { kind: RequestKind.CHANGE }
@@ -96,6 +95,7 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
             project: { select: { name: true } },
           },
           orderBy: { createdAt: "desc" },
+          take: 200,
         }),
     !wants("reminder")
       ? Promise.resolve([])
@@ -105,7 +105,7 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
             reminderResolvedAt: null,
             partida: {
               deletedAt: null,
-              project: accessWhere,
+              project: activeAccessWhere,
               ...(filters.projectId ? { projectId: filters.projectId } : {}),
             },
           },
@@ -114,6 +114,7 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
             partida: { select: { id: true, name: true, projectId: true, project: { select: { name: true } } } },
           },
           orderBy: { reminderDueAt: "asc" },
+          take: 200,
         }),
     !wants("partida")
       ? Promise.resolve([])
@@ -121,6 +122,7 @@ export async function loadPendingItems(user: SessionUser, filters: PendingFilter
           where: { ...overduePartidaWhere(user, now), ...(filters.projectId ? { projectId: filters.projectId } : {}) },
           select: { id: true, name: true, dueDate: true, createdAt: true, projectId: true, project: { select: { name: true } } },
           orderBy: { dueDate: "asc" },
+          take: 200,
         }),
     !wants("signature") || signaturesFilteredOut
       ? Promise.resolve([])

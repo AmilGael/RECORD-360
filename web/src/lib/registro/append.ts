@@ -33,7 +33,12 @@ export async function appendRegistroTx(tx: Prisma.TransactionClient, input: Appe
     orderBy: [{ serverCreatedAt: "desc" }, { id: "desc" }],
   });
   const prevHash = tip ? tip.hash : GENESIS_PREV_HASH;
-  const serverCreatedAt = new Date();
+  // Monotonic under the ledger lock: even if the server clock steps backward
+  // or two writes land in the same millisecond, chronological order always
+  // agrees with hash-chain order.
+  const nowMs = Date.now();
+  const minMs = tip ? tip.serverCreatedAt.getTime() + 1 : nowMs;
+  const serverCreatedAt = new Date(Math.max(nowMs, minMs));
   const gpsLat = input.gpsLat === null ? null : roundGps(input.gpsLat);
   const gpsLng = input.gpsLng === null ? null : roundGps(input.gpsLng);
   // LEDGER CONTRACT: relational back-pointers (correctionOfId, replyToId, changeRequestId)

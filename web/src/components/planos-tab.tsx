@@ -93,6 +93,7 @@ export function PlanosTab({
       backfill={
         canEdit && missing.length > 0 ? (
           <PlanosBackfill
+            projectId={projectId}
             docs={missing}
             t={{ backfill: t.backfill, backfillProgress: t.backfillProgress, backfillDone: t.backfillDone }}
           />

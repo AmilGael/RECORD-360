@@ -1,5 +1,5 @@
-import { createReadStream, existsSync, mkdirSync } from "node:fs";
-import { rm, writeFile } from "node:fs/promises";
+import { existsSync, mkdirSync } from "node:fs";
+import { open, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Storage } from "./types";
@@ -27,6 +27,22 @@ export class LocalDiskStorage implements Storage {
 
   async get(key: string): Promise<NodeJS.ReadableStream> {
     const safe = path.basename(key); // prevent traversal
-    return createReadStream(path.join(ROOT, safe));
+    // Open the file before returning a stream so a missing key rejects
+    // immediately (letting /api/media return 404 instead of crashing mid-stream).
+    const fh = await open(path.join(ROOT, safe), "r");
+    return fh.createReadStream();
+  }
+
+  async getRange(key: string, start: number, end: number): Promise<Buffer> {
+    const safe = path.basename(key);
+    const fh = await open(path.join(ROOT, safe), "r");
+    try {
+      const length = Math.max(0, end - start + 1);
+      const buf = Buffer.alloc(length);
+      const { bytesRead } = await fh.read(buf, 0, length, start);
+      return buf.subarray(0, bytesRead);
+    } finally {
+      await fh.close();
+    }
   }
 }

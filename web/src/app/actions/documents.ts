@@ -9,6 +9,13 @@ import { requireFreshSession } from "@/lib/auth/session";
 import { GENERATED_KEY_RE, verifyImageThumbGrant, verifyUploadGrant } from "@/lib/uploads/grant";
 import type { AttachmentType } from "@prisma/client";
 import { attachmentKindForType, contentTypeForKey } from "@/lib/storage/mime";
+import {
+  MAX_IMAGE_DIMENSION,
+  MAX_IMAGE_PIXELS,
+  matchesMagicBytes,
+  parseImageDimensions,
+  readStorageHead,
+} from "@/lib/storage/magic";
 import { sanitizeFileName } from "@/lib/storage/filename";
 import { userText } from "@/lib/errors/form-result";
 import { toUserMessage } from "@/lib/errors/user-error";
@@ -31,10 +38,29 @@ async function storeFallbackThumb(raw: FormDataEntryValue | null): Promise<strin
   if (kind !== "IMAGE") return null;
   try {
     const buffer = Buffer.from(await raw.arrayBuffer());
+    if (!matchesMagicBytes(buffer, raw.type)) return null;
+    const dims = parseImageDimensions(buffer, raw.type);
+    if (
+      !dims ||
+      dims.width > MAX_IMAGE_DIMENSION ||
+      dims.height > MAX_IMAGE_DIMENSION ||
+      dims.width * dims.height > MAX_IMAGE_PIXELS
+    ) {
+      return null;
+    }
     const saved = await storage.put({ buffer, filename: raw.name, contentType: raw.type });
     return saved.key;
   } catch {
     return null;
+  }
+}
+
+async function verifyStoredMagicBytes(key: string, expectedType: string): Promise<boolean> {
+  try {
+    const head = await readStorageHead(storage, key, 32);
+    return matchesMagicBytes(head, expectedType);
+  } catch {
+    return false;
   }
 }
 
@@ -121,14 +147,30 @@ export async function registerDocument(_prev: DocResult | null, formData: FormDa
     if (!fileType || !GENERATED_KEY_RE.test(key) || !/^[0-9a-f]{64}$/.test(sha256)) return { ok: false, error: await userText("invalidRequest") };
     // The stored extension must map back to an allowed type — media serving
     // derives Content-Type from it.
-    if (!contentTypeForKey(key)) return { ok: false, error: await userText("invalidRequest") };
-    if (!verifyUploadGrant(user.id, { key, fileType, exp, token })) return { ok: false, error: await userText("unauthorized") };
+    const expectedType = contentTypeForKey(key);
+    if (!expectedType) return { ok: false, error: await userText("invalidRequest") };
+    if (!verifyUploadGrant(user.id, projectId, { key, fileType, exp, token })) return { ok: false, error: await userText("unauthorized") };
 
-    // A miniature that fails its grant is dropped, never the file: the main
-    // object is already in the bucket under a verified grant. An unverified
-    // key is still never recorded, so /api/media never serves it.
+    // Verify the uploaded object's leading bytes match its declared type before
+    // recording it in the database (ranged GET of the first 32 bytes).
+    if (!(await verifyStoredMagicBytes(key, expectedType))) {
+      await storage.remove(key).catch(() => {});
+      return { ok: false, error: await userText("fileType") };
+    }
+
+    // A miniature that fails its grant or magic-byte check is dropped, never
+    // the main file: the main object is already verified in the bucket. An
+    // unverified key is never recorded, so /api/media never serves it.
     const thumb = readThumbGrant(formData);
-    const thumbKey = thumb && verifyImageThumbGrant(user.id, thumb) ? thumb.key : null;
+    let thumbKey: string | null = null;
+    if (thumb && verifyImageThumbGrant(user.id, projectId, thumb)) {
+      const thumbType = contentTypeForKey(thumb.key);
+      if (thumbType && (await verifyStoredMagicBytes(thumb.key, thumbType))) {
+        thumbKey = thumb.key;
+      } else {
+        await storage.remove(thumb.key).catch(() => {});
+      }
+    }
 
     await prisma.document.create({
       data: { projectId, segmentId, kind, title, fileName, url: `/api/media/${key}`, sha256, fileType, thumbKey, uploadedById: user.id! },
@@ -161,7 +203,12 @@ export async function setDocumentThumbnail(_prev: DocResult | null, formData: Fo
     const grant = readThumbGrant(formData);
     let thumbKey: string | null = null;
     if (grant) {
-      if (!verifyImageThumbGrant(user.id, grant)) return { ok: false, error: await userText("unauthorized") };
+      if (!verifyImageThumbGrant(user.id, doc.projectId, grant)) return { ok: false, error: await userText("unauthorized") };
+      const thumbType = contentTypeForKey(grant.key);
+      if (!thumbType || !(await verifyStoredMagicBytes(grant.key, thumbType))) {
+        await storage.remove(grant.key).catch(() => {});
+        return { ok: false, error: await userText("fileType") };
+      }
       thumbKey = grant.key;
     } else {
       thumbKey = await storeFallbackThumb(formData.get("thumb"));

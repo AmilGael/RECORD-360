@@ -2,6 +2,7 @@ import { randomBytes, createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { TokenPurpose } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { resolveAppUrl } from "@/lib/app-url";
 
 /** Per-purpose token lifetime. Reset links are short-lived on purpose. */
 const TTL_MS: Record<TokenPurpose, number> = {
@@ -73,7 +74,7 @@ export async function consumeActivationTokens(tx: Prisma.TransactionClient, user
 }
 
 function baseUrl(): string {
-  return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return resolveAppUrl({ devFallback: "http://localhost:3000" });
 }
 
 /** Absolute activation link. Falls back to localhost in dev so the email always has a link. */
