@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireFreshSession } from "@/lib/auth/session";
 import { MIN_PASSWORD_LENGTH, validatePassword } from "@/lib/auth/password-policy";
 import { writeAudit } from "@/lib/audit/log";
-import { formResult, userText, type FormError } from "@/lib/errors/form-result";
+import { formResult, type FormError } from "@/lib/errors/form-result";
 import { UserError } from "@/lib/errors/user-error";
 
 export async function changeOwnPassword(formData: FormData): Promise<void> {
@@ -32,7 +32,7 @@ export async function changeOwnPassword(formData: FormData): Promise<void> {
       action: "user.password_changed",
       targetType: "User",
       targetId: actor.id,
-      summary: `Password changed (${updated.email})`,
+      summary: `Contraseña cambiada: ${updated.email}`,
     });
   });
 }
