@@ -213,24 +213,30 @@ describe("B11: Resend fetch timeout and production APP_URL validation", () => {
     }
   });
 
-  it("throws in production when APP_URL is missing or not https, and succeeds with https", () => {
+  it("never throws in production: logs misconfiguration, allows localhost, trims https", () => {
     const env = process.env as Record<string, string | undefined>;
     const origNodeEnv = env.NODE_ENV;
     const origAppUrl = env.APP_URL;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       env.NODE_ENV = "production";
       delete env.APP_URL;
-      expect(() => resolveAppUrl()).toThrow(/https/i);
-
-      env.APP_URL = "http://example.com";
-      expect(() => resolveAppUrl()).toThrow(/https/i);
+      expect(resolveAppUrl({ devFallback: "http://localhost:3000" })).toBe("http://localhost:3000");
 
       env.APP_URL = "not-a-url";
-      expect(() => resolveAppUrl()).toThrow(/https/i);
+      expect(resolveAppUrl()).toBe("");
+
+      env.APP_URL = "http://localhost:3000";
+      expect(resolveAppUrl()).toBe("http://localhost:3000");
+
+      env.APP_URL = "http://example.com";
+      expect(resolveAppUrl()).toBe("http://example.com");
 
       env.APP_URL = "https://raphel.example.com/";
       expect(resolveAppUrl()).toBe("https://raphel.example.com");
+      expect(error).toHaveBeenCalled();
     } finally {
+      error.mockRestore();
       env.NODE_ENV = origNodeEnv;
       if (origAppUrl === undefined) delete env.APP_URL;
       else env.APP_URL = origAppUrl;

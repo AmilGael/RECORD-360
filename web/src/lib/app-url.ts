@@ -1,25 +1,37 @@
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+let warned = false;
+
+function warnOnce(message: string) {
+  if (warned) return;
+  warned = true;
+  console.error(`[app-url] ${message}`);
+}
+
 /**
  * Resolve APP_URL at link-build time (never at module import / build time).
- * In production (`NODE_ENV === "production"`), APP_URL must be configured as an
- * explicit `https://` URL so email links and verification QR codes never ship
- * broken relative or localhost URLs.
+ * In production a missing, invalid or plain-http (non-localhost) APP_URL is
+ * logged loudly, but never throws: a misconfigured setting must not take down
+ * every page that renders a QR code or link. Local production builds (e2e, CI)
+ * may use http://localhost.
  */
 export function resolveAppUrl(opts: { devFallback?: string } = {}): string {
   const raw = process.env.APP_URL?.trim();
+  const fallback = (opts.devFallback || "").replace(/\/+$/, "");
   if (process.env.NODE_ENV === "production") {
     if (!raw) {
-      throw new Error("APP_URL must be set to an https:// URL in production.");
+      warnOnce("APP_URL is not set; email links and QR codes will not point at the live site.");
+      return fallback;
     }
-    let parsed: URL;
+    let parsed: URL | null = null;
     try {
       parsed = new URL(raw);
     } catch {
-      throw new Error(`APP_URL must be a valid https:// URL in production (got "${raw}").`);
+      warnOnce(`APP_URL is not a valid URL (got "${raw}").`);
+      return fallback;
     }
-    if (parsed.protocol !== "https:") {
-      throw new Error(`APP_URL must use https:// in production (got "${parsed.protocol}").`);
+    if (parsed.protocol !== "https:" && !LOCAL_HOSTS.has(parsed.hostname)) {
+      warnOnce(`APP_URL should use https:// in production (got "${parsed.protocol}//${parsed.host}").`);
     }
-    return raw.replace(/\/+$/, "");
   }
-  return (raw || opts.devFallback || "").replace(/\/+$/, "");
+  return (raw || fallback).replace(/\/+$/, "");
 }
