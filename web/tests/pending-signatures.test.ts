@@ -135,12 +135,12 @@ describe("which concluded partidas wait for a signature", () => {
     expect(await loadPendingItems(admin(), { kind: "signature", projectId: archivedProjectId })).toEqual([]);
   });
 
-  it("handles a long list and counts all of it", async () => {
+  it("bounds a long list to the most recent 200 while counting all of it", async () => {
     await prisma.partida.createMany({
       data: Array.from({ length: 600 }, (_, i) => ({ projectId, name: `Larga ${i}`, completedAt: new Date(Date.now() - i * 1000) })),
     });
     const items = await waiting();
-    expect(items).toHaveLength(600);
+    expect(items).toHaveLength(200);
     expect(items[0].title).toBe("Larga 0");
     expect(await countPendingItems(admin())).toBe(600);
   });

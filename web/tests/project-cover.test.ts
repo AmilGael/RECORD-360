@@ -13,6 +13,7 @@ vi.mock("@/lib/storage", () => ({
 }));
 
 import { createProject } from "@/app/actions/admin";
+import { makeFixtureFile } from "./helpers/fixtures";
 
 describe("createProject stores a cover image when provided", () => {
   let companyId = "", adminId = "";
@@ -31,7 +32,7 @@ describe("createProject stores a cover image when provided", () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const fd = new FormData();
     fd.set("name", "Obra con Portada");
-    fd.set("cover", new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "c.png", { type: "image/png" }));
+    fd.set("cover", makeFixtureFile("c.png", "image/png"));
     await createProject(fd);
     const p = await prisma.project.findFirstOrThrow({ where: { companyId, name: "Obra con Portada" } });
     expect(p.coverImageKey).toBe("cover-test.png");

@@ -5,12 +5,18 @@ import { generateRegistrationCode } from "@/lib/project/registration-code";
 const authMock = vi.hoisted(() => vi.fn());
 const revalidatePathMock = vi.hoisted(() => vi.fn());
 const storagePut = vi.hoisted(() => vi.fn());
+const storageGetRange = vi.hoisted(() => vi.fn());
+const storageRemove = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth: authMock }));
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
-vi.mock("@/lib/storage", () => ({ storage: { put: storagePut, get: vi.fn() } }));
+vi.mock("@/lib/storage", () => ({
+  storage: { put: storagePut, get: vi.fn(), getRange: storageGetRange, remove: storageRemove },
+}));
 
 import { createDocument, registerDocument, setDocumentThumbnail } from "@/app/actions/documents";
 import { issueUploadGrant } from "@/lib/uploads/grant";
+import { makeFixtureBuffer, makeFixtureFile } from "./helpers/fixtures";
+import { contentTypeForKey } from "@/lib/storage/mime";
 
 let companyId = "", otherCompanyId = "", adminId = "", residentId = "", otherAdminId = "", projectId = "", otherProjectId = "", segmentId = "";
 
@@ -39,14 +45,20 @@ afterAll(async () => {
 
 beforeEach(() => {
   authMock.mockReset(); revalidatePathMock.mockReset(); storagePut.mockReset();
+  storageGetRange.mockReset(); storageRemove.mockReset();
   storagePut.mockResolvedValue({ key: "plano.pdf", url: "/api/media/plano.pdf" });
+  storageRemove.mockResolvedValue(undefined);
+  storageGetRange.mockImplementation(async (k: string) => {
+    const ct = contentTypeForKey(k) ?? "application/pdf";
+    return makeFixtureBuffer(ct);
+  });
 });
 
 function fdWithFile() {
   const fd = new FormData();
   fd.set("projectId", projectId);
   fd.set("title", "Planta arquitectónica");
-  fd.append("file", new File([new Uint8Array(5)], "plano.pdf", { type: "application/pdf" }));
+  fd.append("file", makeFixtureFile("plano.pdf", "application/pdf"));
   return fd;
 }
 
@@ -68,7 +80,7 @@ describe("createDocument", () => {
       .mockResolvedValueOnce({ key: "thumb.webp", url: "/api/media/thumb.webp" });
     const fd = fdWithFile();
     fd.set("title", "Con miniatura");
-    fd.set("thumb", new File([new Uint8Array(8)], "thumb.webp", { type: "image/webp" }));
+    fd.set("thumb", makeFixtureFile("thumb.webp", "image/webp"));
     const res = await createDocument(null, fd);
     expect(res.ok).toBe(true);
     const doc = await prisma.document.findFirstOrThrow({ where: { projectId, title: "Con miniatura" } });
@@ -131,7 +143,7 @@ describe("registerDocument", () => {
   const key = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pdf";
   it("records a directly-uploaded PLANO for an admin holding a valid grant", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
-    const grant = issueUploadGrant(adminId, key, "PDF");
+    const grant = issueUploadGrant(adminId, projectId, key, "PDF");
     const res = await registerDocument(null, fdForRegister(grant));
     expect(res.ok).toBe(true);
     const doc = await prisma.document.findFirstOrThrow({ where: { projectId, title: "Plano directo" } });
@@ -139,13 +151,29 @@ describe("registerDocument", () => {
     expect(doc.fileType).toBe("PDF");
     expect(doc.sha256).toBe("f".repeat(64));
     expect(storagePut).not.toHaveBeenCalled();
+    expect(storageGetRange).toHaveBeenCalledWith(key, 0, 31);
+  });
+  it("rejects a presigned upload whose stored magic bytes do not match its extension", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const badKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee99.pdf";
+    storageGetRange.mockResolvedValueOnce(Buffer.from("<html><script>alert(1)</script></html>"));
+    const grant = issueUploadGrant(adminId, projectId, badKey, "PDF");
+    const res = await registerDocument(null, fdForRegister(grant));
+    expect(res.ok).toBe(false);
+    expect(storageRemove).toHaveBeenCalledWith(badKey);
+  });
+  it("rejects a grant minted for a different project", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const grant = issueUploadGrant(adminId, otherProjectId, key, "PDF");
+    const res = await registerDocument(null, fdForRegister(grant));
+    expect(res.ok).toBe(false);
   });
   it("records a valid IMAGE thumbnail grant without changing url or sha256", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const fileKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee01.pdf";
     const thumbKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee02.webp";
-    const grant = issueUploadGrant(adminId, fileKey, "PDF");
-    const thumb = issueUploadGrant(adminId, thumbKey, "IMAGE");
+    const grant = issueUploadGrant(adminId, projectId, fileKey, "PDF");
+    const thumb = issueUploadGrant(adminId, projectId, thumbKey, "IMAGE");
     const fd = fdForRegister(grant);
     fd.set("title", "Plano con miniatura");
     fd.set("fileName", "Planta Eléctrica.pdf");
@@ -165,8 +193,8 @@ describe("registerDocument", () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const fileKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee03.pdf";
     const thumbKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee04.webp";
-    const grant = issueUploadGrant(adminId, fileKey, "PDF");
-    const thumb = issueUploadGrant(adminId, thumbKey, "IMAGE");
+    const grant = issueUploadGrant(adminId, projectId, fileKey, "PDF");
+    const thumb = issueUploadGrant(adminId, projectId, thumbKey, "IMAGE");
     const fd = fdForRegister(grant);
     fd.set("title", "forged-thumb");
     fd.set("thumbKey", thumb.key);
@@ -183,8 +211,8 @@ describe("registerDocument", () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const fileKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee05.pdf";
     const thumbKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee06.webp";
-    const grant = issueUploadGrant(adminId, fileKey, "PDF");
-    const thumb = issueUploadGrant(residentId, thumbKey, "IMAGE");
+    const grant = issueUploadGrant(adminId, projectId, fileKey, "PDF");
+    const thumb = issueUploadGrant(residentId, projectId, thumbKey, "IMAGE");
     const fd = fdForRegister(grant);
     fd.set("title", "foreign-thumb");
     fd.set("thumbKey", thumb.key);
@@ -201,8 +229,8 @@ describe("registerDocument", () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const fileKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee07.pdf";
     const thumbKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee08.pdf";
-    const grant = issueUploadGrant(adminId, fileKey, "PDF");
-    const thumb = issueUploadGrant(adminId, thumbKey, "PDF");
+    const grant = issueUploadGrant(adminId, projectId, fileKey, "PDF");
+    const thumb = issueUploadGrant(adminId, projectId, thumbKey, "PDF");
     const fd = fdForRegister(grant);
     fd.set("title", "pdf-thumb");
     fd.set("thumbKey", thumb.key);
@@ -217,26 +245,26 @@ describe("registerDocument", () => {
   });
   it("rejects a grant issued to a different user", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
-    const grant = issueUploadGrant(residentId, key, "PDF");
+    const grant = issueUploadGrant(residentId, projectId, key, "PDF");
     const res = await registerDocument(null, fdForRegister(grant));
     expect(res.ok).toBe(false);
   });
   it("rejects a tampered key even with an otherwise valid grant", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
-    const grant = issueUploadGrant(adminId, key, "PDF");
+    const grant = issueUploadGrant(adminId, projectId, key, "PDF");
     const res = await registerDocument(null, fdForRegister({ ...grant, key: "11111111-2222-3333-4444-555555555555.pdf" }));
     expect(res.ok).toBe(false);
   });
   it("rejects a key that is not a generated object name", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
-    const grant = issueUploadGrant(adminId, "../../etc/passwd", "PDF");
+    const grant = issueUploadGrant(adminId, projectId, "../../etc/passwd", "PDF");
     const res = await registerDocument(null, fdForRegister(grant));
     expect(res.ok).toBe(false);
   });
   it("rejects an unassigned resident even with a valid grant", async () => {
     await prisma.projectAssignment.deleteMany({ where: { projectId, userId: residentId } });
     authMock.mockResolvedValue({ user: { id: residentId, companyId, role: "RESIDENT" } });
-    const grant = issueUploadGrant(residentId, key, "PDF");
+    const grant = issueUploadGrant(residentId, projectId, key, "PDF");
     const res = await registerDocument(null, fdForRegister(grant));
     expect(res.ok).toBe(false);
   });
@@ -255,7 +283,7 @@ describe("setDocumentThumbnail", () => {
   it("sets thumbKey only where it is null", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const doc = await seedDoc(null);
-    const first = issueUploadGrant(adminId, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef01.webp", "IMAGE");
+    const first = issueUploadGrant(adminId, projectId, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef01.webp", "IMAGE");
     const fd = new FormData();
     fd.set("documentId", doc.id);
     fd.set("thumbKey", first.key); fd.set("thumbFileType", first.fileType);
@@ -263,7 +291,7 @@ describe("setDocumentThumbnail", () => {
     expect((await setDocumentThumbnail(null, fd)).ok).toBe(true);
     expect((await prisma.document.findUniqueOrThrow({ where: { id: doc.id } })).thumbKey).toBe(first.key);
 
-    const second = issueUploadGrant(adminId, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef02.webp", "IMAGE");
+    const second = issueUploadGrant(adminId, projectId, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef02.webp", "IMAGE");
     const fd2 = new FormData();
     fd2.set("documentId", doc.id);
     fd2.set("thumbKey", second.key); fd2.set("thumbFileType", second.fileType);
@@ -274,7 +302,7 @@ describe("setDocumentThumbnail", () => {
   it("rejects another tenant", async () => {
     authMock.mockResolvedValue({ user: { id: otherAdminId, companyId: otherCompanyId, role: "ADMIN" } });
     const doc = await seedDoc(null);
-    const grant = issueUploadGrant(otherAdminId, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef03.webp", "IMAGE");
+    const grant = issueUploadGrant(otherAdminId, projectId, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef03.webp", "IMAGE");
     const fd = new FormData();
     fd.set("documentId", doc.id);
     fd.set("thumbKey", grant.key); fd.set("thumbFileType", grant.fileType);
@@ -287,7 +315,7 @@ describe("setDocumentThumbnail", () => {
     await prisma.projectAssignment.deleteMany({ where: { projectId, userId: residentId } });
     authMock.mockResolvedValue({ user: { id: residentId, companyId, role: "RESIDENT" } });
     const doc = await seedDoc(null);
-    const grant = issueUploadGrant(residentId, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef04.webp", "IMAGE");
+    const grant = issueUploadGrant(residentId, projectId, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef04.webp", "IMAGE");
     const fd = new FormData();
     fd.set("documentId", doc.id);
     fd.set("thumbKey", grant.key); fd.set("thumbFileType", grant.fileType);
