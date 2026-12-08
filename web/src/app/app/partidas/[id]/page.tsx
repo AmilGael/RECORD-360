@@ -139,7 +139,11 @@ export default async function PartidaPage({
             verifyError: t.partida.verifyError,
           }}
         />
-        <DownloadLink href={`/api/partidas/${partida.id}/report`} className="btn btn-ghost">
+        <DownloadLink
+          href={`/api/partidas/${partida.id}/report`}
+          errorMessage={t.serverErrors.generic}
+          className="btn btn-ghost"
+        >
           {t.exports.partidaPdf}
         </DownloadLink>
         {isOwner && (

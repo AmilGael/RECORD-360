@@ -91,6 +91,7 @@ async function InformesHistorySection({
       <InformesHistory
         now={nowMs}
         t={t.informes}
+        downloadError={t.serverErrors.generic}
         emptyHint={t.informes.hint}
         informes={informeRows.map((i) => ({
           id: i.id,
