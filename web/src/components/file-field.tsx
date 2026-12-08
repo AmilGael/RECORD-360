@@ -18,7 +18,6 @@ export function FileField({
   onInvalid,
   disabled,
   requiredMessage,
-  "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
@@ -58,7 +57,6 @@ export function FileField({
       <button
         ref={trigger}
         type="button"
-        aria-label={ariaLabelledBy ? undefined : ariaLabel}
         aria-labelledby={computedLabelledBy}
         aria-describedby={describedBy}
         aria-invalid={missing || ariaInvalid ? true : undefined}
