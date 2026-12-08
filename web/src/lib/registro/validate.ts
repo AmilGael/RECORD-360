@@ -97,6 +97,14 @@ export function parseCategory(raw: unknown): RegistroCategory | null {
   return v as RegistroCategory;
 }
 
+/** Parse a required project or partida name: trimmed, internal whitespace collapsed, 1..max chars. */
+export function parseEntityName(raw: unknown, kind: "project" | "partida", max = 120): string {
+  const value = String(raw ?? "").trim().replace(/\s+/g, " ");
+  if (!value) throw new UserError(kind === "project" ? "projectNameRequired" : "partidaNameRequired");
+  if (value.length > max) throw new UserError(kind === "project" ? "projectNameTooLong" : "partidaNameTooLong");
+  return value;
+}
+
 /** Parse an optional segment (folder) name. Empty/whitespace → null; otherwise
  *  trimmed with internal whitespace collapsed, bounded to 80 chars. */
 export function parseSegment(raw: unknown): string | null {

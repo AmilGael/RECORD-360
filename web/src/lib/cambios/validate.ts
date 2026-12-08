@@ -16,6 +16,13 @@ export function parseChangeTitle(raw: unknown): string {
   return v;
 }
 
+export function parseChangeDescription(raw: unknown): string | null {
+  const v = String(raw ?? "").trim();
+  if (v === "") return null;
+  if (v.length > 5000) throw new UserError("descriptionTooLong");
+  return v;
+}
+
 /** Required reminder. ISO with an offset is taken as is; an offset-less
  *  datetime-local value (no-JS form post) is a wall time in APP_TIME_ZONE. */
 export function parseReminderDueAt(raw: unknown): Date {

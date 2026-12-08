@@ -61,6 +61,7 @@ export async function createDocument(_prev: DocResult | null, formData: FormData
     }
 
     const title = (String(formData.get("title") ?? "").trim()) || null;
+    if (title && title.length > 200) return { ok: false, error: await userText("titleTooLong") };
     const kind = parseDocumentKind(formData.get("kind"));
     const files = formData.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
     const prepared = await prepareAttachments(files, storage);
@@ -107,6 +108,7 @@ export async function registerDocument(_prev: DocResult | null, formData: FormDa
     }
 
     const title = (String(formData.get("title") ?? "").trim()) || null;
+    if (title && title.length > 200) return { ok: false, error: await userText("titleTooLong") };
     const kind = parseDocumentKind(formData.get("kind"));
     const key = String(formData.get("key") ?? "");
     const fileTypeRaw = String(formData.get("fileType") ?? "");

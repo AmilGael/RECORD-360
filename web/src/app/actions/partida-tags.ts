@@ -5,14 +5,21 @@ import { revalidatePath } from "next/cache";
 import { requireFreshSession } from "@/lib/auth/session";
 import { retryOnConflict } from "@/lib/registro/retry";
 import { formResult, type FormError } from "@/lib/errors/form-result";
+import { UserError } from "@/lib/errors/user-error";
+
+const TAG_MAX_LEN = 50;
 
 function parseTagList(raw: unknown) {
-  return [...new Set(
+  const tags = [...new Set(
     String(raw ?? "")
       .split(",")
       .map((x) => x.trim().replace(/\s+/g, " "))
       .filter(Boolean),
-  )].slice(0, 8);
+  )];
+  if (tags.some((tag) => tag.length > TAG_MAX_LEN)) {
+    throw new UserError("tagTooLong");
+  }
+  return tags.slice(0, 8);
 }
 
 export async function setPartidaTags(formData: FormData) {

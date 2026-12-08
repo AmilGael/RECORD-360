@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireFreshSession } from "@/lib/auth/session";
+import { writeAudit } from "@/lib/audit/log";
 import { UserError } from "@/lib/errors/user-error";
 import { formResult, type FormError } from "@/lib/errors/form-result";
 import { getDict } from "@/i18n/server";
@@ -45,10 +46,21 @@ export async function assignProjectUser(formData: FormData) {
     });
   }
 
-  await prisma.projectAssignment.upsert({
-    where: { projectId_userId: { projectId, userId } },
-    create: { projectId, userId, role },
-    update: { role },
+  await prisma.$transaction(async (tx) => {
+    await tx.projectAssignment.upsert({
+      where: { projectId_userId: { projectId, userId } },
+      create: { projectId, userId, role },
+      update: { role },
+    });
+    await writeAudit(tx, {
+      companyId: user.companyId,
+      actorId: user.id,
+      action: "project.assignment_added",
+      targetType: "Project",
+      targetId: projectId,
+      summary: `Usuario asignado a obra: ${assignee.name} (${role})`,
+      metadata: { userId, role },
+    });
   });
   revalidatePath(`/app/projects/${projectId}`);
   revalidatePath("/app");
@@ -63,11 +75,23 @@ export async function removeProjectAssignment(formData: FormData) {
   const assignmentId = String(formData.get("assignmentId"));
   const assignment = await prisma.projectAssignment.findFirst({
     where: { id: assignmentId, project: { companyId: user.companyId } },
-    select: { id: true, projectId: true },
+    select: { id: true, projectId: true, userId: true, role: true, user: { select: { name: true } } },
   });
   if (!assignment) throw new Error("Forbidden");
 
-  await prisma.projectAssignment.deleteMany({ where: { id: assignment.id } });
+  await prisma.$transaction(async (tx) => {
+    const res = await tx.projectAssignment.deleteMany({ where: { id: assignment.id } });
+    if (res.count === 0) return;
+    await writeAudit(tx, {
+      companyId: user.companyId,
+      actorId: user.id,
+      action: "project.assignment_removed",
+      targetType: "Project",
+      targetId: assignment.projectId,
+      summary: `Asignación eliminada de obra: ${assignment.user.name} (${assignment.role})`,
+      metadata: { userId: assignment.userId, role: assignment.role },
+    });
+  });
   revalidatePath(`/app/projects/${assignment.projectId}`);
   revalidatePath("/app");
 }

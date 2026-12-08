@@ -8,10 +8,11 @@ import { newAccessRequestEmail, accountActivationEmail } from "@/lib/email/templ
 import { rateLimit, clientIp } from "@/lib/auth/rate-limit";
 import { createActivationToken, activationUrl } from "@/lib/auth/tokens";
 import { requireSuperAdmin } from "@/lib/auth/operator";
-import { normalizeEmail } from "@/lib/auth/email";
+import { parseEmail } from "@/lib/auth/email";
 import { writeAudit } from "@/lib/audit/log";
 import { Prisma, Role } from "@prisma/client";
 import { userText } from "@/lib/errors/form-result";
+import { UserError } from "@/lib/errors/user-error";
 
 export type RequestAccessState = { status: "idle" | "sent" | "error"; message?: string };
 
@@ -24,6 +25,19 @@ function reviewUrl(): string | undefined {
   return base ? `${base.replace(/\/$/, "")}/app/operator/access-requests` : undefined;
 }
 
+function cleanSingleLine(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/\p{Cf}/gu, "")
+    .replace(/[\p{Cc}\s]+/gu, " ")
+    .trim();
+}
+
+function cleanMultiLine(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\p{Cf}]/gu, "")
+    .trim();
+}
+
 export async function requestAccess(_prev: RequestAccessState, formData: FormData): Promise<RequestAccessState> {
   const ip = clientIp(await headers());
   if (await rateLimit(`request:${ip}`, MAX_PER_IP, WINDOW_MS)) {
@@ -33,22 +47,47 @@ export async function requestAccess(_prev: RequestAccessState, formData: FormDat
   // Honeypot: real users never fill this hidden field.
   if (String(formData.get("company_site") ?? "").trim() !== "") return NEUTRAL;
 
-  const businessName = String(formData.get("business") ?? "").trim();
-  const contactName = String(formData.get("name") ?? "").trim();
-  const email = normalizeEmail(formData.get("email"));
-  const phone = String(formData.get("phone") ?? "").trim();
-  const website = String(formData.get("website") ?? "").trim() || null;
-  const message = String(formData.get("message") ?? "").trim() || null;
+  const businessName = cleanSingleLine(formData.get("business"));
+  const contactName = cleanSingleLine(formData.get("name"));
+  const rawEmail = String(formData.get("email") ?? "");
+  const phone = cleanSingleLine(formData.get("phone"));
+  const website = cleanSingleLine(formData.get("website")) || null;
+  const message = cleanMultiLine(formData.get("message")) || null;
 
-  if (!businessName || !contactName || !email || !phone) {
+  if (!businessName || !contactName || !rawEmail.trim() || !phone) {
     return { status: "error", message: await userText("accessFieldsRequired") };
+  }
+
+  if (businessName.length > 120) {
+    return { status: "error", message: await userText("businessNameTooLong") };
+  }
+  if (contactName.length > 120) {
+    return { status: "error", message: await userText("userNameTooLong") };
+  }
+  let email: string;
+  try {
+    email = parseEmail(rawEmail);
+  } catch (err) {
+    if (err instanceof UserError) {
+      return { status: "error", message: await userText(err.key) };
+    }
+    throw err;
+  }
+  if (phone.length > 30) {
+    return { status: "error", message: await userText("phoneTooLong") };
+  }
+  if (website && website.length > 200) {
+    return { status: "error", message: await userText("websiteTooLong") };
+  }
+  if (message && message.length > 2000) {
+    return { status: "error", message: await userText("messageTooLong") };
   }
 
   // Enumeration-safe: if the email already has an account or a pending request,
   // show the same neutral screen and create no duplicate.
   const [existingUser, existingRequest] = await Promise.all([
-    prisma.user.findUnique({ where: { email } }),
-    prisma.accessRequest.findFirst({ where: { email, status: "PENDING" } }),
+    prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } }),
+    prisma.accessRequest.findFirst({ where: { email, status: "PENDING" }, select: { id: true } }),
   ]);
   if (existingUser || existingRequest) return NEUTRAL;
 

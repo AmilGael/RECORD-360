@@ -51,6 +51,7 @@ export async function POST(request: Request) {
     if (existing) return Response.json({ id: existing.id, deduped: true }, { status: 200 });
 
     const text = (String(form.get("text") ?? "").trim()) || null;
+    if (text && text.length > 5000) throw new UserError("textTooLong");
     const category = parseCategory(form.get("category"));
     const { lat: gpsLat, lng: gpsLng } = parseOptionalGps(form.get("gpsLat"), form.get("gpsLng"));
 

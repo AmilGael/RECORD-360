@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 import { projectAccessWhere } from "@/lib/authz/projects";
 import { requireFreshSession } from "@/lib/auth/session";
 import { userText } from "@/lib/errors/form-result";
-import { toUserMessage } from "@/lib/errors/user-error";
+import { toUserMessage, UserError } from "@/lib/errors/user-error";
 import { getDict } from "@/i18n/server";
 
 export type LogResult = { ok: true } | { ok: false; error: string };
@@ -25,11 +25,20 @@ export async function logRegistro(_prev: LogResult | null, formData: FormData): 
     if (!partida) return { ok: false, error: await userText("unauthorized") };
 
     const text = (String(formData.get("text") ?? "").trim()) || null;
+    if (text && text.length > 5000) throw new UserError("textTooLong");
     const category = parseCategory(formData.get("category"));
     const { lat: gpsLat, lng: gpsLng } = parseOptionalGps(formData.get("gpsLat"), formData.get("gpsLng"));
+    const reminderDueAt = parseReminderDueAt(formData.get("reminderDueAt"));
 
     const photos = formData.getAll("photos").filter((f): f is File => f instanceof File);
+    const hasPhotos = photos.some((f) => f.size > 0);
+    if (!text && !hasPhotos && !category && !reminderDueAt) {
+      throw new UserError("registroEmpty");
+    }
     const attachments = await prepareAttachments(photos, storage);
+    if (!text && attachments.length === 0 && !category && !reminderDueAt) {
+      throw new UserError("registroEmpty");
+    }
 
     const locationLabel = parseLocation(formData.get("location"));
     let locationId: string | null = null;
@@ -54,7 +63,6 @@ export async function logRegistro(_prev: LogResult | null, formData: FormData): 
       const replied = await prisma.registro.findFirst({ where: { id: replyToId, partidaId }, select: { id: true } });
       if (!replied) return { ok: false, error: await userText("replyTarget") };
     }
-    const reminderDueAt = parseReminderDueAt(formData.get("reminderDueAt"));
 
     await appendRegistro({ partidaId, authorId, category, text, progressPct: null, gpsLat, gpsLng, locationId, attachments, correctionOfId, replyToId, reminderDueAt });
     revalidatePath(`/app/projects/${partida.projectId}`);

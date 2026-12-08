@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit/log";
 import { revalidatePath } from "next/cache";
 import { NotificationSeverity, Role } from "@prisma/client";
-import { parseChangeTitle, parseReminderDueAt, parseResolutionNote, parseRequestGps, parseRequestKind, parseRequestSeverity } from "@/lib/cambios/validate";
+import { parseChangeDescription, parseChangeTitle, parseReminderDueAt, parseResolutionNote, parseRequestGps, parseRequestKind, parseRequestSeverity } from "@/lib/cambios/validate";
 import { computeChangeSeal } from "@/lib/cambios/seal";
 import { prepareAttachments } from "@/lib/registro/upload";
 import { storage } from "@/lib/storage";
@@ -45,7 +45,7 @@ export async function createChangeRequest(_prev: CreateChangeRequestState, formD
     const kind = parseRequestKind(formData.get("kind"));
     const severity = parseRequestSeverity(formData.get("severity"));
     const title = parseChangeTitle(formData.get("title"));
-    const description = (String(formData.get("description") ?? "").trim()) || null;
+    const description = parseChangeDescription(formData.get("description"));
     const reminderDueAt = parseReminderDueAt(formData.get("reminderDueAt"));
     const { lat: gpsLat, lng: gpsLng } = parseRequestGps(formData.get("gpsLat"), formData.get("gpsLng"));
 

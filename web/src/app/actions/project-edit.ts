@@ -1,7 +1,7 @@
 "use server";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit/log";
-import { parseSegment } from "@/lib/registro/validate";
+import { parseEntityName, parseSegment } from "@/lib/registro/validate";
 import { Prisma, Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireProjectStructureAccess, projectAccessWhere } from "@/lib/authz/projects";
@@ -24,17 +24,10 @@ async function requireManager() {
   return user;
 }
 
-function parseName(raw: FormDataEntryValue | null, kind: "project" | "partida", max = 120) {
-  const value = String(raw ?? "").trim().replace(/\s+/g, " ");
-  if (!value) throw new UserError(kind === "project" ? "projectNameRequired" : "partidaNameRequired");
-  if (value.length > max) throw new UserError(kind === "project" ? "projectNameTooLong" : "partidaNameTooLong");
-  return value;
-}
-
 export async function renameProject(formData: FormData) {
   const user = await requireManager();
   const projectId = String(formData.get("projectId"));
-  const name = parseName(formData.get("name"), "project");
+  const name = parseEntityName(formData.get("name"), "project");
 
   const project = await prisma.project.findFirst({
     where: { id: projectId, companyId: user.companyId },
@@ -108,7 +101,7 @@ export async function renameSegment(formData: FormData) {
 export async function renamePartida(formData: FormData) {
   const user = await requireSession();
   const partidaId = String(formData.get("partidaId"));
-  const name = parseName(formData.get("name"), "partida");
+  const name = parseEntityName(formData.get("name"), "partida");
 
   const partida = await prisma.partida.findFirst({
     where: { id: partidaId, deletedAt: null, project: projectAccessWhere(user) },
