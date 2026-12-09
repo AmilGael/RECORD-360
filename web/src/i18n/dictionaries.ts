@@ -190,6 +190,7 @@ export const dictionaries = {
       password: "Contraseña",
       submit: "Entrar",
       error: "Credenciales inválidas. Inténtalo de nuevo.",
+      serviceError: "El servicio no está disponible en este momento. Inténtalo de nuevo en unos minutos.",
       locked: "Demasiados intentos. Espera 15 minutos o restablece tu contraseña.",
       back: "Volver al inicio",
       activated: "Cuenta activada. Inicia sesión.",
@@ -593,7 +594,7 @@ export const dictionaries = {
       },
     },
     offlineCapture: { queuedOne: "{count} registro sin sincronizar", queuedMany: "{count} registros sin sincronizar",
-      syncNow: "Sincronizar ahora", removeUnsupported: "Quitar archivos incompatibles", pendingOne: "Guardado en el teléfono",
+      syncNow: "Sincronizar ahora", removeUnsupported: "Quitar archivos incompatibles", sendWithoutReminder: "Enviar sin recordatorio", pendingOne: "Guardado en el teléfono",
       retryScheduled: "Se volverá a intentar automáticamente.", discardTitle: "¿Descartar registro?", discardBody: "Se quitará de este teléfono y quedará sin sincronizar.", syncing: "Sincronizando…", retry: "Reintentar", discard: "Descartar", capturado: "Capturado", sellado: "Sellado", errorTitle: "No se pudo sincronizar", blockedTitle: "Sesión expirada. Se sincronizará al iniciar sesión.", errorSessionExpired: "Sesión expirada. Inicia sesión y se enviará automáticamente.", errorForbidden: "Sin acceso a esta obra.", errorGeneric: "No se pudo registrar.", errorReminderInvalid: "Recordatorio inválido.", errorReminderFuture: "El recordatorio debe ser una fecha futura.", errorLocationTooLong: "La ubicación es demasiado larga (máx. 200 caracteres).", errorCategoryInvalid: "Categoría inválida.", errorFileType: "Tipo de archivo no permitido. Usa imagen, PDF, video o audio.", errorFileTooBig: "Archivo demasiado grande.", errorFileTooMany: "Demasiados archivos (máx. 10).", errorFileTotal: "El tamaño total de los archivos supera el límite permitido.", errorFileSave: "No se pudo guardar el archivo. Inténtalo de nuevo.", errorCorrectionTarget: "Destino de corrección inválido.", errorReplyTarget: "Destino de respuesta inválido.", errorCapturedAt: "Fecha de captura inválida.", errorGpsInvalid: "Coordenadas GPS inválidas." },
     record: { synced: "Sincronizado", sealed: "Sellado", sealedNoLocation: "Sellado sin ubicación", sealImmutable: "Sello inalterable", sealWord: "Sello", by: "por", document: "Ver documento", categoryFallback: "REGISTRO", replyFallback: "Registro", correctingNotice: "Corrigiendo", replyNotice: "Respondiendo a", cancelLabel: "Cancelar", correct: "Corregir", reply: "Responder" },
     operator: {
@@ -1228,6 +1229,7 @@ export const dictionaries = {
       password: "Password",
       submit: "Enter",
       error: "Invalid credentials. Please try again.",
+      serviceError: "The service is temporarily unavailable. Please try again in a few minutes.",
       locked: "Too many attempts. Wait 15 minutes or reset your password.",
       back: "Back to home",
       activated: "Account activated. Please sign in.",
@@ -1630,7 +1632,7 @@ export const dictionaries = {
       },
     },
     offlineCapture: { queuedOne: "{count} unsynced entry", queuedMany: "{count} unsynced entries",
-      syncNow: "Sync now", removeUnsupported: "Remove unsupported files", pendingOne: "Saved on this phone",
+      syncNow: "Sync now", removeUnsupported: "Remove unsupported files", sendWithoutReminder: "Send without reminder", pendingOne: "Saved on this phone",
       retryScheduled: "Sync will retry automatically.", discardTitle: "Discard entry?", discardBody: "The entry will be removed from this phone and will remain unsynced.", syncing: "Syncing…", retry: "Retry", discard: "Discard", capturado: "Captured", sellado: "Sealed", errorTitle: "Could not sync", blockedTitle: "Session expired. Sync will resume when you sign in.", errorSessionExpired: "Session expired. Log in and it will be sent automatically.", errorForbidden: "No access to this site.", errorGeneric: "Couldn't log the entry.", errorReminderInvalid: "The reminder isn't a valid date.", errorReminderFuture: "The reminder has to be a future date.", errorLocationTooLong: "The location is too long (max. 200 characters).", errorCategoryInvalid: "That category isn't valid.", errorFileType: "That file type isn't allowed. Use an image, PDF, video or audio.", errorFileTooBig: "The file is too large.", errorFileTooMany: "Too many files (max. 10).", errorFileTotal: "The files together are over the limit.", errorFileSave: "Couldn't save the file. Please try again.", errorCorrectionTarget: "That correction target isn't valid.", errorReplyTarget: "That reply target isn't valid.", errorCapturedAt: "The capture date isn't valid.", errorGpsInvalid: "Those GPS coordinates aren't valid." },
     record: { synced: "Synced", sealed: "Sealed", sealedNoLocation: "Sealed without location", sealImmutable: "Immutable seal", sealWord: "Seal", by: "by", document: "View document", categoryFallback: "ENTRY", replyFallback: "Entry", correctingNotice: "Correcting", replyNotice: "Replying to", cancelLabel: "Cancel", correct: "Correct", reply: "Reply" },
     operator: {
