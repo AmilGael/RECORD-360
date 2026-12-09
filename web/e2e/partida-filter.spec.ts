@@ -182,6 +182,28 @@ for (const lang of langs) {
     await expect(page.locator("button.partida-card-btn").first()).toBeVisible();
   });
 
+  test(`Limpiar shows only when a filter is active and keeps the current bloque (${lang})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await setLang(page, lang);
+    await loginAs(page, "admin");
+    await openObra(page);
+    await openCocina(page);
+    const blockId = new URL(page.url()).searchParams.get("block");
+    const clearLink = page.locator("form.tree-filter").getByRole("link", { name: t.project.clear, exact: true });
+
+    await expect(clearLink).toHaveCount(0);
+
+    const box = page.getByPlaceholder(t.project.searchPartidas);
+    await box.fill("Gab");
+    await expect(clearLink).toBeVisible();
+
+    await clearLink.click();
+    await expect(box).toHaveValue("");
+    await expect(clearLink).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get("block")).toBe(blockId);
+    expect(new URL(page.url()).searchParams.has("q")).toBe(false);
+  });
+
   test(`bloque with no partidas shows its empty label (${lang})`, async ({ page }) => {
     await setLang(page, lang);
     await loginAs(page, "admin");

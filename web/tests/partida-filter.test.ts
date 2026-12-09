@@ -28,25 +28,28 @@ describe("filterPartidaGroups", () => {
     expect(out.ungrouped).toHaveLength(0);
   });
 
-  it("filters by bloque", () => {
+  it("filters by bloque without treating bloque selection as an active filter", () => {
     const out = filterPartidaGroups(segments, ungrouped, { segmentId: "b" });
     expect(out.total).toBe(1);
     expect(out.segments).toHaveLength(1);
     expect(out.segments[0].id).toBe("b");
     expect(out.ungrouped).toHaveLength(0);
+    expect(out.hasFilters).toBe(false);
   });
 
-  it("filters to ungrouped partidas only", () => {
+  it("filters to ungrouped partidas only without marking hasFilters", () => {
     const out = filterPartidaGroups(segments, ungrouped, { segmentId: UNGROUPED_FILTER });
     expect(out.total).toBe(1);
     expect(out.segments).toHaveLength(0);
     expect(out.ungrouped[0].id).toBe("p4");
+    expect(out.hasFilters).toBe(false);
   });
 
-  it("combines bloque and name filters", () => {
+  it("combines bloque and name filters and marks hasFilters", () => {
     const out = filterPartidaGroups(segments, ungrouped, { segmentId: "a", query: "mampo" });
     expect(out.total).toBe(1);
     expect(out.segments[0].partidas[0].id).toBe("p2");
+    expect(out.hasFilters).toBe(true);
   });
 
   it("date-only created filters cover whole Santo Domingo days", () => {

@@ -142,8 +142,7 @@ export default async function ProjectPage({
     : { segments: [], ungrouped: [], total: 0, hasFilters: false };
 
   // Partidas in the workspace's bloque before any filter: tells "this bloque has
-  // none yet" apart from "nothing matches". `block` itself counts as a filter in
-  // filterPartidaGroups, so hasFilters cannot.
+  // none yet" apart from "nothing matches".
   const scopeTotal = blockParam === UNGROUPED_FILTER
     ? project.partidas.length
     : project.segments.find((s) => s.id === blockParam)?.partidas.length ?? 0;

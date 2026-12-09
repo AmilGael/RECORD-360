@@ -89,6 +89,38 @@ describe("a new block with no partidas", () => {
     }));
     expect(html).toContain("Muros");
     expect(html).not.toContain("VENCIDO-MARCA");
+    expect(html).not.toContain(P.clear);
+  });
+
+  it("shows Limpiar only when a filter is active and preserves the current bloque", async () => {
+    const { ProjectFileTree } = await import("@/components/project-file-tree");
+    const P = t.project;
+    const renderTree = (q: string, hasFacet = false) => renderToStaticMarkup(createElement(ProjectFileTree, {
+      projectId: "p1",
+      segments: [{ id: "s1", name: "Sala", partidas: [{ id: "p", name: "Muros", progressPct: 10, recordCount: 1 }] }],
+      ungrouped: [],
+      isAdmin: false,
+      filters: { q, block: "s1", tags: [], progressMin: hasFacet ? 10 : null, progressMax: null, openCambios: false, createdFrom: null, createdTo: null, total: 1, hasFilters: hasFacet, scopeTotal: 1 },
+      facets: { tagCounts: [], selected: { tags: [], progressMin: hasFacet ? 10 : null, progressMax: null, openCambios: false, createdFrom: "", createdTo: "" }, hasActive: hasFacet },
+      activeBlock: { id: "s1", name: "Sala", closedAt: null },
+      lang: "es",
+      nowMs: Date.parse("2020-01-01T15:00:00Z"),
+      onSelect: () => {},
+      t: {
+        ...P, noResults: P.noResults, blockClosedNoCreate: t.lifecycle.blockClosedNoCreate,
+        concluded: t.lifecycle.concluded, close: P.panelClose, statusNotStarted: "", statusInProgress: "",
+        facetCreatedFrom: "Desde", facetCreatedTo: "Hasta", optional: t.common.optional,
+        dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
+      },
+    }));
+
+    expect(renderTree("")).not.toContain(`>${P.clear}<`);
+    const withQuery = renderTree("Muros");
+    expect(withQuery).toContain(`>${P.clear}<`);
+    expect(withQuery).toContain('href="/app/projects/p1?block=s1"');
+    const withFacet = renderTree("", true);
+    expect(withFacet).toContain(`>${P.clear}<`);
+    expect(withFacet).toContain('href="/app/projects/p1?block=s1"');
   });
 });
 

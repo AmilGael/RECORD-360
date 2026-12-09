@@ -157,7 +157,7 @@ export function filterPartidaGroups<TSegment extends SegmentGroup<PartidaLike>, 
     : [];
   const filteredUngrouped = includeUngrouped ? filterPartidas(ungrouped) : [];
   const hasFilters = Boolean(
-    segmentId || tags.length || filters.progressMin != null || filters.progressMax != null ||
+    tags.length || filters.progressMin != null || filters.progressMax != null ||
     filters.openCambios || filters.createdFrom || filters.createdTo,
   );
 
