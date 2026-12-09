@@ -73,12 +73,15 @@ export function ProjectFileTree({
   // The last q this box wrote to the URL. A refresh echoes it (or an older one)
   // back as filters.q; neither may overwrite what is being typed.
   const lastWritten = useRef(filters.q);
+  const prevBlock = useRef(filters.block);
   useEffect(() => {
+    const blockChanged = prevBlock.current !== filters.block;
+    prevBlock.current = filters.block;
     const inUrl = new URL(window.location.href).searchParams.get("q") ?? "";
-    if (!shouldAdoptUrlQuery(filters.q, lastWritten.current, inUrl)) return;
+    if (!shouldAdoptUrlQuery(filters.q, lastWritten.current, inUrl, blockChanged)) return;
     lastWritten.current = filters.q;
     setQ(filters.q);
-  }, [filters.q]);
+  }, [filters.q, filters.block]);
 
   const named = useMemo(
     () => applyPartidaNameFilter(segments, ungrouped, q, filters.hasFilters),

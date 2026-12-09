@@ -172,6 +172,51 @@ describe("PartidaPanelView edit chrome", () => {
     expect(render(true)).toContain('id="panel-progress-p1"');
   });
 
+  it("keys the progress input by restored progressPct so reopening does not stay stuck at 99", () => {
+    const findInput = (node: ReactNode): { key: string | null; defaultValue: unknown } | null => {
+      if (!node || typeof node !== "object") return null;
+      if (Array.isArray(node)) {
+        for (const child of node) {
+          const found = findInput(child);
+          if (found) return found;
+        }
+        return null;
+      }
+      if ("type" in node && "props" in node) {
+        const el = node as { type: unknown; key: string | null; props: Record<string, unknown> };
+        if (el.type === "input" && el.props.id === "panel-progress-p1") {
+          return { key: el.key, defaultValue: el.props.defaultValue };
+        }
+        return findInput(el.props.children as ReactNode);
+      }
+      return null;
+    };
+    const make = (progressPct: number) => PartidaPanelView({
+      shell: { ...shell, progressPct, completedAt: null },
+      preview: { ...preview, progressPct, completedAt: null, canEdit: true },
+      canEdit: true,
+      lang: "es",
+      t: panelT(),
+      formError: null,
+      busy: false,
+      offline: false,
+      segments: [{ id: "s1", name: "Cocina" }],
+      onProgress: noop,
+      onConclude: noop,
+      onReopen: noop,
+      onRename: noop,
+      onMove: noop,
+      onTags: noop,
+      onDueDate: noop,
+    });
+
+    const optimistic = findInput(make(100));
+    const restored = findInput(make(40));
+    expect(optimistic).toEqual({ key: "progress-p1-99", defaultValue: 99 });
+    expect(restored).toEqual({ key: "progress-p1-40", defaultValue: 40 });
+    expect(restored?.key).not.toBe(optimistic?.key);
+  });
+
   it("shows the concluded state and date, and no progress input, for a concluded partida", () => {
     const html = render(true, { completedAt: "2026-10-01T12:00:00.000Z" });
     expect(html).toContain("Concluida · 100%");

@@ -4,8 +4,8 @@ import { createSheetHistory } from "@/lib/ui/sheet-history";
 // A browser history in miniature: pushState adds an entry, back() is
 // asynchronous (it lands on `settle()`), and a traversal fires popstate.
 
-function fakeWindow() {
-  const entries: Array<{ sheet?: boolean } | null> = [null];
+function fakeWindow(initialUrl = "https://example.test/app/projects/1?block=b1") {
+  const entries: Array<{ state: { sheet?: boolean } | null; url: string }> = [{ state: null, url: initialUrl }];
   let index = 0;
   let pendingBacks = 0;
   const listeners = new Set<() => void>();
@@ -13,12 +13,17 @@ function fakeWindow() {
   const win = {
     history: {
       get state() {
-        return entries[index];
+        return entries[index].state;
       },
-      pushState(state: unknown) {
+      pushState(state: unknown, _unused = "", url?: string | URL | null) {
+        const nextUrl = url != null ? String(url) : entries[index].url;
         entries.splice(index + 1);
-        entries.push(state as { sheet?: boolean });
+        entries.push({ state: state as { sheet?: boolean }, url: nextUrl });
         index++;
+      },
+      replaceState(state: unknown, _unused = "", url?: string | URL | null) {
+        const nextUrl = url != null ? String(url) : entries[index].url;
+        entries[index] = { state: state as { sheet?: boolean } | null, url: nextUrl };
       },
       back() {
         pendingBacks++;
@@ -51,6 +56,12 @@ function fakeWindow() {
     },
     get length() {
       return entries.length;
+    },
+    get url() {
+      return entries[index].url;
+    },
+    get entries() {
+      return entries.map((e) => ({ ...e }));
     },
     get listeners() {
       return listeners.size;
@@ -182,5 +193,92 @@ describe("createSheetHistory", () => {
     sheet.push();
     expect(h.length).toBe(2);
     expect(h.win.history.state).toEqual({ sheet: true });
+  });
+
+  it("(i) beforePush strips ?p= from the underlying entry so release() never reopens the sheet", () => {
+    const h = fakeWindow("https://example.test/app/projects/1?block=b1&p=part1");
+    let reopened: string | null = null;
+    // Simulates PartidaWorkspace's popstate listener registered before Sheet's.
+    h.win.addEventListener("popstate", () => {
+      const p = new URL(h.url).searchParams.get("p");
+      if (p) reopened = p;
+    });
+    const onPop = vi.fn();
+    const beforePush = () => {
+      const current = new URL(h.url);
+      if (!current.searchParams.has("p")) return;
+      const base = new URL(current.href);
+      base.searchParams.delete("p");
+      h.win.history.replaceState(h.win.history.state, "", base.href);
+      return current.href;
+    };
+    const sheet = createSheetHistory(h.win, onPop, beforePush);
+    sheet.push();
+    expect(h.length).toBe(2);
+    expect(new URL(h.entries[0].url).searchParams.has("p")).toBe(false);
+    expect(new URL(h.entries[1].url).searchParams.get("p")).toBe("part1");
+    expect(h.win.history.state).toEqual({ sheet: true });
+
+    // Escape / close button / backdrop closes and pops back to entry 0.
+    sheet.release();
+    vi.runAllTimers();
+    h.settle();
+    expect(h.index).toBe(0);
+    expect(new URL(h.url).searchParams.has("p")).toBe(false);
+    expect(new URL(h.url).searchParams.get("block")).toBe("b1");
+    expect(reopened).toBeNull();
+    expect(onPop).not.toHaveBeenCalled();
+  });
+
+  it("(j) user Back from a deep-linked sheet lands on the cleaned entry without ?p=", () => {
+    const h = fakeWindow("https://example.test/app/projects/1?block=b1&p=part1");
+    const onPop = vi.fn();
+    const beforePush = () => {
+      const current = new URL(h.url);
+      const base = new URL(current.href);
+      base.searchParams.delete("p");
+      h.win.history.replaceState(h.win.history.state, "", base.href);
+      return current.href;
+    };
+    const sheet = createSheetHistory(h.win, onPop, beforePush);
+    sheet.push();
+    h.userBack();
+    expect(onPop).toHaveBeenCalledTimes(1);
+    expect(new URL(h.url).searchParams.has("p")).toBe(false);
+    sheet.release();
+    vi.runAllTimers();
+    h.settle();
+    expect(h.index).toBe(0);
+  });
+
+  it("(k) adopting an existing sheet entry does not invoke beforePush", () => {
+    const h = fakeWindow("https://example.test/app/projects/1?block=b1");
+    h.win.history.pushState({ sheet: true }, "", "https://example.test/app/projects/1?block=b1&p=part1");
+    const beforePush = vi.fn();
+    const sheet = createSheetHistory(h.win, vi.fn(), beforePush);
+    sheet.push();
+    expect(beforePush).not.toHaveBeenCalled();
+    expect(h.length).toBe(2);
+  });
+
+  it("(l) StrictMode push-release-push runs beforePush only once", () => {
+    const h = fakeWindow("https://example.test/app/projects/1?block=b1&p=part1");
+    const beforePush = vi.fn(() => {
+      const current = new URL(h.url);
+      const base = new URL(current.href);
+      base.searchParams.delete("p");
+      h.win.history.replaceState(h.win.history.state, "", base.href);
+      return current.href;
+    });
+    const sheet = createSheetHistory(h.win, vi.fn(), beforePush);
+    sheet.push();
+    sheet.release();
+    sheet.push();
+    vi.runAllTimers();
+    h.settle();
+    expect(beforePush).toHaveBeenCalledTimes(1);
+    expect(h.length).toBe(2);
+    expect(new URL(h.entries[0].url).searchParams.has("p")).toBe(false);
+    expect(new URL(h.entries[1].url).searchParams.get("p")).toBe("part1");
   });
 });

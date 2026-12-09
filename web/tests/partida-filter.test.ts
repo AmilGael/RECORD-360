@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPartidaNameFilter, filterPartidaGroups, partidaNameMatches, shouldAdoptUrlQuery, UNGROUPED_FILTER } from "@/lib/project/partida-filter";
+import { applyPartidaNameFilter, filterPartidaGroups, partidaFilterSubmit, partidaNameMatches, shouldAdoptUrlQuery, UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 import { projectProgress } from "@/lib/project/progress";
 import { parseDayBound } from "@/lib/time/zone";
 
@@ -28,25 +28,28 @@ describe("filterPartidaGroups", () => {
     expect(out.ungrouped).toHaveLength(0);
   });
 
-  it("filters by bloque", () => {
+  it("filters by bloque without treating bloque selection as an active filter", () => {
     const out = filterPartidaGroups(segments, ungrouped, { segmentId: "b" });
     expect(out.total).toBe(1);
     expect(out.segments).toHaveLength(1);
     expect(out.segments[0].id).toBe("b");
     expect(out.ungrouped).toHaveLength(0);
+    expect(out.hasFilters).toBe(false);
   });
 
-  it("filters to ungrouped partidas only", () => {
+  it("filters to ungrouped partidas only without marking hasFilters", () => {
     const out = filterPartidaGroups(segments, ungrouped, { segmentId: UNGROUPED_FILTER });
     expect(out.total).toBe(1);
     expect(out.segments).toHaveLength(0);
     expect(out.ungrouped[0].id).toBe("p4");
+    expect(out.hasFilters).toBe(false);
   });
 
-  it("combines bloque and name filters", () => {
+  it("combines bloque and name filters and marks hasFilters", () => {
     const out = filterPartidaGroups(segments, ungrouped, { segmentId: "a", query: "mampo" });
     expect(out.total).toBe(1);
     expect(out.segments[0].partidas[0].id).toBe("p2");
+    expect(out.hasFilters).toBe(true);
   });
 
   it("date-only created filters cover whole Santo Domingo days", () => {
@@ -226,5 +229,70 @@ describe("shouldAdoptUrlQuery", () => {
   });
   it("does nothing on the first render", () => {
     expect(shouldAdoptUrlQuery("losa", "losa", "losa")).toBe(false);
+  });
+  it("always adopts the server query when the bloque changes", () => {
+    expect(shouldAdoptUrlQuery("", "", "", true)).toBe(true);
+    expect(shouldAdoptUrlQuery("", "Gab", "Gab", true)).toBe(true);
+    expect(shouldAdoptUrlQuery("muro", "muro", "muro", true)).toBe(true);
+  });
+});
+
+describe("partidaFilterSubmit", () => {
+  const emptySelected = {
+    tags: [],
+    progressMin: null,
+    progressMax: null,
+    openCambios: false,
+    createdFrom: "",
+    createdTo: "",
+  };
+
+  it("drops empty facet params and marks facetsChanged false when only q is submitted", () => {
+    const fd = new FormData();
+    fd.set("block", "b1");
+    fd.set("q", "  Gab  ");
+    fd.set("pmin", "");
+    fd.set("pmax", "");
+    fd.set("ffrom", "");
+    fd.set("fto", "");
+
+    const out = partidaFilterSubmit(fd, emptySelected);
+    expect(out.facetsChanged).toBe(false);
+    expect(out.q).toBe("Gab");
+    expect(out.params).toEqual({ block: "b1", q: "Gab" });
+  });
+
+  it("keeps only non-empty params and flags facetsChanged when facets change", () => {
+    const fd = new FormData();
+    fd.set("block", "b1");
+    fd.set("q", "Gab");
+    fd.append("tags", "Electricidad");
+    fd.set("pmin", "20");
+    fd.set("pmax", "");
+    fd.set("cambios", "open");
+    fd.set("ffrom", "2026-11-02");
+    fd.set("fto", "");
+
+    const out = partidaFilterSubmit(fd, emptySelected);
+    expect(out.facetsChanged).toBe(true);
+    expect(out.params).toEqual({
+      block: "b1",
+      q: "Gab",
+      tags: ["Electricidad"],
+      pmin: "20",
+      cambios: "open",
+      ffrom: "2026-11-02",
+    });
+  });
+
+  it("flags facetsChanged when a previously active facet is cleared", () => {
+    const fd = new FormData();
+    fd.set("block", "b1");
+    fd.set("q", "");
+    fd.set("pmin", "");
+
+    const out = partidaFilterSubmit(fd, { ...emptySelected, progressMin: 10 });
+    expect(out.facetsChanged).toBe(true);
+    expect(out.params).toEqual({ block: "b1" });
   });
 });
