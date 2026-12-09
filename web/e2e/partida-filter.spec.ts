@@ -115,6 +115,54 @@ for (const lang of langs) {
     expect(new URL(page.url()).searchParams.get("p")).toBeTruthy();
   });
 
+  test(`pressing Enter in the name filter updates the URL on the client without reload or empty params (${lang})`, async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await setLang(page, lang);
+    await loginAs(page, "admin");
+    await openObra(page);
+    const obraPath = new URL(page.url()).pathname;
+    await openCocina(page);
+    await mark(page);
+
+    let documents = 0;
+    const onDocument = (req: Request) => {
+      if (req.resourceType() === "document") documents += 1;
+    };
+    page.on("request", onDocument);
+
+    const box = page.getByPlaceholder(t.project.searchPartidas);
+    await box.fill("Gab");
+    await box.press("Enter");
+    await expect(page).toHaveURL(/[?&]q=Gab/);
+    expect(documents, "Enter does not trigger a full document reload").toBe(0);
+    expect(await marker(page), "page instance survives Enter").toBe(1);
+    const afterEnter = new URL(page.url());
+    expect(afterEnter.searchParams.has("pmin")).toBe(false);
+    expect(afterEnter.searchParams.has("pmax")).toBe(false);
+    expect(afterEnter.searchParams.has("ffrom")).toBe(false);
+    expect(afterEnter.searchParams.has("fto")).toBe(false);
+
+    // Offline, pressing Enter stays on the workspace instead of hitting the offline page.
+    await context.setOffline(true);
+    try {
+      await box.fill("Plom");
+      await box.press("Enter");
+      await expect(page).toHaveURL(/[?&]q=Plom/);
+      expect(await marker(page), "offline Enter stays in-app").toBe(1);
+      await expect(page.getByRole("button", { name: startsWith(HIDDEN_PANEL) })).toBeVisible();
+    } finally {
+      await context.setOffline(false);
+    }
+
+    page.off("request", onDocument);
+
+    // Volver still returns to the obra overview.
+    const filtered = page.url();
+    await page.getByRole("button", { name: t.nav.backAria }).click();
+    await page.waitForURL((url) => url.toString() !== filtered);
+    expect(new URL(page.url()).pathname).toBe(obraPath);
+  });
+
   test(`switching bloque resets the name filter instead of showing no results (${lang})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await setLang(page, lang);

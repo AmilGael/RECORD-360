@@ -1,11 +1,15 @@
 "use client";
+import type { FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Lang } from "@/i18n/dictionaries";
 import { LocaleDateInput } from "@/components/locale-date-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Filter, Search, X } from "@/components/icons";
+import { partidaFilterSubmit } from "@/lib/project/partida-filter";
 import { projectTabHref } from "@/lib/project/tabs";
+import { replaceUrlPreservingState } from "@/lib/ui/replace-url";
 
 export type PartidaFilterBarT = {
   searchPartidas: string; filter: string; clear: string; optional: string;
@@ -41,6 +45,7 @@ export function PartidaFilterBar({
   lang: Lang;
   t: PartidaFilterBarT;
 }) {
+  const router = useRouter();
   const activeFacetCount =
     facets.selected.tags.length +
     (facets.selected.progressMin != null ? 1 : 0) +
@@ -49,8 +54,27 @@ export function PartidaFilterBar({
     (facets.selected.createdFrom ? 1 : 0) +
     (facets.selected.createdTo ? 1 : 0);
 
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const { q: nextQ, params, facetsChanged } = partidaFilterSubmit(
+      new FormData(e.currentTarget),
+      facets.selected,
+    );
+    if (!facetsChanged) {
+      const url = new URL(window.location.href);
+      const current = url.searchParams.get("q") ?? "";
+      if (nextQ !== current) {
+        if (nextQ) url.searchParams.set("q", nextQ);
+        else url.searchParams.delete("q");
+        replaceUrlPreservingState(url);
+      }
+      return;
+    }
+    router.push(projectTabHref(projectId, "partidas", params));
+  }
+
   return (
-    <form action={projectTabHref(projectId, "partidas")} className="tree-filter partida-filter-bar grid gap-3">
+    <form action={projectTabHref(projectId, "partidas")} onSubmit={handleSubmit} className="tree-filter partida-filter-bar grid gap-3">
       <div className="form-group m-0">
         <label className="form-label" htmlFor={`partida-q-${projectId}`}>{t.searchPartidas}</label>
         <div className="search-wrap m-0">

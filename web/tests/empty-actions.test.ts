@@ -6,6 +6,7 @@ import { dictionaries } from "@/i18n/dictionaries";
 // R-17: an empty state explains itself and offers one action that goes
 // somewhere other than the page it is on.
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/app/actions/admin", () => ({}));
 vi.mock("@/app/actions/lifecycle", () => ({}));
 vi.mock("@/components/project-edit-controls", () => ({ RenameSegmentForm: () => null }));
