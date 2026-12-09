@@ -121,3 +121,19 @@ export function applyReadOverlay(
   }
   return next;
 }
+
+/**
+ * When optimistic clearing empties the visible page (> 1) while the section
+ * still has items on earlier pages, returns the last page that still has items
+ * so the board can land there instead of showing an empty-state dead end.
+ */
+export function emptyPageTarget(
+  loadedPage: number,
+  total: number,
+  pageSize: number,
+  visibleCount: number,
+): number | null {
+  if (visibleCount > 0 || total <= 0 || loadedPage <= 1) return null;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  return Math.min(loadedPage - 1, totalPages);
+}

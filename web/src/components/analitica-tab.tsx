@@ -132,6 +132,14 @@ function PartidaList({ partidas, t }: { partidas: PRow[]; t: AnaliticaT }) {
   );
 }
 
+export function formatPhotoCoverage(
+  share: { total: number; pct: number } | undefined,
+  emptyLabel: string,
+): string {
+  if (!share || share.total === 0) return emptyLabel;
+  return `${share.pct}%`;
+}
+
 function BloquePlate({
   index,
   href,
@@ -153,7 +161,7 @@ function BloquePlate({
   partidas: PRow[];
   status: { notStarted: number; inProgress: number; concluded: number };
   lastAt: Date | null;
-  photoPct: number;
+  photoPct: number | null;
   t: AnaliticaT;
   lang: Lang;
 }) {
@@ -181,7 +189,11 @@ function BloquePlate({
             <span className="sep">·</span>
             <span className="progress-label tabular">{progress}%</span>
             <span className="sep">·</span>
-            <span>{t.photoCoverage} {photoPct}%</span>
+            <span>
+              {photoPct === null
+                ? `${t.photoCoverage}: ${t.photoNoEntries}`
+                : `${t.photoCoverage} ${photoPct}%`}
+            </span>
           </div>
         </div>
 
@@ -303,7 +315,7 @@ export function AnaliticaTab({
           <span>{t.last7Days}</span>
         </div>
         <div className="analitica-card">
-          <strong>{general.photoPct}%</strong>
+          <strong>{formatPhotoCoverage(analytics.photo.overall, t.photoNoEntries)}</strong>
           <span>{t.photoCoverage}</span>
         </div>
       </div>
@@ -346,6 +358,7 @@ export function AnaliticaTab({
             person: t.person,
             count: t.count,
             unnamed: t.unnamed,
+            others: t.others,
           }}
         />
       </div>
@@ -370,26 +383,29 @@ export function AnaliticaTab({
               partidas={b.partidas}
               status={status}
               lastAt={last}
-              photoPct={photo?.pct ?? 0}
+              photoPct={photo && photo.total > 0 ? photo.pct : null}
               t={t}
               lang={lang}
             />
           );
         })}
-        {ungrouped.length > 0 && (
-          <BloquePlate
-            index={bloques.length + 1}
-            name={t.ungrouped}
-            progress={projectProgress(ungrouped)}
-            closed={false}
-            partidas={ungrouped}
-            status={bySegment(analytics.status, null) ?? { notStarted: 0, inProgress: 0, concluded: 0 }}
-            lastAt={bySegment(analytics.lastActivity, null)?.lastAt ?? null}
-            photoPct={bySegment(analytics.photo.byBloque, null)?.pct ?? 0}
-            t={t}
-            lang={lang}
-          />
-        )}
+        {ungrouped.length > 0 && (() => {
+          const ungroupedPhoto = bySegment(analytics.photo.byBloque, null);
+          return (
+            <BloquePlate
+              index={bloques.length + 1}
+              name={t.ungrouped}
+              progress={projectProgress(ungrouped)}
+              closed={false}
+              partidas={ungrouped}
+              status={bySegment(analytics.status, null) ?? { notStarted: 0, inProgress: 0, concluded: 0 }}
+              lastAt={bySegment(analytics.lastActivity, null)?.lastAt ?? null}
+              photoPct={ungroupedPhoto && ungroupedPhoto.total > 0 ? ungroupedPhoto.pct : null}
+              t={t}
+              lang={lang}
+            />
+          );
+        })()}
       </section>
 
       <section className="analitica-alerts flex flex-col gap-2.5 m-0">

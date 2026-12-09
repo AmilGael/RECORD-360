@@ -39,7 +39,7 @@ export function oldestWeekStartUtc(now: Date, zone: string): Date {
 export function calendarDaysOpen(createdAt: Date, now: Date, zone: string): number {
   const [y1, m1, d1] = zonedDate(createdAt, zone).split("-").map(Number);
   const [y2, m2, d2] = zonedDate(now, zone).split("-").map(Number);
-  return (Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / DAY;
+  return Math.max(0, (Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / DAY);
 }
 
 /**
