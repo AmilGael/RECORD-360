@@ -46,7 +46,13 @@ export function partidaNameMatches(name: string, query: string | null | undefine
  * - `propQ === lastWritten`: our own write coming back. Keep the typing.
  * - `propQ !== urlQ`: rendered before the latest write. Stale; keep it.
  */
-export function shouldAdoptUrlQuery(propQ: string, lastWritten: string, urlQ: string): boolean {
+export function shouldAdoptUrlQuery(
+  propQ: string,
+  lastWritten: string,
+  urlQ: string,
+  blockChanged = false,
+): boolean {
+  if (blockChanged) return true;
   return propQ !== lastWritten && propQ === urlQ.trim();
 }
 

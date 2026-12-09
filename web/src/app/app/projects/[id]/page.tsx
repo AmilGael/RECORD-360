@@ -341,6 +341,7 @@ export default async function ProjectPage({
         <div className="block-main">
           {selectedSpaceBlock && <JumpLink targetId="bloque-cuaderno" label={P.jumpCuaderno} />}
           <PartidaWorkspace
+            key={blockParam}
             projectId={project.id}
             segments={treeSegments}
             ungrouped={treeUngrouped}

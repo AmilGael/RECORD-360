@@ -115,6 +115,25 @@ for (const lang of langs) {
     expect(new URL(page.url()).searchParams.get("p")).toBeTruthy();
   });
 
+  test(`switching bloque resets the name filter instead of showing no results (${lang})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await setLang(page, lang);
+    await loginAs(page, "admin");
+    await openObra(page);
+    await openCocina(page);
+
+    const box = page.getByPlaceholder(t.project.searchPartidas);
+    await box.fill("Gab");
+    await expect(page.getByRole("button", { name: startsWith(MATCH) })).toBeVisible();
+    await expect(page.getByRole("button", { name: startsWith(OTHER) })).toHaveCount(0);
+
+    await page.locator(".space-bloques").getByRole("link", { name: startsWith("Sala") }).click();
+    await expect(page.locator(".partida-grid-head .bloque-label")).toHaveText("Sala");
+    await expect(box).toHaveValue("");
+    await expect(page.getByText(t.project.noResults, { exact: true })).toHaveCount(0);
+    await expect(page.locator("button.partida-card-btn").first()).toBeVisible();
+  });
+
   test(`bloque with no partidas shows its empty label (${lang})`, async ({ page }) => {
     await setLang(page, lang);
     await loginAs(page, "admin");

@@ -227,4 +227,9 @@ describe("shouldAdoptUrlQuery", () => {
   it("does nothing on the first render", () => {
     expect(shouldAdoptUrlQuery("losa", "losa", "losa")).toBe(false);
   });
+  it("always adopts the server query when the bloque changes", () => {
+    expect(shouldAdoptUrlQuery("", "", "", true)).toBe(true);
+    expect(shouldAdoptUrlQuery("", "Gab", "Gab", true)).toBe(true);
+    expect(shouldAdoptUrlQuery("muro", "muro", "muro", true)).toBe(true);
+  });
 });
