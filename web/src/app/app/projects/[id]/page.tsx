@@ -17,7 +17,7 @@ import type { DocumentKind, Role } from "@prisma/client";
 import { BloqueCards } from "@/components/bloque-cards";
 import { MediaGalleries, type MediaItem } from "@/components/media-galleries";
 import { isMediaTab, type MediaTab } from "@/components/media-tabs";
-import { searchProject } from "@/lib/project/search";
+import { normalizeProjectSearchQuery, searchProject } from "@/lib/project/search";
 import { projectHrefWithParams } from "@/lib/project/space-links";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 import { parseDayBound } from "@/lib/time/zone";
@@ -259,8 +259,9 @@ export default async function ProjectPage({
     ffrom: ffrom ?? null, fto: fto ?? null,
   };
   // Overview data — only computed when NOT in the bloque workspace view.
-  const searchResults = !inBloqueView && partidaFilters.q
-    ? await searchProject(sessionUser, id, partidaFilters.q)
+  const obraSearchQuery = normalizeProjectSearchQuery(q);
+  const searchResults = !inBloqueView && obraSearchQuery
+    ? await searchProject(sessionUser, id, obraSearchQuery)
     : null;
 
   // Deletable = empty by the same rule the action enforces.
@@ -477,7 +478,7 @@ export default async function ProjectPage({
       />
       <ObraSearch
         projectId={project.id}
-        initialQuery={partidaFilters.q}
+        initialQuery={obraSearchQuery}
         initialResults={searchResults}
         t={{
           searchObra: P.searchObra, filter: P.filter, searchLoading: P.searchLoading, searchError: P.searchError,

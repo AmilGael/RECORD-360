@@ -49,11 +49,12 @@ export function WeeklyActivityChart({
                 onMouseEnter={() => setActiveWeek(w.week)}
                 onClick={() => setActiveWeek((prev) => (prev === w.week ? null : w.week))}
               >
-                {w.n > 0 && <span className="analitica-bar-val">{w.n}</span>}
                 <span
                   className={`analitica-bar-fill${w.n === 0 ? " is-zero" : ""}`}
                   style={{ height: w.n === 0 ? "3px" : `${pct}%` }}
-                />
+                >
+                  {w.n > 0 && <span className="analitica-bar-val">{w.n}</span>}
+                </span>
               </div>
             );
           })}

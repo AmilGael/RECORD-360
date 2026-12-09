@@ -20,7 +20,7 @@ const analytics = {
   weekly: { weeks: [], last7Days: 3 },
   photo: { overall: { total: 0, withPhoto: 0, pct: 0 }, byBloque: [] },
   status: [],
-  requests: { open: 1, byKindSeverity: [], criticalAlerts: 0, openAlerts: [] },
+  requests: { openAlerts: [] },
   lastActivity: [],
   authors: [],
 };
