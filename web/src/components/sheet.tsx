@@ -39,6 +39,7 @@ export function Sheet({
   subtitle,
   size = "md",
   onClose,
+  beforeHistoryPush,
   closeLabel,
   wrapTitle = false,
   children,
@@ -48,6 +49,8 @@ export function Sheet({
   subtitle?: string;
   size?: "md" | "lg";
   onClose: () => void;
+  /** Runs right before pushing a fresh sheet history entry; returning a URL passes it to pushState. */
+  beforeHistoryPush?: () => string | URL | void;
   closeLabel: string;
   wrapTitle?: boolean;
   children: ReactNode;
@@ -57,9 +60,11 @@ export function Sheet({
   const panel = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
+  const beforeHistoryPushRef = useRef(beforeHistoryPush);
   const trail = useRef<ReturnType<typeof createSheetHistory> | null>(null);
   useEffect(() => {
     onCloseRef.current = onClose;
+    beforeHistoryPushRef.current = beforeHistoryPush;
   });
 
   const activeOpen = open && mounted;
@@ -133,7 +138,11 @@ export function Sheet({
         }
       }
     };
-    trail.current ??= createSheetHistory(window, () => onCloseRef.current());
+    trail.current ??= createSheetHistory(
+      window,
+      () => onCloseRef.current(),
+      () => beforeHistoryPushRef.current?.(),
+    );
     trail.current.push();
     document.addEventListener("keydown", key);
     const overflow = document.body.style.overflow;
