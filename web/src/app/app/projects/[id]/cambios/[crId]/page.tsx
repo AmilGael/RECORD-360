@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { auth } from "@/auth";
-import { notFound } from "next/navigation";
+import { requireFreshSession } from "@/lib/auth/session";
+import { notFound, redirect } from "next/navigation";
 import { getDict } from "@/i18n/server";
 import { formatDate, formatRecordTime } from "@/lib/format/datetime";
 import { requestHoldLine } from "@/lib/project/request-hold";
@@ -12,12 +12,10 @@ import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle, ChevronRight, Clock
 import { SealChip } from "@/components/seal-chip";
 import type { Lang } from "@/i18n/dictionaries";
 import { projectAccessWhere } from "@/lib/authz/projects";
-import type { Role } from "@prisma/client";
 
 export default async function CambioDetail({ params }: { params: Promise<{ id: string; crId: string }> }) {
   const { id, crId } = await params;
-  const session = await auth();
-  const u = session!.user as { id: string; companyId: string; role: Role };
+  const u = await requireFreshSession().catch(() => redirect("/login"));
   const { lang, t } = await getDict();
   const C = t.changes;
   const R = t.requests;

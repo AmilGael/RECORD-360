@@ -11,6 +11,7 @@ import { loginEmailThrottleKey } from "@/lib/auth/login-throttle";
 import { createToken, verifyToken, consumeTokens, resetUrl } from "@/lib/auth/tokens";
 import { MIN_PASSWORD_LENGTH, validatePassword } from "@/lib/auth/password-policy";
 import { normalizeEmail } from "@/lib/auth/email";
+import { findLoginUser } from "@/lib/auth/credentials";
 import { writeAudit } from "@/lib/audit/log";
 import { TokenPurpose } from "@prisma/client";
 import { userText } from "@/lib/errors/form-result";
@@ -40,7 +41,8 @@ export async function requestPasswordReset(
 
   // Enumeration-safe: unknown, unactivated, or disabled accounts get the same
   // neutral answer and no token. Unactivated users must use their activation link.
-  const user = await prisma.user.findUnique({ where: { email } });
+  // Reuse login's lookup so a single legacy mixed-case email still matches.
+  const user = await findLoginUser(email);
   if (!user || !user.emailVerifiedAt || user.disabledAt) return NEUTRAL;
 
   const raw = await createToken(user.id, TokenPurpose.PASSWORD_RESET);

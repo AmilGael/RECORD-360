@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { notFound, redirect } from "next/navigation";
+import { requireFreshSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getDict } from "@/i18n/server";
 import { projectAccessWhere } from "@/lib/authz/projects";
@@ -16,8 +16,7 @@ import type { Dict, Lang } from "@/i18n/dictionaries";
 
 export default async function InformesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await auth();
-  const sessionUser = session!.user as { id: string; companyId: string; role: Role };
+  const sessionUser = await requireFreshSession().catch(() => redirect("/login"));
   const { lang, t } = await getDict();
 
   // Same 404 for a missing id and another tenant's id.
