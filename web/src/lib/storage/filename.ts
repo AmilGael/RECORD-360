@@ -9,6 +9,7 @@ export function sanitizeFileName(name: string): string | null {
   const base = slash.split("/").pop() ?? "";
   const cleaned = base
     .normalize("NFC")
+    .replace(/\p{Cf}+/gu, "")
     .replace(/[\u0000-\u001F\u007F-\u009F]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();

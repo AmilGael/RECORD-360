@@ -6,6 +6,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { PasswordField } from "@/components/password-fields";
 import { SubmitButton } from "@/components/submit-button";
 import { AlertCircle, CheckCircle } from "@/components/icons";
+import { classifySignInError } from "@/lib/auth/errors";
 import { safeCallbackUrl } from "./safe-callback-url";
 
 
@@ -29,7 +30,8 @@ export default async function LoginPage({
         redirect: false,
       });
     } catch (e) {
-      const code = (e as { code?: unknown }).code === "locked" ? "locked" : "1";
+      const code = classifySignInError(e);
+      if (code === "service") console.error("[login] sign-in service error", e);
       const suffix = target !== "/app" ? `&callbackUrl=${encodeURIComponent(target)}` : "";
       redirect(`/login?error=${code}${suffix}`);
     }
@@ -58,6 +60,8 @@ export default async function LoginPage({
                       {T.forgot}
                     </Link>
                   </>
+                ) : error === "service" ? (
+                  T.serviceError
                 ) : (
                   T.error
                 )}

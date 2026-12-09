@@ -7,7 +7,7 @@ import { SYNC_PROGRESS_EVENT } from "@/lib/offline/sync-events";
 import { attachmentKindForType } from "@/lib/storage/upload-types";
 import { syncNeedsAttention } from "@/lib/offline/sync";
 import { belongsToUser, type QueuedAttachment, type QueuedRegistro } from "@/lib/offline/types";
-import { syncErrorText, type SyncErrorLabels } from "@/lib/offline/capture-status";
+import { hasRecoverableReminder, syncErrorText, type SyncErrorLabels } from "@/lib/offline/capture-status";
 
 let queue: IndexedDbQueue | null = null;
 function getQueue(): IndexedDbQueue { return queue ??= new IndexedDbQueue(); }
@@ -18,6 +18,7 @@ type T = {
   syncing: string;
   retry: string;
   removeUnsupported: string;
+  sendWithoutReminder?: string;
   discard: string;
   discardTitle: string;
   discardBody: string;
@@ -80,6 +81,12 @@ export function PendingEntries({ partidaId, userId, t }: { partidaId: string; us
       : null).then(queueChanged).catch(() => {});
   }
 
+  function removeReminder(id: string) {
+    void getQueue().update(id, (item) => (belongsToUser(item, userId) && hasRecoverableReminder(item))
+      ? { ...retryPatch, reminderDueAt: null }
+      : null).then(queueChanged).catch(() => {});
+  }
+
   if (!items.length) return null;
 
   return (
@@ -114,6 +121,11 @@ export function PendingEntries({ partidaId, userId, t }: { partidaId: string; us
                 {unsupported.length > 0 && (
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => removeUnsupported(item.id)}>
                     {t.removeUnsupported} ({unsupported.map((file) => file.filename).join(", ")})
+                  </button>
+                )}
+                {hasRecoverableReminder(item) && t.sendWithoutReminder && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => removeReminder(item.id)}>
+                    {t.sendWithoutReminder}
                   </button>
                 )}
                 {item.status === "error" && (

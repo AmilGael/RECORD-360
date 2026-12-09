@@ -9,7 +9,7 @@ const viewer = { id: "u1", companyId: "co", role: "ADMIN" };
 const getProjectAnalytics = vi.fn();
 const loadHeadlineCounts = vi.fn();
 
-vi.mock("@/auth", () => ({ auth: async () => ({ user: viewer }) }));
+vi.mock("@/lib/auth/session", () => ({ requireFreshSession: async () => viewer }));
 vi.mock("@/i18n/server", () => ({ getDict: async () => ({ lang: "es", t: dictionaries.es }) }));
 vi.mock("@/lib/project/load", () => ({ loadProject: async () => ({ id: "obra", segments: [], partidas: [] }) }));
 vi.mock("@/lib/analytics/project", () => ({ getProjectAnalytics }));

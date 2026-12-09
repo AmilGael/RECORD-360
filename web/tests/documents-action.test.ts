@@ -6,11 +6,12 @@ const authMock = vi.hoisted(() => vi.fn());
 const revalidatePathMock = vi.hoisted(() => vi.fn());
 const storagePut = vi.hoisted(() => vi.fn());
 const storageGetRange = vi.hoisted(() => vi.fn());
+const storageStat = vi.hoisted(() => vi.fn());
 const storageRemove = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth: authMock }));
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
 vi.mock("@/lib/storage", () => ({
-  storage: { put: storagePut, get: vi.fn(), getRange: storageGetRange, remove: storageRemove },
+  storage: { put: storagePut, get: vi.fn(), getRange: storageGetRange, stat: storageStat, remove: storageRemove },
 }));
 
 import { createDocument, registerDocument, setDocumentThumbnail } from "@/app/actions/documents";
@@ -45,14 +46,28 @@ afterAll(async () => {
 
 beforeEach(() => {
   authMock.mockReset(); revalidatePathMock.mockReset(); storagePut.mockReset();
-  storageGetRange.mockReset(); storageRemove.mockReset();
+  storageGetRange.mockReset(); storageStat.mockReset(); storageRemove.mockReset();
   storagePut.mockResolvedValue({ key: "plano.pdf", url: "/api/media/plano.pdf" });
   storageRemove.mockResolvedValue(undefined);
   storageGetRange.mockImplementation(async (k: string) => {
     const ct = contentTypeForKey(k) ?? "application/pdf";
     return makeFixtureBuffer(ct);
   });
+  storageStat.mockImplementation(async (k: string) => {
+    const ct = contentTypeForKey(k) ?? "application/pdf";
+    return { size: makeFixtureBuffer(ct).length };
+  });
 });
+
+function makePngHeader(width: number, height: number): Buffer {
+  const buf = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
+  buf.writeUInt32BE(13, 8);
+  buf.write("IHDR", 12, "ascii");
+  buf.writeUInt32BE(width, 16);
+  buf.writeUInt32BE(height, 20);
+  return buf;
+}
 
 function fdWithFile() {
   const fd = new FormData();
@@ -243,6 +258,42 @@ describe("registerDocument", () => {
     expect(doc.url).toBe(`/api/media/${fileKey}`);
     expect(doc.thumbKey).toBeNull();
   });
+  it("deletes and drops a presigned thumbnail exceeding the 2 MB size cap", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const fileKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee11.pdf";
+    const thumbKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee12.png";
+    storageStat.mockImplementation(async (k: string) => (k === thumbKey ? { size: 2 * 1024 * 1024 + 1 } : { size: 100 }));
+    const grant = issueUploadGrant(adminId, projectId, fileKey, "PDF");
+    const thumb = issueUploadGrant(adminId, projectId, thumbKey, "IMAGE");
+    const fd = fdForRegister(grant);
+    fd.set("title", "oversized-thumb");
+    fd.set("thumbKey", thumb.key); fd.set("thumbFileType", thumb.fileType);
+    fd.set("thumbExp", String(thumb.exp)); fd.set("thumbToken", thumb.token);
+    const res = await registerDocument(null, fd);
+    expect(res.ok).toBe(true);
+    const doc = await prisma.document.findFirstOrThrow({ where: { projectId, title: "oversized-thumb" } });
+    expect(doc.thumbKey).toBeNull();
+    expect(storageRemove).toHaveBeenCalledWith(thumbKey);
+  });
+  it("deletes and drops a presigned thumbnail exceeding pixel dimension limits", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const fileKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee13.pdf";
+    const thumbKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee14.png";
+    storageGetRange.mockImplementation(async (k: string) => (
+      k === thumbKey ? makePngHeader(25_000, 100) : makeFixtureBuffer("application/pdf")
+    ));
+    const grant = issueUploadGrant(adminId, projectId, fileKey, "PDF");
+    const thumb = issueUploadGrant(adminId, projectId, thumbKey, "IMAGE");
+    const fd = fdForRegister(grant);
+    fd.set("title", "bomb-thumb");
+    fd.set("thumbKey", thumb.key); fd.set("thumbFileType", thumb.fileType);
+    fd.set("thumbExp", String(thumb.exp)); fd.set("thumbToken", thumb.token);
+    const res = await registerDocument(null, fd);
+    expect(res.ok).toBe(true);
+    const doc = await prisma.document.findFirstOrThrow({ where: { projectId, title: "bomb-thumb" } });
+    expect(doc.thumbKey).toBeNull();
+    expect(storageRemove).toHaveBeenCalledWith(thumbKey);
+  });
   it("rejects a grant issued to a different user", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const grant = issueUploadGrant(residentId, projectId, key, "PDF");
@@ -298,6 +349,37 @@ describe("setDocumentThumbnail", () => {
     fd2.set("thumbExp", String(second.exp)); fd2.set("thumbToken", second.token);
     expect((await setDocumentThumbnail(null, fd2)).ok).toBe(true);
     expect((await prisma.document.findUniqueOrThrow({ where: { id: doc.id } })).thumbKey).toBe(first.key);
+    expect(storageRemove).toHaveBeenCalledWith(second.key);
+  });
+  it("rejects and deletes an oversized presigned thumbnail", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const doc = await seedDoc(null);
+    const key = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef05.png";
+    storageStat.mockResolvedValueOnce({ size: 2 * 1024 * 1024 + 1 });
+    const grant = issueUploadGrant(adminId, projectId, key, "IMAGE");
+    const fd = new FormData();
+    fd.set("documentId", doc.id);
+    fd.set("thumbKey", grant.key); fd.set("thumbFileType", grant.fileType);
+    fd.set("thumbExp", String(grant.exp)); fd.set("thumbToken", grant.token);
+    const res = await setDocumentThumbnail(null, fd);
+    expect(res.ok).toBe(false);
+    expect(storageRemove).toHaveBeenCalledWith(key);
+    expect((await prisma.document.findUniqueOrThrow({ where: { id: doc.id } })).thumbKey).toBeNull();
+  });
+  it("rejects and deletes a presigned thumbnail with excessive pixel dimensions", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const doc = await seedDoc(null);
+    const key = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef06.png";
+    storageGetRange.mockResolvedValueOnce(makePngHeader(10_000, 10_000));
+    const grant = issueUploadGrant(adminId, projectId, key, "IMAGE");
+    const fd = new FormData();
+    fd.set("documentId", doc.id);
+    fd.set("thumbKey", grant.key); fd.set("thumbFileType", grant.fileType);
+    fd.set("thumbExp", String(grant.exp)); fd.set("thumbToken", grant.token);
+    const res = await setDocumentThumbnail(null, fd);
+    expect(res.ok).toBe(false);
+    expect(storageRemove).toHaveBeenCalledWith(key);
+    expect((await prisma.document.findUniqueOrThrow({ where: { id: doc.id } })).thumbKey).toBeNull();
   });
   it("rejects another tenant", async () => {
     authMock.mockResolvedValue({ user: { id: otherAdminId, companyId: otherCompanyId, role: "ADMIN" } });

@@ -4,13 +4,12 @@
  * constraint: extra exports from route files cause build failures).
  */
 
-import { endOfDayUtc, isDateOnly, startOfDayUtc } from "@/lib/time/zone";
+import { endOfDayUtc, isDateOnly, startOfDayUtc, zonedWallTimeToUtc } from "@/lib/time/zone";
 
 /** Parse a from/to date query param. Returns null if absent, "invalid" if not a valid date.
- * A date-only value (YYYY-MM-DD) is the whole local day in APP_TIME_ZONE:
+ * Only strict YYYY-MM-DD and YYYY-MM-DDTHH:mm(:ss) values (interpreted in
+ * APP_TIME_ZONE) are accepted. A date-only value is the whole local day:
  * "from" starts at local midnight, "to" ends at the next local midnight − 1 ms.
- * Ending "to" at 23:59:59.999Z dropped that evening's registros (after 20:00 in
- * Santo Domingo) from legal reports. Full ISO values are used as given.
  */
 export function parseRangeParam(url: URL, key: "from" | "to"): Date | null | "invalid" {
   const raw = url.searchParams.get(key);
@@ -20,15 +19,19 @@ export function parseRangeParam(url: URL, key: "from" | "to"): Date | null | "in
 
 /** Shared by the report routes and the informe action (see parseRangeParam). */
 export function parseRangeValue(raw: string, key: "from" | "to"): Date | "invalid" {
-  if (isDateOnly(raw)) {
+  const trimmed = raw.trim();
+  if (isDateOnly(trimmed)) {
     try {
-      return key === "from" ? startOfDayUtc(raw) : endOfDayUtc(raw);
+      return key === "from" ? startOfDayUtc(trimmed) : endOfDayUtc(trimmed);
     } catch {
       return "invalid";
     }
   }
-  const d = new Date(raw);
-  return Number.isNaN(d.getTime()) ? "invalid" : d;
+  try {
+    return zonedWallTimeToUtc(trimmed);
+  } catch {
+    return "invalid";
+  }
 }
 
 /** Sanitize a string for use in a Content-Disposition filename. */

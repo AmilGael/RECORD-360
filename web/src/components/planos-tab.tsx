@@ -4,6 +4,7 @@ import { dictionaries, type Lang } from "@/i18n/dictionaries";
 import type { PlanoCard } from "@/components/planos-grid";
 import { PlanosBackfill } from "@/components/planos-backfill";
 import { PlanosStage } from "@/components/planos-stage";
+import { isThumbnailableFileType } from "@/lib/thumbs/generate";
 
 type PlanosT = {
   empty: string;
@@ -68,7 +69,9 @@ export function PlanosTab({
       dateText: formatRecordTime(d.createdAt, lang),
     };
   });
-  const missing = docs.filter((d) => !d.thumbKey).map((d) => ({ id: d.id, url: d.url, fileName: d.fileName ?? null }));
+  const missing = docs
+    .filter((d) => !d.thumbKey && isThumbnailableFileType(d.fileType))
+    .map((d) => ({ id: d.id, url: d.url, fileName: d.fileName ?? null }));
 
   return (
     <PlanosStage

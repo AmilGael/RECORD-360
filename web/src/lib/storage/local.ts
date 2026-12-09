@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync } from "node:fs";
-import { open, rm, writeFile } from "node:fs/promises";
+import { open, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Storage } from "./types";
@@ -31,6 +31,16 @@ export class LocalDiskStorage implements Storage {
     // immediately (letting /api/media return 404 instead of crashing mid-stream).
     const fh = await open(path.join(ROOT, safe), "r");
     return fh.createReadStream();
+  }
+
+  async stat(key: string): Promise<{ size: number } | null> {
+    const safe = path.basename(key);
+    try {
+      const info = await stat(path.join(ROOT, safe));
+      return { size: info.size };
+    } catch {
+      return null;
+    }
   }
 
   async getRange(key: string, start: number, end: number): Promise<Buffer> {

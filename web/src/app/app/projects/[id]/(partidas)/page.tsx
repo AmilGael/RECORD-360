@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { auth } from "@/auth";
+import { requireFreshSession } from "@/lib/auth/session";
 import { notFound, redirect } from "next/navigation";
 import { getDict } from "@/i18n/server";
 import { PartidaWorkspace } from "@/components/partida-workspace";
@@ -13,7 +13,7 @@ import { PartidaRecycle } from "@/components/partida-recycle";
 import { ObraSearch } from "@/components/obra-search";
 import { hasCompanyWideAccess } from "@/lib/authz/projects";
 import { BloqueSpacesPanel, type SpaceKey } from "@/components/bloque-spaces-panel";
-import type { DocumentKind, Role } from "@prisma/client";
+import type { DocumentKind } from "@prisma/client";
 import { BloqueCards } from "@/components/bloque-cards";
 import { MediaGalleries, type MediaItem } from "@/components/media-galleries";
 import { isMediaTab, type MediaTab } from "@/components/media-tabs";
@@ -37,14 +37,13 @@ export default async function ProjectPage({
 }) {
   const { id } = await params;
   const search = await searchParams;
+  const sessionUser = await requireFreshSession().catch(() => redirect("/login"));
   // Old links that select a tab by query param (bookmarks, notifications stored
   // before the tabs became routes) land on the matching route, other params kept.
   const legacyTarget = legacyTabTarget(id, search);
   if (legacyTarget) redirect(legacyTarget);
 
   const { p: selectedId, q, block, space, media, mpage, tags, pmin, pmax, cambios, ffrom, fto, rem } = search;
-  const session = await auth();
-  const sessionUser = session!.user as { id: string; companyId: string; role: Role };
   const isAdmin = hasCompanyWideAccess(sessionUser.role);
   const isOwner = sessionUser.role === "ADMIN"; // delete/recycle is ADMIN-only
   const { lang, t } = await getDict();
