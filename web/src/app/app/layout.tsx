@@ -87,6 +87,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             roleLabel: roleLabel(role, lang),
             roleClass: roleAvatarClass(role),
           },
+          userId,
           recentSites,
           labels: {
             nav: {
@@ -100,6 +101,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             navigation: t.sidebar.navigation,
             preferences: t.sidebar.preferences,
             signOut: t.sidebar.signOut,
+            signOutPendingConfirm: t.sidebar.signOutPendingConfirm,
             theme: { light: t.sidebar.light, dark: t.sidebar.dark },
             language: t.ui.languageLabel,
             brandTagline: t.common.blackBox,

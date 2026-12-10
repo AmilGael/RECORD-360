@@ -1,5 +1,5 @@
 import { openDB, type IDBPDatabase } from "idb";
-import type { OfflineQueue, QueuedRegistro } from "./types";
+import { belongsToUser, type OfflineQueue, type QueuedRegistro } from "./types";
 
 const STORE = "registros";
 
@@ -85,4 +85,32 @@ export class InMemoryQueue implements OfflineQueue {
   async pendingCount() {
     return [...this.map.values()].filter((i) => i.status !== "syncing").length;
   }
+}
+
+/** How long a pre-scoping item without a `userId` is kept before deletion. */
+export const UNOWNED_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Delete queued items that carry no `userId` (queued before user scoping) and
+ * were captured more than 30 days ago. Such items belong to nobody (see
+ * belongsToUser), so they can never sync; this keeps them from lingering on a
+ * shared device. Items with an unreadable capture time are treated as stale.
+ */
+export async function purgeStaleUnowned(queue: OfflineQueue, now = Date.now()): Promise<number> {
+  const stale = (await queue.all()).filter((item) => {
+    if (item.userId) return false;
+    const captured = Date.parse(item.clientCapturedAt);
+    return !Number.isFinite(captured) || now - captured > UNOWNED_MAX_AGE_MS;
+  });
+  for (const item of stale) await queue.remove(item.id);
+  return stale.length;
+}
+
+/**
+ * Number of `userId`'s items still waiting on the server. Accepted items are
+ * removed from the queue as soon as the server returns a receipt, so every
+ * item left here for this user is unsynced.
+ */
+export async function unsyncedCountForUser(queue: OfflineQueue, userId: string): Promise<number> {
+  return (await queue.all()).filter((item) => belongsToUser(item, userId)).length;
 }

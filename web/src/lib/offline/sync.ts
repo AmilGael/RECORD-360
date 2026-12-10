@@ -3,7 +3,7 @@ import { toFormData } from "./serialize";
 
 export interface SyncDeps {
   queue: OfflineQueue;
-  /** Signed-in user id. Only items matching this userId (plus legacy items without userId) are synced. */
+  /** Signed-in user id. Only items stamped with this userId are synced. */
   userId?: string;
   fetchFn?: typeof fetch;
   isOnline?: () => boolean;
