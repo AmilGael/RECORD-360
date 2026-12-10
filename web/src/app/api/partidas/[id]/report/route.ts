@@ -6,6 +6,7 @@ import { projectAccessWhere } from "@/lib/authz/projects";
 import { verifyChain } from "@/lib/registro/hash";
 import { toStored } from "@/lib/registro/map";
 import { requireFreshSession } from "@/lib/auth/session";
+import { pdfRateLimitResponse } from "@/lib/report/rate-limit";
 import { getDict } from "@/i18n/server";
 import { missingSealResponse, parseRangeParam, sanitizeFilename } from "@/lib/report/params";
 import { loadCompanySealPng } from "@/lib/report/seal";
@@ -35,6 +36,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   try {
     // Auth gate
     const user = await requireFreshSession();
+    const limited = await pdfRateLimitResponse(user.id);
+    if (limited) return limited;
     const sessionUser = { id: user.id, companyId: user.companyId, role: user.role };
 
     // Parse optional time-range query params
