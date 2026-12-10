@@ -27,6 +27,8 @@ const DOCUMENT_KINDS: DocumentKind[] = ["PLANO", "DOCUMENTO", "LEVANTAMIENTO", "
 const ATTACHMENT_TYPES: AttachmentType[] = ["IMAGE", "PDF", "VIDEO", "AUDIO"];
 const THUMB_MAX_BYTES = 2 * 1024 * 1024;
 const THUMB_HEADER_BYTES = 64 * 1024;
+const IMAGE_HEADER_BYTES = 64 * 1024;
+const IMAGE_HEADER_RETRY_BYTES = 1024 * 1024;
 
 function parseDocumentKind(raw: unknown): DocumentKind {
   const v = String(raw ?? "PLANO");
@@ -56,13 +58,59 @@ async function storeFallbackThumb(raw: FormDataEntryValue | null): Promise<strin
   }
 }
 
-async function verifyStoredMagicBytes(key: string, expectedType: string): Promise<boolean> {
+type StoredCheckResult = { ok: true } | { ok: false; errorKey: "fileType" | "imageDimensionsTooBig" };
+
+/**
+ * Verify a direct-to-storage upload before it is recorded: leading bytes must
+ * match the declared type, and IMAGE objects must also pass the same pixel
+ * limits as the server-action path (prepareAttachments). Images whose
+ * dimensions cannot be parsed from the head are rejected.
+ */
+async function verifyStoredUpload(key: string, expectedType: string): Promise<StoredCheckResult> {
   try {
-    const head = await readStorageHead(storage, key, 32);
-    return matchesMagicBytes(head, expectedType);
+    if (attachmentKindForType(expectedType) !== "IMAGE") {
+      const head = await readStorageHead(storage, key, 32);
+      return matchesMagicBytes(head, expectedType) ? { ok: true } : { ok: false, errorKey: "fileType" };
+    }
+    const meta = typeof storage.stat === "function" ? await storage.stat(key) : null;
+    const size = meta?.size ?? null;
+    const headLen = size != null ? Math.min(size, IMAGE_HEADER_BYTES) : IMAGE_HEADER_BYTES;
+    if (headLen <= 0) return { ok: false, errorKey: "fileType" };
+    const head = await readStorageHead(storage, key, headLen);
+    if (!matchesMagicBytes(head, expectedType)) return { ok: false, errorKey: "fileType" };
+    let dims = parseImageDimensions(head, expectedType);
+    // JPEGs with large EXIF/ICC segments may place SOF past the first 64 KB:
+    // one bounded retry, never a full read of a large photo.
+    if (!dims && expectedType === "image/jpeg" && (size == null || size > IMAGE_HEADER_BYTES)) {
+      const retryLen = size != null ? Math.min(size, IMAGE_HEADER_RETRY_BYTES) : IMAGE_HEADER_RETRY_BYTES;
+      dims = parseImageDimensions(await readStorageHead(storage, key, retryLen), expectedType);
+    }
+    if (!dims) return { ok: false, errorKey: "fileType" };
+    if (
+      dims.width > MAX_IMAGE_DIMENSION ||
+      dims.height > MAX_IMAGE_DIMENSION ||
+      dims.width * dims.height > MAX_IMAGE_PIXELS
+    ) {
+      return { ok: false, errorKey: "imageDimensionsTooBig" };
+    }
+    return { ok: true };
   } catch {
-    return false;
+    return { ok: false, errorKey: "fileType" };
   }
+}
+
+/**
+ * True when a storage key is already recorded on a Document (as its file or
+ * its miniature). Upload grants are replayable until they expire, so a key is
+ * only ever registered once, and a replay must never reach the cleanup paths
+ * that would delete an object another row already references.
+ */
+async function isKeyRegistered(key: string): Promise<boolean> {
+  const existing = await prisma.document.findFirst({
+    where: { OR: [{ url: `/api/media/${key}` }, { thumbKey: key }] },
+    select: { id: true },
+  });
+  return existing != null;
 }
 
 type ThumbCheckResult =
@@ -198,12 +246,16 @@ export async function registerDocument(_prev: DocResult | null, formData: FormDa
     const expectedType = contentTypeForKey(key);
     if (!expectedType) return { ok: false, error: await userText("invalidRequest") };
     if (!verifyUploadGrant(user.id, projectId, { key, fileType, exp, token })) return { ok: false, error: await userText("unauthorized") };
+    // A replayed grant must not create a second row for the same object (and
+    // must not reach the cleanup below, which would delete the original's file).
+    if (await isKeyRegistered(key)) return { ok: false, error: await userText("invalidRequest") };
 
-    // Verify the uploaded object's leading bytes match its declared type before
-    // recording it in the database (ranged GET of the first 32 bytes).
-    if (!(await verifyStoredMagicBytes(key, expectedType))) {
+    // Verify the uploaded object's leading bytes match its declared type (and,
+    // for images, its pixel dimensions) before recording it in the database.
+    const stored = await verifyStoredUpload(key, expectedType);
+    if (!stored.ok) {
       await storage.remove(key).catch(() => {});
-      return { ok: false, error: await userText("fileType") };
+      return { ok: false, error: await userText(stored.errorKey) };
     }
 
     // A miniature that fails its grant, size, magic-byte, or dimension check
@@ -212,7 +264,7 @@ export async function registerDocument(_prev: DocResult | null, formData: FormDa
     // serves it.
     const thumb = readThumbGrant(formData);
     let thumbKey: string | null = null;
-    if (thumb && verifyImageThumbGrant(user.id, projectId, thumb)) {
+    if (thumb && verifyImageThumbGrant(user.id, projectId, thumb) && !(await isKeyRegistered(thumb.key))) {
       const thumbType = contentTypeForKey(thumb.key);
       const check = thumbType ? await verifyStoredThumbnail(thumb.key, thumbType) : { ok: false as const, errorKey: "fileType" as const };
       if (check.ok) {
@@ -254,6 +306,7 @@ export async function setDocumentThumbnail(_prev: DocResult | null, formData: Fo
     let thumbKey: string | null = null;
     if (grant) {
       if (!verifyImageThumbGrant(user.id, doc.projectId, grant)) return { ok: false, error: await userText("unauthorized") };
+      if (await isKeyRegistered(grant.key)) return { ok: false, error: await userText("invalidRequest") };
       const thumbType = contentTypeForKey(grant.key);
       const check = thumbType ? await verifyStoredThumbnail(grant.key, thumbType) : { ok: false as const, errorKey: "fileType" as const };
       if (!check.ok) {

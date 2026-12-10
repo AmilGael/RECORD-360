@@ -14,7 +14,9 @@ export const GENERATED_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 // issued to that same user for that same project. Stateless on purpose —
 // nothing to clean up if the client abandons the upload.
 
-const GRANT_TTL_MS = 15 * 60 * 1000; // matches the presigned URL's own expiry
+// Longer than the presigned PUT (5 min): S3 checks expiry only when the PUT
+// starts, so a slow upload must still be able to finalize afterwards.
+const GRANT_TTL_MS = 15 * 60 * 1000;
 
 export type UploadGrant = { key: string; fileType: AttachmentType; exp: number; token: string };
 

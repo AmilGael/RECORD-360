@@ -41,14 +41,18 @@ for (const lang of langs) {
   const t = dictionaries[lang];
 
   for (const theme of themes) {
-    test(`Planos cards show names, thumbs and search (${lang}, ${theme})`, async ({ page }, info) => {
+    test(`Planos cards show names, thumbs and search (${lang}, ${theme})`, async ({ page, consoleGuard }, info) => {
       test.setTimeout(120_000);
+      // The parallel backfill test deletes its document and miniature in cleanup;
+      // a grid rendered just before can 404 on that miniature. This test still
+      // asserts its own thumbs render (assertRenderedThumb).
+      consoleGuard.allow(/^console\.error: Failed to load resource: the server responded with a status of 404 \(Not Found\) \(http:\/\/[^)]+\/api\/media\/[0-9a-f-]+\.webp\)$/);
       await page.emulateMedia({ reducedMotion: "reduce" });
       await setLang(page, lang);
       await setTheme(page, theme);
       await loginAs(page, "admin");
 
-      const stamp = `${Date.now()}-${info.project.name}`;
+      const stamp = `${Date.now()}-${lang}-${theme}-${info.project.name}`;
       const dir = path.join("e2e", "artifacts", "planos");
       await mkdir(dir, { recursive: true });
       const pdfPath = path.join(dir, `Planta Eléctrica ${stamp}.pdf`);

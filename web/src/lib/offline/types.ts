@@ -9,8 +9,7 @@ export interface QueuedRegistro {
   partidaId: string;
   /**
    * Signed-in owner at capture time. Absent on legacy items queued before user
-   * scoping; legacy items continue to sync for the active user so upgrades
-   * never strand existing captures on a device.
+   * scoping; those belong to nobody, never sync, and are deleted after 30 days.
    */
   userId?: string;
   text: string | null;
@@ -67,14 +66,14 @@ export function isSyncErrorCode(value: unknown): value is SyncErrorCode {
 }
 
 /**
- * True when a queued item belongs to `userId`. Legacy items without a stored
- * `userId` return true so upgrades never strand pre-existing offline captures;
- * items owned by a different user are hidden and never touched by this user's
- * sync pass.
+ * True when a queued item belongs to `userId`. Items owned by a different user
+ * are hidden and never touched by this user's sync pass. Legacy items without
+ * a stored `userId` belong to nobody: on a shared device the app cannot tell
+ * who captured them, so they are never synced under whoever signs in next
+ * (see purgeStaleUnowned for their cleanup).
  */
 export function belongsToUser(item: Pick<QueuedRegistro, "userId">, userId?: string): boolean {
-  if (!item.userId) return true;
-  if (!userId) return false;
+  if (!item.userId || !userId) return false;
   return item.userId === userId;
 }
 

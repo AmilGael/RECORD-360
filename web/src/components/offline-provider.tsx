@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, RotateCw } from "@/components/icons";
-import { IndexedDbQueue } from "@/lib/offline/queue";
+import { IndexedDbQueue, purgeStaleUnowned } from "@/lib/offline/queue";
 import { shouldRefreshAfterSync, syncNeedsAttention, syncQueue } from "@/lib/offline/sync";
 import { belongsToUser } from "@/lib/offline/types";
 import { SYNC_PROGRESS_EVENT, announceSyncAccepted, announceSyncProgress, listenForOtherTabs } from "@/lib/offline/sync-events";
@@ -71,6 +71,8 @@ export function OfflineProvider({ userId, t }: { userId: string; t: SyncCopy }) 
     }
 
     syncNow.current = () => { void kick({ force: true, retryBlocked: true }).catch(() => {}); };
+    // Pre-scoping items without an owner never sync; drop the ones past 30 days.
+    void purgeStaleUnowned(queue).catch(() => {});
     // Read first so persisted rows are visible while the first sync is in flight.
     void readQueue().catch(() => {});
     // Mount follows app load/login. Ordinary events leave auth-blocked items alone.

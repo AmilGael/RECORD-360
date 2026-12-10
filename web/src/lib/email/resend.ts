@@ -1,3 +1,4 @@
+import "server-only";
 import type { EmailMessage, Mailer } from "./types";
 
 /**

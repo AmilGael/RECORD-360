@@ -2,6 +2,7 @@ import { test, expect } from "./helpers/guards";
 import { loginAs } from "./helpers/auth";
 import { setLang, setTheme } from "./helpers/prefs";
 import { fillAndSubmit, openTestPartida, sealedCard } from "./helpers/partida";
+import { PrismaClient } from "@prisma/client";
 import { dictionaries } from "../src/i18n/dictionaries";
 
 for (const lang of ["es", "en"] as const) {
@@ -110,7 +111,13 @@ test("a legacy file-type failure can drop the unsupported attachment and seal th
   await openTestPartida(page, t);
   const text = `Recover legacy capture ${Date.now()}`;
   const partidaId = new URL(page.url()).pathname.split("/").pop()!;
-  await page.evaluate(({ text, partidaId }) => new Promise<void>((resolve, reject) => {
+  // Queued items are owner-scoped; ownerless ones never sync (belongsToUser).
+  const prisma = new PrismaClient();
+  const resident = await prisma.user
+    .findFirstOrThrow({ where: { email: process.env.E2E_RESIDENT_EMAIL }, select: { id: true } })
+    .finally(() => prisma.$disconnect());
+  const userId = resident.id;
+  await page.evaluate(({ text, partidaId, userId }) => new Promise<void>((resolve, reject) => {
     const request = indexedDB.open("raphl-offline", 1);
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
@@ -119,7 +126,7 @@ test("a legacy file-type failure can drop the unsupported attachment and seal th
       tx.onerror = () => { db.close(); reject(tx.error); };
       tx.oncomplete = () => { db.close(); resolve(); };
       tx.objectStore("registros").put({
-        id: crypto.randomUUID(), partidaId, text, status: "error", attempts: 0,
+        id: crypto.randomUUID(), partidaId, userId, text, status: "error", attempts: 0,
         clientCapturedAt: new Date().toISOString(),
         attachments: [
           { blob: new Blob(["bad"], { type: "video/webm" }), filename: "legacy.webm", contentType: "video/webm" },
@@ -127,7 +134,7 @@ test("a legacy file-type failure can drop the unsupported attachment and seal th
         ],
       });
     };
-  }), { text, partidaId });
+  }), { text, partidaId, userId });
   await page.evaluate(() => window.dispatchEvent(new Event("raphl:queue-changed")));
   const entry = page.locator(".queued-entry").filter({ hasText: text });
   await expect(entry).toBeVisible();

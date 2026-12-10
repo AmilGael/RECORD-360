@@ -177,6 +177,61 @@ describe("registerDocument", () => {
     expect(res.ok).toBe(false);
     expect(storageRemove).toHaveBeenCalledWith(badKey);
   });
+  it("records a presigned IMAGE within the pixel limits", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const imgKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee21.png";
+    storageGetRange.mockImplementation(async (k: string) => (k === imgKey ? makePngHeader(4000, 3000) : makeFixtureBuffer("application/pdf")));
+    storageStat.mockResolvedValue({ size: 24 });
+    const grant = issueUploadGrant(adminId, projectId, imgKey, "IMAGE");
+    const fd = fdForRegister(grant);
+    fd.set("title", "foto-directa");
+    const res = await registerDocument(null, fd);
+    expect(res.ok).toBe(true);
+    expect(storageGetRange).toHaveBeenCalledWith(imgKey, 0, 23);
+    expect(storageRemove).not.toHaveBeenCalled();
+  });
+  it("rejects and deletes a presigned IMAGE exceeding the pixel limits", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const imgKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee22.png";
+    storageStat.mockResolvedValue({ size: 200_000 });
+    storageGetRange.mockResolvedValue(makePngHeader(10_000, 10_000));
+    const grant = issueUploadGrant(adminId, projectId, imgKey, "IMAGE");
+    const fd = fdForRegister(grant);
+    fd.set("title", "bomba-directa");
+    const res = await registerDocument(null, fd);
+    expect(res.ok).toBe(false);
+    expect(storageGetRange).toHaveBeenCalledWith(imgKey, 0, 64 * 1024 - 1);
+    expect(storageRemove).toHaveBeenCalledWith(imgKey);
+    expect(await prisma.document.findFirst({ where: { projectId, title: "bomba-directa" } })).toBeNull();
+  });
+  it("rejects and deletes a presigned IMAGE whose dimensions cannot be parsed", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const imgKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee23.jpg";
+    // Valid JPEG magic bytes but no SOF marker anywhere in the readable head.
+    const noSof = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x04, 0x00, 0x00]), Buffer.alloc(16)]);
+    storageStat.mockResolvedValue({ size: noSof.length });
+    storageGetRange.mockResolvedValue(noSof);
+    const grant = issueUploadGrant(adminId, projectId, imgKey, "IMAGE");
+    const fd = fdForRegister(grant);
+    fd.set("title", "jpeg-sin-dimensiones");
+    const res = await registerDocument(null, fd);
+    expect(res.ok).toBe(false);
+    expect(storageRemove).toHaveBeenCalledWith(imgKey);
+  });
+  it("refuses a replayed grant for a key that is already registered, without deleting it", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const dupKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee24.pdf";
+    const grant = issueUploadGrant(adminId, projectId, dupKey, "PDF");
+    const first = fdForRegister(grant);
+    first.set("title", "replay-original");
+    expect((await registerDocument(null, first)).ok).toBe(true);
+    const replay = fdForRegister(grant);
+    replay.set("title", "replay-copia");
+    const res = await registerDocument(null, replay);
+    expect(res.ok).toBe(false);
+    expect(await prisma.document.count({ where: { url: `/api/media/${dupKey}` } })).toBe(1);
+    expect(storageRemove).not.toHaveBeenCalled();
+  });
   it("rejects a grant minted for a different project", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const grant = issueUploadGrant(adminId, otherProjectId, key, "PDF");
@@ -380,6 +435,21 @@ describe("setDocumentThumbnail", () => {
     expect(res.ok).toBe(false);
     expect(storageRemove).toHaveBeenCalledWith(key);
     expect((await prisma.document.findUniqueOrThrow({ where: { id: doc.id } })).thumbKey).toBeNull();
+  });
+  it("refuses a thumbnail key already registered to another document, without deleting it", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const key = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeef07.webp";
+    await seedDoc(key);
+    const target = await seedDoc(null);
+    const grant = issueUploadGrant(adminId, projectId, key, "IMAGE");
+    const fd = new FormData();
+    fd.set("documentId", target.id);
+    fd.set("thumbKey", grant.key); fd.set("thumbFileType", grant.fileType);
+    fd.set("thumbExp", String(grant.exp)); fd.set("thumbToken", grant.token);
+    const res = await setDocumentThumbnail(null, fd);
+    expect(res.ok).toBe(false);
+    expect(storageRemove).not.toHaveBeenCalled();
+    expect((await prisma.document.findUniqueOrThrow({ where: { id: target.id } })).thumbKey).toBeNull();
   });
   it("rejects another tenant", async () => {
     authMock.mockResolvedValue({ user: { id: otherAdminId, companyId: otherCompanyId, role: "ADMIN" } });
