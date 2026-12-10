@@ -66,6 +66,8 @@ model User {
   signatures         Signature[]
   verificationTokens VerificationToken[]
   disabledAt         DateTime?
+  // Bumped on password reset/change and archiving; JWTs carrying an older value are rejected.
+  sessionVersion     Int                 @default(0)
   createdAt          DateTime            @default(now())
 
   @@index([companyId])

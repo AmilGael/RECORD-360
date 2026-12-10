@@ -30,7 +30,7 @@ beforeEach(() => {
   canAccessProjectMock.mockReset();
   rateLimitMock.mockReset();
   storageMock.presignPut = presignPut;
-  userRow = { id: "u1", companyId: "c1", role: "ADMIN", disabledAt: null, name: "U", email: "u@x.do" };
+  userRow = { id: "u1", companyId: "c1", role: "ADMIN", disabledAt: null, sessionVersion: 0, name: "U", email: "u@x.do" };
   authMock.mockResolvedValue({ user: { id: "u1", companyId: "c1", role: "ADMIN" } });
   canAccessProjectMock.mockResolvedValue(true);
   rateLimitMock.mockResolvedValue(false);

@@ -9,7 +9,14 @@ import {
   loginThrottleReset,
 } from "@/lib/auth/login-throttle";
 
-export type AuthedUser = { id: string; name: string; email: string; role: Role; companyId: string };
+export type AuthedUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  companyId: string;
+  sessionVersion: number;
+};
 
 // Cost-10 bcrypt hash of a random password that was discarded, so nothing
 // matches it. Comparing against it on the no-user / disabled / unactivated
@@ -61,5 +68,12 @@ export async function verifyCredentials(
 
   if (throttleKey) await loginThrottleReset(throttleKey);
   if (emailThrottleKey) await loginThrottleReset(emailThrottleKey);
-  return { id: user.id, name: user.name, email: user.email, role: user.role, companyId: user.companyId };
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    companyId: user.companyId,
+    sessionVersion: user.sessionVersion,
+  };
 }

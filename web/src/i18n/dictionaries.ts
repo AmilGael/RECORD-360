@@ -783,7 +783,7 @@ export const dictionaries = {
       securityPasswordsDiffer: "Las contraseñas no coinciden",
       securitySavePassword: "Cambiar contraseña",
       securitySavingPassword: "Guardando…",
-      securityOtherSessions: "Las otras sesiones abiertas se cierran solas en menos de una hora.",
+      securityOtherSessions: "Al cambiarla se cierran todas tus sesiones, incluida esta.",
     },
     breadcrumb: {
       aria: "Ruta de navegación",
@@ -1821,7 +1821,7 @@ export const dictionaries = {
       securityPasswordsDiffer: "Passwords don't match",
       securitySavePassword: "Change password",
       securitySavingPassword: "Saving…",
-      securityOtherSessions: "Other open sessions end on their own within an hour.",
+      securityOtherSessions: "Changing it signs you out everywhere, including here.",
     },
     breadcrumb: {
       aria: "Breadcrumb",

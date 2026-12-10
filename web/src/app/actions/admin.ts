@@ -502,7 +502,8 @@ export async function archiveUser(formData: FormData) {
   const assignments = await prisma.$transaction(async (tx) => {
     const res = await tx.user.updateMany({
       where: { id: target.id, companyId: actor.companyId, disabledAt: null },
-      data: { disabledAt: new Date() },
+      // sessionVersion bump revokes the archived member's open sessions.
+      data: { disabledAt: new Date(), sessionVersion: { increment: 1 } },
     });
     if (res.count === 0) return null;
     const removed = await tx.projectAssignment.findMany({

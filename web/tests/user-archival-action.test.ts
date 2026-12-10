@@ -53,6 +53,8 @@ describe("archiveUser", () => {
 
     const after = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
     expect(after.disabledAt).not.toBeNull();
+    // Archiving revokes the member's open sessions.
+    expect(after.sessionVersion).toBe(1);
 
     const assignments = await prisma.projectAssignment.count({ where: { userId: target.id } });
     expect(assignments).toBe(0);
