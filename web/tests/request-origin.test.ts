@@ -21,6 +21,11 @@ describe("isCrossOriginRequest", () => {
     expect(isCrossOriginRequest(req("https://raphel360.com/api/x", "https://raphel360.com:8443"), "https://raphel360.com")).toBe(true);
   });
 
+  it("also accepts the request's own origin (secondary domain)", () => {
+    expect(isCrossOriginRequest(req("https://app.netlify.app/api/x", "https://app.netlify.app"), "https://raphel360.com")).toBe(false);
+    expect(isCrossOriginRequest(req("https://app.netlify.app/api/x", "https://evil.example"), "https://raphel360.com")).toBe(true);
+  });
+
   it("falls back to the request's own origin when APP_URL is unset", () => {
     expect(isCrossOriginRequest(req("http://localhost:3000/api/x", "http://localhost:3000"), undefined)).toBe(false);
     expect(isCrossOriginRequest(req("http://localhost:3000/api/x", "http://localhost:4000"), "")).toBe(true);
