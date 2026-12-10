@@ -66,7 +66,7 @@ export class S3Storage implements Storage {
     return { key, url: `/api/media/${key}` };
   }
 
-  /** Presigned browser PUT (15 min). Content-Type and Content-Length are part
+  /** Presigned browser PUT (5 min). Content-Type and Content-Length are part
    *  of the signature, so the client can only upload the exact file it declared
    *  at presign time. Requires a CORS rule on the bucket allowing PUT from the
    *  app origin (see docs/deploy notes) — without it the browser preflight fails
@@ -78,7 +78,7 @@ export class S3Storage implements Storage {
     const url = await getSignedUrl(
       this.client,
       new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: opts.contentType, ContentLength: opts.size }),
-      { expiresIn: 15 * 60, signableHeaders: new Set(["content-type", "content-length"]) },
+      { expiresIn: 5 * 60, signableHeaders: new Set(["content-type", "content-length"]) },
     );
     return { url, key };
   }
