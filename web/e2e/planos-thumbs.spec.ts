@@ -48,7 +48,7 @@ for (const lang of langs) {
       await setTheme(page, theme);
       await loginAs(page, "admin");
 
-      const stamp = `${Date.now()}-${info.project.name}`;
+      const stamp = `${Date.now()}-${lang}-${theme}-${info.project.name}`;
       const dir = path.join("e2e", "artifacts", "planos");
       await mkdir(dir, { recursive: true });
       const pdfPath = path.join(dir, `Planta Eléctrica ${stamp}.pdf`);
