@@ -50,7 +50,6 @@ async function applyProfileChanges(
   }
 
   let replacedPhotoKey: string | null = null;
-  let replacedSignatureKey: string | null = null;
   const changed = await prisma.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<
       Array<{
@@ -101,19 +100,13 @@ async function applyProfileChanges(
       });
     }
     if (photoKey !== undefined && locked.photoKey && locked.photoKey !== photoKey) replacedPhotoKey = locked.photoKey;
-    if (signatureKey !== undefined && locked.signatureKey && locked.signatureKey !== signatureKey) {
-      replacedSignatureKey = locked.signatureKey;
-    }
     return true;
   });
 
-  // After commit: drop the replaced objects. A firma snapshotted on an informe
-  // (Informe.requesterSignatureKey) is still needed to render that PDF, so keep it.
+  // After commit: drop the replaced photo. Replaced firmas are kept: informes
+  // snapshot the key (Informe.requesterSignatureKey) and one being created
+  // concurrently could still point at it, so deleting it could break a signed PDF.
   await removeReplacedObject(replacedPhotoKey, "applyProfileChanges");
-  if (replacedSignatureKey) {
-    const inUse = await prisma.informe.count({ where: { requesterSignatureKey: replacedSignatureKey } });
-    if (inUse === 0) await removeReplacedObject(replacedSignatureKey, "applyProfileChanges");
-  }
   return changed;
 }
 

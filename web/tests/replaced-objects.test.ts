@@ -48,13 +48,14 @@ beforeEach(() => {
 });
 
 describe("replaced identity images are removed from storage after the update", () => {
-  it("removes the old photo and an unreferenced old firma", async () => {
+  it("removes the old photo but keeps the old firma", async () => {
     await updateOwnProfile(fd({ photo: makeFixtureFile("p.png", "image/png"), signature: makeFixtureFile("s.png", "image/png") }));
     const u = await prisma.user.findUniqueOrThrow({ where: { id: adminId } });
     expect(u.photoKey).toMatch(/^new-/);
     expect(u.signatureKey).toMatch(/^new-/);
     expect(storageRemove).toHaveBeenCalledWith("photo-old.png");
-    expect(storageRemove).toHaveBeenCalledWith("sig-old.png");
+    // Firmas are never deleted: a concurrently created informe may snapshot the old key.
+    expect(storageRemove).not.toHaveBeenCalledWith("sig-old.png");
   });
 
   it("keeps an old firma that an informe still renders with", async () => {
