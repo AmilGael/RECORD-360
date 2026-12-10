@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { auth } from "@/auth";
+import { requireFreshSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getDict } from "@/i18n/server";
@@ -54,8 +54,7 @@ function toDirectoryRole(role: string): DirectoryRole {
 }
 
 export default async function AdminPage() {
-  const session = await auth();
-  const user = session!.user as { id: string; companyId: string; role: string };
+  const user = await requireFreshSession().catch(() => redirect("/login"));
   if (user.role !== "ADMIN" && user.role !== "MANAGER") redirect("/app");
   const isAdmin = user.role === "ADMIN";
   const { lang, t } = await getDict();
