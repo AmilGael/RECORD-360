@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { auth } from "@/auth";
+import { requireFreshSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getDict } from "@/i18n/server";
@@ -14,6 +14,7 @@ import { Key } from "@/components/icons";
 import { Disclosure } from "@/components/ui/disclosure";
 import type { Lang } from "@/i18n/dictionaries";
 import { formatTimestamp } from "@/lib/format/datetime";
+import { canViewSignature } from "@/lib/authz/signatures";
 
 const RESET_SENT_COOKIE = "r360_reset_sent";
 const INVITE_SENT_COOKIE = "r360_invite_sent";
@@ -54,8 +55,7 @@ function toDirectoryRole(role: string): DirectoryRole {
 }
 
 export default async function AdminPage() {
-  const session = await auth();
-  const user = session!.user as { id: string; companyId: string; role: string };
+  const user = await requireFreshSession().catch(() => redirect("/login"));
   if (user.role !== "ADMIN" && user.role !== "MANAGER") redirect("/app");
   const isAdmin = user.role === "ADMIN";
   const { lang, t } = await getDict();
@@ -63,7 +63,7 @@ export default async function AdminPage() {
   const U = t.ui;
 
   const allUsers = await prisma.user.findMany({
-    where: { companyId: user.companyId },
+    where: { companyId: user.companyId, role: { not: "SUPERADMIN" } },
     orderBy: { createdAt: "asc" },
   });
   const users = allUsers.filter((u) => !u.disabledAt);
@@ -102,7 +102,7 @@ export default async function AdminPage() {
     phone: u.phone,
     role: toDirectoryRole(u.role),
     photoUrl: u.photoKey ? `/api/media/${u.photoKey}` : null,
-    signatureUrl: u.signatureKey ? `/api/media/${u.signatureKey}` : null,
+    signatureUrl: u.signatureKey && canViewSignature(user, u) ? `/api/media/${u.signatureKey}` : null,
     verified: Boolean(u.emailVerifiedAt),
     addedLabel: formatTimestamp(u.createdAt, lang as Lang),
     assignments: assignmentsByUser.get(u.id) ?? [],

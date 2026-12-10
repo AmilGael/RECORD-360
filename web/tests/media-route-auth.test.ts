@@ -92,6 +92,20 @@ describe("GET /api/media/[key]", () => {
     expect(storageGet).toHaveBeenCalledWith("owned.png");
   });
 
+  it("does not serve an attachment once its partida is soft-deleted", async () => {
+    authMock.mockResolvedValue({ user: { id: userAId, companyId: companyAId, role: "ADMIN" } });
+    await prisma.partida.update({ where: { id: partidaAId }, data: { deletedAt: new Date() } });
+    try {
+      const response = await GET(new Request("http://test.local/api/media/owned.png"), {
+        params: Promise.resolve({ key: "owned.png" }),
+      });
+      expect(response.status).toBe(404);
+      expect(storageGet).not.toHaveBeenCalled();
+    } finally {
+      await prisma.partida.update({ where: { id: partidaAId }, data: { deletedAt: null } });
+    }
+  });
+
   it("does not serve another company's attachment", async () => {
     authMock.mockResolvedValue({ user: { id: userBId, companyId: companyBId, role: "ADMIN" } });
 

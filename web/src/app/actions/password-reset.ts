@@ -23,6 +23,7 @@ const NEUTRAL: ForgotPasswordState = { status: "sent" };
 const WINDOW_MS = 60 * 60_000;
 const REQUEST_MAX = 5;
 const RESET_MAX = 10;
+const EMAIL_REQUEST_MAX = 3;
 
 export async function requestPasswordReset(
   _prev: ForgotPasswordState,
@@ -38,6 +39,9 @@ export async function requestPasswordReset(
 
   const email = normalizeEmail(formData.get("email"));
   if (!email) return { status: "error", message: await userText("emailRequired") };
+  // Per-address cap so one inbox can't be flooded from many IPs. Same neutral
+  // answer as success, so the limit reveals nothing about the account.
+  if (await rateLimit(`reset:email:${email}`, EMAIL_REQUEST_MAX, WINDOW_MS)) return NEUTRAL;
 
   // Enumeration-safe: unknown, unactivated, or disabled accounts get the same
   // neutral answer and no token. Unactivated users must use their activation link.
@@ -96,7 +100,8 @@ export async function resetPassword(
       // Guard on disabledAt: null so a concurrent disable aborts cleanly.
       const updated = await tx.user.updateMany({
         where: { id: valid.userId, disabledAt: null },
-        data: { passwordHash },
+        // Revokes every session that existed before the reset.
+        data: { passwordHash, sessionVersion: { increment: 1 } },
       });
       if (updated.count !== 1) throw new ResetRaceError();
       await writeAudit(tx, {

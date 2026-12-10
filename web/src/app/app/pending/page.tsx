@@ -1,6 +1,7 @@
-import { auth } from "@/auth";
+import { redirect } from "next/navigation";
+import { requireFreshSession } from "@/lib/auth/session";
 import Link from "next/link";
-import type { NotificationSeverity, Role } from "@prisma/client";
+import type { NotificationSeverity } from "@prisma/client";
 import { getDict } from "@/i18n/server";
 import { projectAccessWhere } from "@/lib/authz/projects";
 import { pageWindow } from "@/lib/feed/paginate";
@@ -23,9 +24,7 @@ const PENDING_KINDS: readonly PendingKind[] = ["request", "alert", "reminder", "
 type SearchParams = { kind?: string; projectId?: string; severity?: string; due?: string; page?: string };
 
 export default async function PendingPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const session = await auth();
-  const u = session?.user as { id?: string; companyId?: string; role?: Role } | undefined;
-  if (!u?.id || !u.companyId || !u.role) return null;
+  const u = await requireFreshSession().catch(() => redirect("/login"));
   const sessionUser = { id: u.id, companyId: u.companyId, role: u.role };
 
   const { lang, t } = await getDict();

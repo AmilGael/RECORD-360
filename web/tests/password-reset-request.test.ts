@@ -86,6 +86,21 @@ describe("requestPasswordReset", () => {
     expect(sixth.status).toBe("error");
   });
 
+  it("caps one address at 3 requests per hour across IPs with the same neutral answer", async () => {
+    const u = await mkUser("per-email");
+    for (let i = 0; i < 3; i++) {
+      headerGet.mockReturnValue(`5.5.5.${i + 1}`);
+      expect(await call(u.email)).toEqual({ status: "sent" });
+    }
+    // The 4th, from a fresh IP and in different case, mints nothing and looks like success.
+    headerGet.mockReturnValue("5.5.5.99");
+    expect(await call(u.email.toUpperCase())).toEqual({ status: "sent" });
+    expect(await tokenCount(u.id)).toBe(3);
+    expect(sendMock).toHaveBeenCalledTimes(3);
+    // Unknown addresses get the identical answer once capped too.
+    for (let i = 0; i < 4; i++) expect(await call(`${tag}-ghost@example.com`)).toEqual({ status: "sent" });
+  });
+
   it("rejects an empty email with an error (before any lookup)", async () => {
     expect((await call("")).status).toBe("error");
   });

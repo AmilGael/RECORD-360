@@ -44,6 +44,8 @@ describe("resetPassword", () => {
     await expect(call(raw, "brand-new-password-1")).rejects.toThrow("REDIRECT:/login?reset=1");
     const after = await prisma.user.findUniqueOrThrow({ where: { id: u.id } });
     expect(await bcrypt.compare("brand-new-password-1", after.passwordHash!)).toBe(true);
+    // Sessions from before the reset are revoked.
+    expect(after.sessionVersion).toBe(1);
     expect(after.emailVerifiedAt?.toISOString()).toBe(new Date("2026-01-01").toISOString());
     expect(await prisma.verificationToken.count({ where: { userId: u.id, consumedAt: null } })).toBe(0);
     const log = await prisma.auditLog.findFirst({ where: { targetId: u.id, action: "user.password_reset_self" } });
