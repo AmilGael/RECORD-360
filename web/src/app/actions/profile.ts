@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { Role } from "@prisma/client";
 import { storage } from "@/lib/storage";
 import { uploadBrandedImage } from "@/lib/storage/image-upload";
+import { removeReplacedObject } from "@/lib/storage/remove-replaced";
 import { writeAudit } from "@/lib/audit/log";
 import { requireFreshSession } from "@/lib/auth/session";
 import { UserError } from "@/lib/errors/user-error";
@@ -48,10 +49,18 @@ async function applyProfileChanges(
     return false;
   }
 
-  return prisma.$transaction(async (tx) => {
+  let replacedPhotoKey: string | null = null;
+  let replacedSignatureKey: string | null = null;
+  const changed = await prisma.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<
-      Array<{ name: string; phone: string | null; signatureKey: string | null; disabledAt: Date | null }>
-    >`SELECT "name", "phone", "signatureKey", "disabledAt" FROM "User" WHERE "id" = ${target.id} FOR UPDATE`;
+      Array<{
+        name: string;
+        phone: string | null;
+        photoKey: string | null;
+        signatureKey: string | null;
+        disabledAt: Date | null;
+      }>
+    >`SELECT "name", "phone", "photoKey", "signatureKey", "disabledAt" FROM "User" WHERE "id" = ${target.id} FOR UPDATE`;
     if (!locked || locked.disabledAt) throw new Error("Forbidden");
 
     const data: { name?: string; phone?: string | null; photoKey?: string; signatureKey?: string } = {};
@@ -91,8 +100,21 @@ async function applyProfileChanges(
           : `Firma reemplazada: ${displayName}`,
       });
     }
+    if (photoKey !== undefined && locked.photoKey && locked.photoKey !== photoKey) replacedPhotoKey = locked.photoKey;
+    if (signatureKey !== undefined && locked.signatureKey && locked.signatureKey !== signatureKey) {
+      replacedSignatureKey = locked.signatureKey;
+    }
     return true;
   });
+
+  // After commit: drop the replaced objects. A firma snapshotted on an informe
+  // (Informe.requesterSignatureKey) is still needed to render that PDF, so keep it.
+  await removeReplacedObject(replacedPhotoKey, "applyProfileChanges");
+  if (replacedSignatureKey) {
+    const inUse = await prisma.informe.count({ where: { requesterSignatureKey: replacedSignatureKey } });
+    if (inUse === 0) await removeReplacedObject(replacedSignatureKey, "applyProfileChanges");
+  }
+  return changed;
 }
 
 /** Set a member's phone, photo and/or firma. ADMIN/MANAGER, same company. */
@@ -148,7 +170,9 @@ export async function updateCompanySeal(formData: FormData) {
   if (!(seal instanceof File) || seal.size === 0) throw new UserError("selectPng");
   const sealKey = await uploadBrandedImage(seal, storage, { pngOnly: true });
 
-  await prisma.$transaction(async (tx) => {
+  const previousSealKey = await prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<Array<{ sealKey: string | null }>>`
+      SELECT "sealKey" FROM "Company" WHERE "id" = ${actor.companyId} FOR UPDATE`;
     await tx.company.update({ where: { id: actor.companyId }, data: { sealKey } });
     await writeAudit(tx, {
       companyId: actor.companyId,
@@ -158,7 +182,9 @@ export async function updateCompanySeal(formData: FormData) {
       targetId: actor.companyId,
       summary: "Sello de la compañía actualizado",
     });
+    return locked?.sealKey ?? null;
   });
+  if (previousSealKey && previousSealKey !== sealKey) await removeReplacedObject(previousSealKey, "updateCompanySeal");
   revalidatePath("/app/admin");
   revalidatePath("/app/settings");
 }

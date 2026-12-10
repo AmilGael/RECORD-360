@@ -123,10 +123,11 @@ describe("updateUserEmail", () => {
       await rejectedText(updateUserEmail(fd({ userId: residentId, email: legacyMixedEmail.toLowerCase() }))),
     ).toBe(dictionaries.es.serverErrors.emailTaken);
 
-    // Another company's user email, submitted uppercased — must not confirm existence
+    // Another company's user email, submitted uppercased: same answer as a same-company clash,
+    // so the message does not reveal which company holds the address.
     expect(
       await rejectedText(updateUserEmail(fd({ userId: residentId, email: outsiderEmail.toUpperCase() }))),
-    ).toBe(dictionaries.es.serverErrors.emailUnavailable);
+    ).toBe(dictionaries.es.serverErrors.emailTaken);
   });
 
   it("rejects MANAGER", async () => {
@@ -179,7 +180,7 @@ describe("updateUserEmail", () => {
     expect(dupErr).toEqual({ error: dictionaries.es.serverErrors.emailTaken });
 
     const crossErr = await updateUserEmailForm(null, fd({ userId: residentId, email: outsiderEmail.toUpperCase() }));
-    expect(crossErr).toEqual({ error: dictionaries.es.serverErrors.emailUnavailable });
+    expect(crossErr).toEqual({ error: dictionaries.es.serverErrors.emailTaken });
 
     const ok = await updateUserEmailForm(null, fd({ userId: legacyMixedId, email: `legacy-fixed-${s}@obra.do` }));
     expect(ok).toBeNull();

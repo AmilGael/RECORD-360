@@ -3,7 +3,8 @@ import { contentTypeForKey } from "@/lib/storage/mime";
 import { Readable } from "node:stream";
 import path from "node:path";
 import { prisma } from "@/lib/db";
-import { hasCompanyWideAccess, projectAccessWhere } from "@/lib/authz/projects";
+import { projectAccessWhere } from "@/lib/authz/projects";
+import { signatureAccessWhere } from "@/lib/authz/signatures";
 import { requireFreshSession } from "@/lib/auth/session";
 
 // Re-sent on every response (including 401/403/404) because /api/media is
@@ -37,14 +38,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ key: string }>
 
     const url = `/api/media/${safeKey}`;
     const accessWhere = projectAccessWhere(sessionUser);
-    const signatureWhere = hasCompanyWideAccess(sessionUser.role)
-      ? { companyId: sessionUser.companyId, signatureKey: safeKey }
-      : { companyId: sessionUser.companyId, id: sessionUser.id, signatureKey: safeKey };
+    const signatureWhere = signatureAccessWhere(sessionUser, safeKey);
 
     const [attachment, changeAttachment, document, documentThumb, coverProject, memberPhoto, memberSignature, company] =
       await Promise.all([
         prisma.attachment.findFirst({
-          where: { url, registro: { partida: { project: accessWhere } } },
+          where: { url, registro: { partida: { deletedAt: null, project: accessWhere } } },
           select: { id: true },
         }),
         prisma.changeAttachment.findFirst({
@@ -61,7 +60,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ key: string }>
         }),
         // Identity images (R1): covers are project-scoped; member photos and the
         // company seal are company-scoped; signatures are restricted to the
-        // owner or ADMIN/MANAGER of the company.
+        // owner or an ADMIN/MANAGER who could manage that member.
         prisma.project.findFirst({ where: { coverImageKey: safeKey, ...accessWhere }, select: { id: true } }),
         prisma.user.findFirst({
           where: { companyId: sessionUser.companyId, photoKey: safeKey },
