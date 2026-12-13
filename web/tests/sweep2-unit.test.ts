@@ -11,7 +11,7 @@ import {
   buildInformeSystem,
   buildInformeUserMessage,
 } from "@/lib/informes/prompt";
-import { InMemoryQueue, purgeStaleUnowned, unsyncedCountForUser, UNOWNED_MAX_AGE_MS } from "@/lib/offline/queue";
+import { InMemoryQueue, claimUnownedItems, unsyncedCountForUser } from "@/lib/offline/queue";
 import { syncQueue } from "@/lib/offline/sync";
 import { belongsToUser, type QueuedRegistro } from "@/lib/offline/types";
 import { parseProgressPct } from "@/lib/registro/validate";
@@ -273,15 +273,16 @@ describe("C2: offline queue user scoping", () => {
     expect(belongsToUser({ userId: "u2" }, undefined)).toBe(false);
   });
 
-  it("purgeStaleUnowned deletes only userId-less items older than 30 days", async () => {
+  it("claimUnownedItems gives legacy items to the signed-in user once", async () => {
     const queue = new InMemoryQueue();
-    const now = Date.parse("2026-12-09T12:00:00.000Z");
-    const at = (ms: number) => new Date(now - ms).toISOString();
-    await queue.enqueue({ ...item("old-legacy", undefined), clientCapturedAt: at(UNOWNED_MAX_AGE_MS + 1) });
-    await queue.enqueue({ ...item("new-legacy", undefined), clientCapturedAt: at(UNOWNED_MAX_AGE_MS - 1) });
-    await queue.enqueue({ ...item("old-owned", "user-A"), clientCapturedAt: at(UNOWNED_MAX_AGE_MS * 2) });
-    expect(await purgeStaleUnowned(queue, now)).toBe(1);
-    expect((await queue.all()).map((i) => i.id).sort()).toEqual(["new-legacy", "old-owned"]);
+    await queue.enqueue(item("legacy", undefined));
+    await queue.enqueue(item("theirs", "user-B"));
+    expect(await claimUnownedItems(queue, "user-A")).toBe(1);
+    const byId = Object.fromEntries((await queue.all()).map((i) => [i.id, i.userId]));
+    expect(byId).toEqual({ legacy: "user-A", theirs: "user-B" });
+    // A later user on the same device does not take them over.
+    expect(await claimUnownedItems(queue, "user-C")).toBe(0);
+    expect(await unsyncedCountForUser(queue, "user-C")).toBe(0);
   });
 
   it("unsyncedCountForUser counts only the signed-in user's items", async () => {

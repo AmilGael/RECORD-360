@@ -9,7 +9,8 @@ export interface QueuedRegistro {
   partidaId: string;
   /**
    * Signed-in owner at capture time. Absent on legacy items queued before user
-   * scoping; those belong to nobody, never sync, and are deleted after 30 days.
+   * scoping; claimUnownedItems gives them to the first user who signs in after
+   * the upgrade.
    */
   userId?: string;
   text: string | null;
@@ -70,7 +71,7 @@ export function isSyncErrorCode(value: unknown): value is SyncErrorCode {
  * are hidden and never touched by this user's sync pass. Legacy items without
  * a stored `userId` belong to nobody: on a shared device the app cannot tell
  * who captured them, so they are never synced under whoever signs in next
- * (see purgeStaleUnowned for their cleanup).
+ * (claimUnownedItems assigns them once, on the next sign-in).
  */
 export function belongsToUser(item: Pick<QueuedRegistro, "userId">, userId?: string): boolean {
   if (!item.userId || !userId) return false;

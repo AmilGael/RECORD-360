@@ -113,6 +113,11 @@ async function isKeyRegistered(key: string): Promise<boolean> {
   return existing != null;
 }
 
+/** `imageDimensionsTooBig` interpolates the limit; other keys take no params. */
+function dimensionParams(errorKey: string): Record<string, string> | undefined {
+  return errorKey === "imageDimensionsTooBig" ? { max: "40 MP" } : undefined;
+}
+
 type ThumbCheckResult =
   | { ok: true }
   | { ok: false; errorKey: "fileType" | "fileTooBig" | "imageDimensionsTooBig" };
@@ -255,7 +260,7 @@ export async function registerDocument(_prev: DocResult | null, formData: FormDa
     const stored = await verifyStoredUpload(key, expectedType);
     if (!stored.ok) {
       await storage.remove(key).catch(() => {});
-      return { ok: false, error: await userText(stored.errorKey) };
+      return { ok: false, error: await userText(stored.errorKey, dimensionParams(stored.errorKey)) };
     }
 
     // A miniature that fails its grant, size, magic-byte, or dimension check
@@ -264,7 +269,8 @@ export async function registerDocument(_prev: DocResult | null, formData: FormDa
     // serves it.
     const thumb = readThumbGrant(formData);
     let thumbKey: string | null = null;
-    if (thumb && verifyImageThumbGrant(user.id, projectId, thumb) && !(await isKeyRegistered(thumb.key))) {
+    // thumb.key === key would let the miniature cleanup delete the main file.
+    if (thumb && thumb.key !== key && verifyImageThumbGrant(user.id, projectId, thumb) && !(await isKeyRegistered(thumb.key))) {
       const thumbType = contentTypeForKey(thumb.key);
       const check = thumbType ? await verifyStoredThumbnail(thumb.key, thumbType) : { ok: false as const, errorKey: "fileType" as const };
       if (check.ok) {
@@ -311,7 +317,7 @@ export async function setDocumentThumbnail(_prev: DocResult | null, formData: Fo
       const check = thumbType ? await verifyStoredThumbnail(grant.key, thumbType) : { ok: false as const, errorKey: "fileType" as const };
       if (!check.ok) {
         await storage.remove(grant.key).catch(() => {});
-        return { ok: false, error: await userText(check.errorKey) };
+        return { ok: false, error: await userText(check.errorKey, dimensionParams(check.errorKey)) };
       }
       thumbKey = grant.key;
     } else {
@@ -323,7 +329,9 @@ export async function setDocumentThumbnail(_prev: DocResult | null, formData: Fo
       where: { id: doc.id, thumbKey: null },
       data: { thumbKey },
     });
-    if (updated.count === 0) {
+    // Lost the race for this document: drop our miniature, unless a concurrent
+    // request has since recorded the same key on another row.
+    if (updated.count === 0 && !(await isKeyRegistered(thumbKey))) {
       await storage.remove(thumbKey).catch(() => {});
     }
     return { ok: true };

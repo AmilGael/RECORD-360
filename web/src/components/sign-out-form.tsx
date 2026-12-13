@@ -3,6 +3,12 @@
 import { useRef, type FormEvent, type ReactNode } from "react";
 import { IndexedDbQueue, unsyncedCountForUser } from "@/lib/offline/queue";
 
+// One connection per page, like the composer and pending list.
+let queue: IndexedDbQueue | null = null;
+function getQueue() {
+  return (queue ??= new IndexedDbQueue());
+}
+
 /**
  * Sign-out form that first checks this device's offline queue: when the user
  * still has registros waiting on the server, it asks before leaving (they stay
@@ -23,6 +29,7 @@ export function SignOutForm({
   children: ReactNode;
 }) {
   const confirmed = useRef(false);
+  const checking = useRef(false);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     if (confirmed.current) {
@@ -30,16 +37,26 @@ export function SignOutForm({
       return;
     }
     e.preventDefault();
+    if (checking.current) return; // a double click while the queue is read
+    checking.current = true;
     const form = e.currentTarget;
-    let count = 0;
     try {
-      count = await unsyncedCountForUser(new IndexedDbQueue(), userId);
-    } catch {
-      count = 0; // no IndexedDB (private mode): nothing can be queued
+      let count = 0;
+      try {
+        count = await unsyncedCountForUser(getQueue(), userId);
+      } catch {
+        count = 0; // no IndexedDB (private mode): nothing can be queued
+      }
+      if (count > 0 && !window.confirm(pendingConfirm.replace("{count}", String(count)))) return;
+      confirmed.current = true;
+      try {
+        form.requestSubmit();
+      } finally {
+        confirmed.current = false;
+      }
+    } finally {
+      checking.current = false;
     }
-    if (count > 0 && !window.confirm(pendingConfirm.replace("{count}", String(count)))) return;
-    confirmed.current = true;
-    form.requestSubmit();
   }
 
   return (

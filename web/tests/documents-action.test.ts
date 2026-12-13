@@ -204,6 +204,35 @@ describe("registerDocument", () => {
     expect(storageRemove).toHaveBeenCalledWith(imgKey);
     expect(await prisma.document.findFirst({ where: { projectId, title: "bomba-directa" } })).toBeNull();
   });
+  it("names the 40 MP limit when a presigned IMAGE is too large", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const imgKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee23.png";
+    storageStat.mockResolvedValue({ size: 200_000 });
+    storageGetRange.mockResolvedValue(makePngHeader(10_000, 10_000));
+    const grant = issueUploadGrant(adminId, projectId, imgKey, "IMAGE");
+    const res = await registerDocument(null, fdForRegister(grant));
+    expect(res.ok).toBe(false);
+    expect(res.ok ? "" : res.error).toContain("40 MP");
+    expect(res.ok ? "" : res.error).not.toContain("{max}");
+  });
+  it("ignores a thumbnail grant for the main file's own key, without deleting the file", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const imgKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee24.png";
+    storageGetRange.mockResolvedValue(makePngHeader(4000, 3000));
+    storageStat.mockResolvedValue({ size: 3 * 1024 * 1024 });
+    const grant = issueUploadGrant(adminId, projectId, imgKey, "IMAGE");
+    const fd = fdForRegister(grant);
+    fd.set("title", "misma-llave");
+    fd.set("thumbKey", grant.key);
+    fd.set("thumbFileType", grant.fileType);
+    fd.set("thumbExp", String(grant.exp));
+    fd.set("thumbToken", grant.token);
+    const res = await registerDocument(null, fd);
+    expect(res.ok).toBe(true);
+    expect(storageRemove).not.toHaveBeenCalled();
+    const doc = await prisma.document.findFirstOrThrow({ where: { projectId, title: "misma-llave" } });
+    expect(doc.thumbKey).toBeNull();
+  });
   it("rejects and deletes a presigned IMAGE whose dimensions cannot be parsed", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const imgKey = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee23.jpg";
