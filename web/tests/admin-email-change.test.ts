@@ -116,18 +116,18 @@ describe("updateUserEmail", () => {
     // Exact lowercase row in DB, submitted uppercased
     expect(
       await rejectedText(updateUserEmail(fd({ userId: residentId, email: managerEmail.toUpperCase() }))),
-    ).toBe(dictionaries.es.serverErrors.emailTaken);
+    ).toBe(dictionaries.es.serverErrors.emailUnavailable);
 
     // Mixed-case legacy row in DB, submitted lowercased
     expect(
       await rejectedText(updateUserEmail(fd({ userId: residentId, email: legacyMixedEmail.toLowerCase() }))),
-    ).toBe(dictionaries.es.serverErrors.emailTaken);
+    ).toBe(dictionaries.es.serverErrors.emailUnavailable);
 
     // Another company's user email, submitted uppercased: same answer as a same-company clash,
     // so the message does not reveal which company holds the address.
     expect(
       await rejectedText(updateUserEmail(fd({ userId: residentId, email: outsiderEmail.toUpperCase() }))),
-    ).toBe(dictionaries.es.serverErrors.emailTaken);
+    ).toBe(dictionaries.es.serverErrors.emailUnavailable);
   });
 
   it("rejects MANAGER", async () => {
@@ -177,10 +177,10 @@ describe("updateUserEmail", () => {
   it("updateUserEmailForm returns localized error text on failure and null on success", async () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const dupErr = await updateUserEmailForm(null, fd({ userId: residentId, email: managerEmail.toUpperCase() }));
-    expect(dupErr).toEqual({ error: dictionaries.es.serverErrors.emailTaken });
+    expect(dupErr).toEqual({ error: dictionaries.es.serverErrors.emailUnavailable });
 
     const crossErr = await updateUserEmailForm(null, fd({ userId: residentId, email: outsiderEmail.toUpperCase() }));
-    expect(crossErr).toEqual({ error: dictionaries.es.serverErrors.emailTaken });
+    expect(crossErr).toEqual({ error: dictionaries.es.serverErrors.emailUnavailable });
 
     const ok = await updateUserEmailForm(null, fd({ userId: legacyMixedId, email: `legacy-fixed-${s}@obra.do` }));
     expect(ok).toBeNull();

@@ -393,9 +393,8 @@ export async function createUser(formData: FormData) {
         where: { email: { equals: email, mode: "insensitive" } },
         select: { id: true, companyId: true },
       });
-      if (existing) {
-        throw new UserError(existing.companyId === companyId ? "emailTaken" : "emailUnavailable");
-      }
+      // One vague answer for any collision, so no other company's account is confirmed.
+      if (existing) throw new UserError("emailUnavailable");
       const created = await tx.user.create({
         data: { email, name, role: submitted as Role, companyId },
       });
@@ -413,12 +412,7 @@ export async function createUser(formData: FormData) {
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      // Only confirm an existing account if it belongs to the caller's company.
-      const existingInCompany = await prisma.user.findFirst({
-        where: { companyId, email: { equals: email, mode: "insensitive" } },
-        select: { id: true },
-      });
-      throw new UserError(existingInCompany ? "emailTaken" : "emailUnavailable");
+      throw new UserError("emailUnavailable");
     }
     throw e;
   }
@@ -627,8 +621,8 @@ export async function updateUserEmail(formData: FormData) {
         },
         select: { id: true, companyId: true },
       });
-      // Same answer whichever company holds the address.
-      if (existing) throw new UserError("emailTaken");
+      // One vague answer for any collision, so no other company's account is confirmed.
+      if (existing) throw new UserError("emailUnavailable");
 
       await tx.user.update({
         where: { id: target.id },
@@ -650,7 +644,7 @@ export async function updateUserEmail(formData: FormData) {
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      throw new UserError("emailTaken");
+      throw new UserError("emailUnavailable");
     }
     throw e;
   }

@@ -31,6 +31,13 @@ describe("isCrossOriginRequest", () => {
     expect(isCrossOriginRequest(req("http://localhost:3000/api/x", "http://localhost:4000"), "")).toBe(true);
   });
 
+  it("blocks an Origin-less request only when the browser marks it cross-site", () => {
+    const cross = new Request("https://raphel360.com/api/x", { method: "POST", headers: { "Sec-Fetch-Site": "cross-site" } });
+    const same = new Request("https://raphel360.com/api/x", { method: "POST", headers: { "Sec-Fetch-Site": "same-origin" } });
+    expect(isCrossOriginRequest(cross, "https://raphel360.com")).toBe(true);
+    expect(isCrossOriginRequest(same, "https://raphel360.com")).toBe(false);
+  });
+
   it("rejects an opaque or malformed Origin", () => {
     expect(isCrossOriginRequest(req("https://raphel360.com/api/x", "null"), "https://raphel360.com")).toBe(true);
     expect(isCrossOriginRequest(req("https://raphel360.com/api/x", "not a url"), "https://raphel360.com")).toBe(true);

@@ -39,6 +39,8 @@ export async function requestPasswordReset(
 
   const email = normalizeEmail(formData.get("email"));
   if (!email) return { status: "error", message: await userText("emailRequired") };
+  // No real address is longer; also keeps the rate-limit key under the index size limit.
+  if (email.length > 254) return NEUTRAL;
   // Per-address cap so one inbox can't be flooded from many IPs. Same neutral
   // answer as success, so the limit reveals nothing about the account.
   if (await rateLimit(`reset:email:${email}`, EMAIL_REQUEST_MAX, WINDOW_MS)) return NEUTRAL;
