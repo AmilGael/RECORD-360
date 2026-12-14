@@ -8,7 +8,7 @@ import { touchProjectSeen } from "@/lib/activity/seen";
  * `<MarkSiteSeen />` invokes it from a layout mount effect (`ProjectLayout` /
  * `PartidaLayout`). Calling a Server Action from a layout mount effect
  * dispatches onto Next.js 15's AppRouter `actionQueue` and can collide with a
- * streamed child `redirect()` (e.g. legacy `?tab=` links), triggering React
+ * streamed child `redirect()` (e.g. legacy tab-query links), triggering React
  * error #310 inside `AppRouter`. A plain `fetch` POST never touches the router
  * queue or client Router Cache.
  */

@@ -12,7 +12,7 @@ import { useEffect, useRef } from "react";
  * Uses a Route Handler (`POST /api/projects/[id]/seen`) instead of a Server
  * Action so firing on layout mount never dispatches onto Next.js's AppRouter
  * `actionQueue` (which would otherwise race with streamed child `redirect()`
- * calls such as legacy `?tab=` redirects).
+ * calls such as legacy tab-query redirects).
  */
 export function MarkSiteSeen({ projectId }: { projectId: string }) {
   const recordedForRef = useRef<string | null>(null);

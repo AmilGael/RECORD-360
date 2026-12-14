@@ -11,7 +11,7 @@ import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
  * - NEVER call this during Server Component render (layouts or pages): Next.js
  *   `<Link>` prefetching renders target layouts in the background and would
  *   silently mark unvisited sites as seen. Record visits only from a browser
- *   mount effect via `<MarkSiteSeen />` -> `recordSiteVisit`.
+ *   mount effect via `<MarkSiteSeen />` -> `POST /api/projects/[id]/seen`.
  * - Best-effort: swallows unexpected DB errors so a seen marker can never
  *   disrupt reading a site.
  */
