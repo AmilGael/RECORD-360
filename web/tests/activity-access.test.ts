@@ -25,6 +25,7 @@ vi.mock("@/lib/auth/session", () => ({ requireFreshSession: requireFreshSessionM
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
 
 import { recordSiteVisit } from "@/app/actions/activity";
+import { POST as markProjectSeenPost } from "@/app/api/projects/[id]/seen/route";
 import { loadActivityDashboard } from "@/lib/activity/load";
 import { markAllAccessibleProjectsSeen, touchProjectSeen } from "@/lib/activity/seen";
 
@@ -557,5 +558,48 @@ describe("recordSiteVisit server action & prefetch safety", () => {
       expect(source).not.toMatch(/from\s+["']@\/lib\/activity\/seen["']/);
       expect(source).toContain("<MarkSiteSeen");
     }
+  });
+
+  it("records visits through POST /api/projects/[id]/seen without invoking a server action from MarkSiteSeen", async () => {
+    const componentSource = readFileSync(
+      path.resolve(__dirname, "../src/components/mark-site-seen.tsx"),
+      "utf8",
+    );
+    expect(componentSource).toContain("/api/projects/");
+    expect(componentSource).not.toContain("recordSiteVisit");
+
+    requireFreshSessionMock.mockResolvedValue({
+      id: "u-res",
+      companyId: "co-1",
+      role: Role.RESIDENT,
+    });
+    prismaMock.project.findFirst.mockResolvedValue({ id: "p-assigned" });
+
+    const res = await markProjectSeenPost(new Request("http://localhost/api/projects/p-assigned/seen", { method: "POST" }), {
+      params: Promise.resolve({ id: " p-assigned " }),
+    });
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ ok: true });
+    expect(prismaMock.project.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "p-assigned",
+        companyId: "co-1",
+        archivedAt: null,
+        assignments: { some: { userId: "u-res" } },
+      },
+      select: { id: true },
+    });
+    expect(prismaMock.projectSeen.upsert).toHaveBeenCalledTimes(1);
+    expect(revalidatePathMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 from POST /api/projects/[id]/seen when unauthenticated", async () => {
+    requireFreshSessionMock.mockRejectedValue(new Error("Unauthorized"));
+
+    const res = await markProjectSeenPost(new Request("http://localhost/api/projects/p1/seen", { method: "POST" }), {
+      params: Promise.resolve({ id: "p1" }),
+    });
+    expect(res.status).toBe(401);
+    expect(prismaMock.projectSeen.upsert).not.toHaveBeenCalled();
   });
 });
