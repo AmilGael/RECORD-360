@@ -72,4 +72,16 @@ describe("SQL fold", () => {
     `);
     expect(rows[0]).toEqual({ pctHit: true, pctMiss: false, underHit: true, underMiss: false });
   });
+
+  it("matches NFD-decomposed column text (e.g. macOS paste) against NFC and unaccented queries", async () => {
+    const nfdSpanish = "Mamposteri\u0301a";
+    const nfdSkoda = "Taller S\u030ckoda";
+    const rows = await prisma.$queryRaw<{ nfcQuery: boolean; plainQuery: boolean; skoda: boolean }[]>(Prisma.sql`
+      SELECT
+        ${foldedLike(Prisma.sql`${nfdSpanish}`, searchLikePattern("Mampostería")!)} AS "nfcQuery",
+        ${foldedLike(Prisma.sql`${nfdSpanish}`, searchLikePattern("mamposteria")!)} AS "plainQuery",
+        ${foldedLike(Prisma.sql`${nfdSkoda}`, searchLikePattern("Škoda")!)} AS skoda
+    `);
+    expect(rows[0]).toEqual({ nfcQuery: true, plainQuery: true, skoda: true });
+  });
 });

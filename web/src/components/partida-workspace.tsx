@@ -168,6 +168,18 @@ export function PartidaWorkspace({
 
   const select = useCallback((id: string) => setSelectedId(id), []);
   const closePanel = useCallback(() => setSelectedId(undefined), []);
+  // When opened from a URL that already carries `?p=` (deep link, reload,
+  // Volver from Cuaderno, bloque breadcrumb), strip `p` from the underlying
+  // entry before pushing `{ sheet: true }` with the original URL so every
+  // close path pops onto an entry without `p` and never reopens on popstate.
+  const prepareSheetHistory = useCallback(() => {
+    const current = new URL(window.location.href);
+    if (!current.searchParams.has("p")) return;
+    const base = new URL(current.href);
+    base.searchParams.delete("p");
+    window.history.replaceState(window.history.state, "", base.href);
+    return current.href;
+  }, []);
 
   // The sheet hands focus back to the button that opened it. When concluding or
   // reopening moved that row to another group the button is gone, so focus
@@ -344,6 +356,7 @@ export function PartidaWorkspace({
         open={Boolean(shell)}
         title={optPreview?.name ?? shell?.name ?? ""}
         onClose={closePanel}
+        beforeHistoryPush={prepareSheetHistory}
         closeLabel={panelT.panelClose}
         wrapTitle
       >

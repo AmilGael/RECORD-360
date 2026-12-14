@@ -1,15 +1,14 @@
 import { requireFreshSession } from "@/lib/auth/session";
-import { searchProject } from "@/lib/project/search";
+import { normalizeProjectSearchQuery, searchProject } from "@/lib/project/search";
 
 const EMPTY = { partidas: [], registros: [], documentos: [], cambios: [] };
-const MAX_QUERY = 200;
 
 /** Instant obra search. A hidden obra is 404, not 403. */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireFreshSession();
     const { id } = await ctx.params;
-    const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, MAX_QUERY);
+    const q = normalizeProjectSearchQuery(new URL(req.url).searchParams.get("q"));
     // The box does not search under 2 characters. Skip the database entirely.
     if (q.length < 2) {
       return Response.json(EMPTY, { headers: { "Cache-Control": "private, no-store" } });

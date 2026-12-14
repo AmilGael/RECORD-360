@@ -1917,7 +1917,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   color: var(--ink);
 }
 .raphel-app .analitica-card span { font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--steel); }
-.raphel-app .analitica-card-alert { color: var(--state-blocked); font-weight: 700; margin-top: 2px; }
+.raphel-app .analitica-card .analitica-card-alert { color: var(--state-blocked); font-weight: 700; margin-top: 2px; }
 
 .raphel-app .analitica-charts-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
 @media (min-width: 960px) { .raphel-app .analitica-charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -1928,9 +1928,10 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 .raphel-app .analitica-chart-card.is-full { grid-column: 1 / -1; }
 .raphel-app .analitica-chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .raphel-app .analitica-chart-head h2 { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--ink); }
-.raphel-app .analitica-bar-chart { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; gap: 6px; height: 148px; padding-top: 18px; border-bottom: 1px solid var(--line); }
+.raphel-app .analitica-bar-chart { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; gap: 6px; height: 148px; padding-top: 24px; border-bottom: 1px solid var(--line); }
 .raphel-app .analitica-bar-col { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .raphel-app .analitica-bar-fill {
+  position: relative; flex-shrink: 0;
   width: 100%; max-width: 32px; min-height: 3px; border-radius: 4px 4px 0 0;
   background: var(--accent); transform-origin: bottom;
   transition: opacity 150ms var(--ease), transform 150ms var(--ease);
@@ -1938,8 +1939,9 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 .raphel-app .analitica-bar-fill.is-zero { background: var(--paper-3); min-height: 3px; }
 .raphel-app .analitica-bar-col:hover .analitica-bar-fill { opacity: 0.85; }
 .raphel-app .analitica-bar-val {
+  position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%);
   font-family: var(--font-mono), monospace; font-size: 0.75rem; font-variant-numeric: tabular-nums;
-  color: var(--ink-soft); margin-bottom: 4px;
+  color: var(--ink-soft); line-height: 1; white-space: nowrap; pointer-events: none;
 }
 .raphel-app .analitica-weekly-labels {
   display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; margin-top: 8px;

@@ -4,9 +4,23 @@ import Link from "next/link";
 export type SearchResultsView = {
   partidas: { id: string; name: string }[];
   registros: { id: string; partidaId: string; partidaName: string; text: string | null }[];
-  documentos: { id: string; title: string | null; url: string; kind: string }[];
+  documentos: { id: string; title: string | null; fileName: string | null; url: string; kind: string }[];
   cambios: { id: string; code: string; title: string }[];
 };
+
+export function documentSearchLabel(d: {
+  title: string | null;
+  fileName?: string | null;
+  url: string;
+  kind: string;
+}): string {
+  const title = d.title?.trim();
+  if (title) return title;
+  const fileName = d.fileName?.trim();
+  if (fileName) return fileName;
+  const tail = d.url.split("/").pop()?.trim();
+  return tail || d.kind;
+}
 
 type T = { searchResults: string; searchNoResults: string; searchInPartidas: string; searchInRegistros: string; searchInDocumentos: string; searchInCambios: string };
 
@@ -35,7 +49,7 @@ export function ProjectSearchResultsPanel({ projectId, results, t }: { projectId
       {results.documentos.length > 0 && (
         <Group label={t.searchInDocumentos}>
           {results.documentos.map((d) => (
-            <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer" className="search-hit">{d.title ?? d.url.split("/").pop()}</a>
+            <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer" className="search-hit">{documentSearchLabel(d)}</a>
           ))}
         </Group>
       )}

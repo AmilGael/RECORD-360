@@ -4,14 +4,19 @@ import { SQL_FOLD_FROM, SQL_FOLD_TO } from "@/lib/text/fold";
 const FROM = Prisma.raw(`'${SQL_FOLD_FROM}'`);
 const TO = Prisma.raw(`'${SQL_FOLD_TO}'`);
 
-/** Locale-independent fold. `lower` may leave Á as Á; `translate` still maps it. */
+/**
+ * Locale-independent fold. `normalize(..., NFC)` composes decomposed (NFD, e.g.
+ * macOS) text so `translate` can map accented characters; `lower` may leave Á as
+ * Á under C locale, and `translate` still maps it. Safe on Postgres 13+ with no
+ * expression index on these columns (queries scope by projectId/userId first).
+ */
 export function foldedExpr(column: Prisma.Sql): Prisma.Sql {
-  return Prisma.sql`translate(lower(${column}), ${FROM}, ${TO})`;
+  return Prisma.sql`translate(lower(normalize(${column}, NFC)), ${FROM}, ${TO})`;
 }
 
 /** Same fold applied to a bound string, for the parity check against foldForSearch. */
 export function foldedValue(value: string): Prisma.Sql {
-  return Prisma.sql`translate(lower(${value}), ${FROM}, ${TO})`;
+  return Prisma.sql`translate(lower(normalize(${value}, NFC)), ${FROM}, ${TO})`;
 }
 
 /**

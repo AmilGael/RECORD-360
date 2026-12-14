@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Search, X } from "@/components/icons";
 import { ProjectSearchResultsPanel, type SearchResultsView } from "@/components/project-search-results";
+import { normalizeProjectSearchQuery, PROJECT_SEARCH_MAX_QUERY } from "@/lib/project/search-query";
 import { replaceUrlPreservingState } from "@/lib/ui/replace-url";
 
 type T = {
@@ -43,7 +44,8 @@ export function ObraSearch({
   useEffect(() => {
     const ac = new AbortController();
     const timer = window.setTimeout(() => {
-      const next = q.trim();
+      const next = normalizeProjectSearchQuery(q);
+      const initial = normalizeProjectSearchQuery(initialQuery);
       const url = new URL(window.location.href);
       const current = url.searchParams.get("q") ?? "";
       if (next !== current) {
@@ -54,10 +56,10 @@ export function ObraSearch({
       if (next.length < 2) {
         setLoading(false);
         setFailed(false);
-        setResults(next === initialQuery.trim() ? initialResults : null);
+        setResults(next === initial ? initialResults : null);
         return;
       }
-      if (next === initialQuery.trim() && initialResults) {
+      if (next === initial && initialResults) {
         setResults(initialResults);
         setLoading(false);
         setFailed(false);
@@ -72,6 +74,7 @@ export function ObraSearch({
         })
         .catch((e: unknown) => {
           if (e instanceof DOMException && e.name === "AbortError") return;
+          setResults(null);
           setFailed(true);
         })
         .finally(() => {
@@ -104,6 +107,7 @@ export function ObraSearch({
               id={inputId}
               name="q"
               value={q}
+              maxLength={PROJECT_SEARCH_MAX_QUERY}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t.searchObra}
               className="search-input"
@@ -124,7 +128,7 @@ export function ObraSearch({
       </form>
       {loading && <p role="status" className="mono text-steel text-xs mt-2 mb-0">{t.searchLoading}</p>}
       {failed && <p role="alert" className="form-error mt-2 mb-0">{t.searchError}</p>}
-      {results && <ProjectSearchResultsPanel projectId={projectId} results={results} t={panelT} />}
+      {!failed && results && <ProjectSearchResultsPanel projectId={projectId} results={results} t={panelT} />}
     </section>
   );
 }
