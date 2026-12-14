@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { loadPartida } from "@/lib/partida/load";
+import { touchProjectSeen } from "@/lib/activity/seen";
 import type { Role } from "@prisma/client";
 
 /**
@@ -21,6 +22,8 @@ export default async function PartidaLayout({
   const { id } = await params;
   const session = await auth();
   const user = session!.user as { id: string; companyId: string; role: Role };
-  if (!(await loadPartida(id, user.id, user.companyId, user.role))) notFound();
+  const partida = await loadPartida(id, user.id, user.companyId, user.role);
+  if (!partida) notFound();
+  await touchProjectSeen(user, partida.projectId, { skipAccessCheck: true });
   return children;
 }

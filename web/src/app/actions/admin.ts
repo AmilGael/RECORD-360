@@ -72,6 +72,7 @@ export async function createProject(formData: FormData) {
     },
   });
   revalidatePath("/app");
+  revalidatePath("/app/obras");
 }
 
 export async function createPartida(formData: FormData) {
@@ -145,6 +146,7 @@ export async function createSegment(formData: FormData) {
   }
   revalidatePath(`/app/projects/${projectId}`);
   revalidatePath("/app");
+  revalidatePath("/app/obras");
 }
 
 // Permanent bloque delete (R3.3). Same policy family as purgeProject/purgePartida:
@@ -236,6 +238,7 @@ export async function updateProjectCover(formData: FormData) {
   const coverImageKey = await uploadBrandedImage(cover, storage);
   await prisma.project.update({ where: { id }, data: { coverImageKey } });
   revalidatePath("/app");
+  revalidatePath("/app/obras");
   revalidatePath(`/app/projects/${id}`);
 }
 
@@ -278,6 +281,7 @@ export async function purgeProject(formData: FormData) {
     });
   });
   revalidatePath("/app");
+  revalidatePath("/app/obras");
   await createNotifications(recipientIds.map((userId) => ({
     companyId,
     userId,

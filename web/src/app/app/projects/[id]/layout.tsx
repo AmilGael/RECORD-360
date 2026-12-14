@@ -6,6 +6,7 @@ import { getDict } from "@/i18n/server";
 import { hasCompanyWideAccess } from "@/lib/authz/projects";
 import { coverModel } from "@/lib/project/cover";
 import { loadProject } from "@/lib/project/load";
+import { touchProjectSeen } from "@/lib/activity/seen";
 import { projectProgress } from "@/lib/project/progress";
 import { projectTabHref } from "@/lib/project/tabs";
 import { restoreProjectForm } from "@/app/actions/admin";
@@ -44,6 +45,7 @@ export default async function ProjectLayout({
 
   const project = await loadProject(id, sessionUser.id, sessionUser.companyId, sessionUser.role);
   if (!project) notFound();
+  await touchProjectSeen(sessionUser, project.id, { skipAccessCheck: true });
 
   const allPartidas = [...project.segments.flatMap((s) => s.partidas), ...project.partidas];
   const avg = projectProgress(allPartidas);

@@ -56,6 +56,7 @@ export async function renameProject(formData: FormData) {
     });
   });
   revalidatePath("/app");
+  revalidatePath("/app/obras");
   revalidatePath(`/app/projects/${project.id}`);
 }
 

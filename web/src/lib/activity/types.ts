@@ -1,0 +1,136 @@
+import type { DocumentKind, InformeArchetype, RegistroCategory, RequestKind, RequestSeverity, Role } from "@prisma/client";
+
+export const ACTIVITY_KINDS = [
+  "registro",
+  "solicitud",
+  "documento",
+  "informe",
+  "firma",
+  "estructura",
+] as const;
+
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+export type ActivityEventType =
+  | "registro.created"
+  | "registro.reply"
+  | "registro.correction"
+  | "request.opened"
+  | "alert.opened"
+  | "request.integrated"
+  | "request.rejected"
+  | "document.uploaded"
+  | "informe.generated"
+  | "signature.signed"
+  | "partida.created"
+  | "partida.completed"
+  | "segment.created"
+  | "segment.closed";
+
+export const ACTIVITY_WINDOWS = [7, 14, 30] as const;
+export type ActivityWindowDays = (typeof ACTIVITY_WINDOWS)[number];
+export const DEFAULT_ACTIVITY_WINDOW: ActivityWindowDays = 14;
+
+export type AccessibleProjectRef = {
+  id: string;
+  name: string;
+  coverImageKey: string | null;
+};
+
+export type ActorInfo = {
+  id: string;
+  name: string;
+  role: Role;
+};
+
+export type RawActivityMovement = {
+  id: string;
+  kind: ActivityKind;
+  eventType: ActivityEventType;
+  projectId: string;
+  actorId: string | null;
+  /** Optional fallback name when actor has a snapshot (e.g. Signature.signerName). */
+  actorNameFallback?: string | null;
+  actorRoleFallback?: Role | null;
+  occurredAt: Date;
+  /** Primary title or text snippet for the movement. */
+  title: string;
+  /** Secondary context (e.g. partida name, request code, document filename). */
+  subtitle?: string | null;
+  /** Deep link inside /app. */
+  href: string;
+  /** Structured metadata for badges/labels (never raw enum strings on screen). */
+  meta?: {
+    category?: RegistroCategory | null;
+    attachmentCount?: number;
+    requestCode?: string;
+    requestKind?: RequestKind;
+    severity?: RequestSeverity;
+    documentKind?: DocumentKind;
+    informeArchetype?: InformeArchetype | null;
+  };
+};
+
+export type ActivityMovement = RawActivityMovement & {
+  projectName: string;
+  actorName: string | null;
+  actorRole: Role | null;
+  unread: boolean;
+};
+
+export type KindCountMap = Record<ActivityKind, number>;
+
+export type ActivitySummaryCounts = {
+  total: number;
+  unread: number;
+  byKind: KindCountMap;
+  unreadByKind: KindCountMap;
+};
+
+export type SiteActivitySummary = {
+  projectId: string;
+  projectName: string;
+  coverImageKey: string | null;
+  seenAt: Date | null;
+  totalCount: number;
+  unreadCount: number;
+  byKind: KindCountMap;
+  lastMovement: ActivityMovement | null;
+};
+
+export type ParticipantActivitySummary = {
+  actorId: string;
+  name: string;
+  role: Role | null;
+  totalCount: number;
+  unreadCount: number;
+  siteCount: number;
+  byKind: KindCountMap;
+  lastActivityAt: Date;
+};
+
+export type ActivityDayGroup = {
+  dayKey: string;
+  movements: ActivityMovement[];
+};
+
+export type ActivityFilters = {
+  projectId?: string;
+  actorId?: string;
+  kind?: ActivityKind;
+  onlyUnread?: boolean;
+};
+
+export type ActivityDashboardData = {
+  windowDays: ActivityWindowDays;
+  since: Date;
+  now: Date;
+  totalSites: number;
+  summary: ActivitySummaryCounts;
+  sites: SiteActivitySummary[];
+  participants: ParticipantActivitySummary[];
+  timeline: ActivityMovement[];
+  filteredTotal: number;
+  accessibleProjects: { id: string; name: string }[];
+  actors: { id: string; name: string; role: Role | null }[];
+};
