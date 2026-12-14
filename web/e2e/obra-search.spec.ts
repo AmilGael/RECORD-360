@@ -48,7 +48,7 @@ for (const lang of langs) {
       await expect(page).toHaveURL(/[?&]q=Coci/);
 
       await page.getByRole("button", { name: t.nav.backAria }).click();
-      await page.waitForURL((url) => url.pathname === "/app");
+      await page.waitForURL((url) => url.pathname === "/app/obras");
       expect(new URL(page.url()).searchParams.has("q")).toBe(false);
 
       await openObra(page);
