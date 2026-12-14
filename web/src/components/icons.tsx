@@ -521,3 +521,11 @@ export function RotateCw({ size = 14, className, style }: IconProps) {
     </svg>
   );
 }
+
+export function Activity({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+    </svg>
+  );
+}

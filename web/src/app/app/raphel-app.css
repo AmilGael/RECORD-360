@@ -2002,6 +2002,542 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   .raphel-app .live-dot { animation: none; }
 }
 
+/* ==========================================================================
+   HOME TABS & ACTIVITY DASHBOARD
+   ========================================================================== */
+.raphel-app .home-tabs-nav {
+  margin-top: -6px;
+}
+.raphel-app .home-tabs {
+  margin-bottom: 4px;
+}
+.raphel-app .home-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 0 7px;
+  min-height: 20px;
+  border-radius: 9999px;
+  background: var(--paper-3);
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+}
+.raphel-app .home-tab-pill.is-accent {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.raphel-app .page-count-pill.is-unread {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.raphel-app .activity-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 20px;
+  min-width: 0;
+}
+
+.raphel-app .activity-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 12px;
+}
+.raphel-app .activity-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-soft);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+  transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease);
+}
+.raphel-app a.activity-stat-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-card);
+  transform: translateY(-1px);
+}
+.raphel-app .activity-stat-card.is-accent {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  box-shadow: inset 3px 0 0 var(--accent), var(--shadow-soft);
+}
+.raphel-app .activity-stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.raphel-app .activity-stat-label {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--steel);
+  overflow-wrap: anywhere;
+}
+.raphel-app .activity-stat-icon {
+  display: inline-flex;
+  color: var(--steel);
+  flex: none;
+}
+.raphel-app .activity-stat-card.is-accent .activity-stat-icon {
+  color: var(--accent-text);
+}
+.raphel-app .activity-stat-value {
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.raphel-app .activity-stat-card.is-accent .activity-stat-value {
+  color: var(--accent-text);
+}
+.raphel-app .activity-stat-sub {
+  font-size: 0.75rem;
+  color: var(--steel);
+}
+
+.raphel-app .activity-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .raphel-app .activity-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.raphel-app .activity-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+.raphel-app .activity-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.raphel-app .activity-panel-hint {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--steel);
+  line-height: 1.4;
+}
+.raphel-app .activity-panel-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: 0.86rem;
+  color: var(--steel);
+}
+
+.raphel-app .activity-sites-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.raphel-app .activity-site-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  min-width: 0;
+  transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+.raphel-app .activity-site-card:hover {
+  border-color: var(--line-strong);
+}
+.raphel-app .activity-site-card.is-unread {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.raphel-app .activity-site-card.is-selected {
+  border-color: var(--accent);
+}
+.raphel-app .activity-site-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.raphel-app .activity-site-name {
+  font-weight: 700;
+  font-size: 0.96rem;
+  line-height: 1.3;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.raphel-app .activity-site-name:hover {
+  color: var(--accent-text);
+}
+.raphel-app .activity-unread-pill {
+  flex: none;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--paper-3);
+  color: var(--steel);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.raphel-app .activity-unread-pill.is-unread {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.raphel-app .activity-site-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  color: var(--steel);
+}
+.raphel-app .activity-site-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.raphel-app .activity-mini-chip {
+  font-size: 0.75rem;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.raphel-app .activity-site-empty {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--steel);
+}
+.raphel-app .activity-site-last {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+.raphel-app .activity-site-last-event {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.raphel-app .activity-site-last-time {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--steel);
+  white-space: nowrap;
+}
+.raphel-app .activity-site-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  flex-wrap: wrap;
+}
+.raphel-app .activity-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--steel);
+  text-decoration: none;
+  padding: 4px 0;
+}
+.raphel-app .activity-inline-link:hover {
+  color: var(--ink);
+}
+.raphel-app .activity-inline-link.is-primary {
+  color: var(--accent-text);
+}
+
+.raphel-app .activity-participant-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.raphel-app .activity-participant-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: var(--paper);
+  color: inherit;
+  text-decoration: none;
+  transition: background 140ms var(--ease), border-color 140ms var(--ease);
+}
+.raphel-app .activity-participant-row:hover {
+  background: var(--paper-3);
+  border-color: var(--line);
+}
+.raphel-app .activity-participant-row.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+}
+.raphel-app .activity-participant-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.raphel-app .activity-participant-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.raphel-app .activity-participant-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.raphel-app .activity-participant-role {
+  font-size: 0.75rem;
+  color: var(--steel);
+  white-space: nowrap;
+}
+.raphel-app .activity-participant-count {
+  margin-left: auto;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.raphel-app .activity-participant-track {
+  display: block;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--paper-3);
+  overflow: hidden;
+}
+.raphel-app .activity-participant-track i {
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--accent);
+}
+.raphel-app .activity-participant-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 0.75rem;
+  color: var(--steel);
+}
+
+.raphel-app .activity-timeline-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  scroll-margin-top: 80px;
+}
+.raphel-app .activity-day-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.raphel-app .activity-day-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.raphel-app .activity-day-heading {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--steel);
+}
+.raphel-app .activity-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  transition: background 140ms var(--ease);
+}
+.raphel-app .activity-row:last-child {
+  border-bottom: none;
+}
+.raphel-app .activity-row:hover {
+  background: var(--paper-3);
+}
+.raphel-app .activity-row.is-unread {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.raphel-app .activity-row-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--paper-3);
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+}
+.raphel-app .activity-row-icon.is-solicitud {
+  color: var(--brass);
+  background: var(--brass-bg);
+}
+.raphel-app .activity-row-icon.is-firma {
+  color: var(--state-active);
+  background: var(--state-active-bg);
+}
+.raphel-app .activity-row-icon.is-informe {
+  color: var(--state-merged);
+  background: var(--state-merged-bg);
+}
+.raphel-app .activity-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.raphel-app .activity-row-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.raphel-app .activity-event-tag {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--paper-3);
+  border: 1px solid var(--line);
+  padding: 1px 7px;
+  border-radius: var(--radius-sm);
+}
+.raphel-app .activity-event-tag.is-firma {
+  color: var(--state-active);
+  background: var(--state-active-bg);
+  border-color: color-mix(in srgb, var(--state-active) 35%, transparent);
+}
+.raphel-app .activity-event-tag.is-informe {
+  color: var(--state-merged);
+  background: var(--state-merged-bg);
+  border-color: color-mix(in srgb, var(--state-merged) 35%, transparent);
+}
+.raphel-app .activity-meta-chip {
+  font-size: 0.75rem;
+  color: var(--steel);
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.raphel-app .activity-unread-tag {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  padding: 1px 7px;
+  border-radius: 9999px;
+}
+.raphel-app .activity-row-title-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.raphel-app .activity-row-link {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.raphel-app .activity-row-link:hover {
+  color: var(--accent-text);
+}
+.raphel-app .activity-row-subtitle {
+  font-size: 0.75rem;
+  color: var(--steel);
+  overflow-wrap: anywhere;
+}
+.raphel-app .activity-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.75rem;
+  color: var(--steel);
+}
+.raphel-app .activity-row-actor {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.raphel-app .activity-row-site {
+  color: var(--accent-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+.raphel-app .activity-row-site:hover {
+  text-decoration: underline;
+}
+@media (max-width: 560px) {
+  .raphel-app .activity-panel {
+    padding: 14px;
+  }
+  .raphel-app .activity-row {
+    padding: 12px;
+    gap: 10px;
+  }
+}
+
 /* Touch targets: on coarse pointers every tappable control reaches 44px.
    This block sits last so it outranks the compact desktop sizes above; the
    doubled `.btn.btn` matches the `.raphel-app .context .btn` rules (34-38px)

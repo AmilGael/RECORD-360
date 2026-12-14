@@ -53,7 +53,11 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const isOn = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  const sitesActive = pathname === "/app" || pathname.startsWith("/app/projects/") || pathname.startsWith("/app/partidas/");
+  const sitesActive =
+    pathname === "/app" ||
+    pathname === "/app/obras" ||
+    pathname.startsWith("/app/projects/") ||
+    pathname.startsWith("/app/partidas/");
 
   return (
     <aside className="app-sidebar">
@@ -84,7 +88,7 @@ export function AppSidebar({
             className={`sidebar-link${sitesActive ? " is-on" : ""}`}
             title={collapsed ? labels.nav.sites : undefined}
             aria-label={collapsed ? labels.nav.sites : undefined}
-            aria-current={pathname === "/app" ? "page" : undefined}
+            aria-current={pathname === "/app" || pathname === "/app/obras" ? "page" : undefined}
           >
             <Folder size={16} />
             <span className="rail-hide-collapsed">{labels.nav.sites}</span>

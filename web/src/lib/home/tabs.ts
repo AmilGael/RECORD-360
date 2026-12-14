@@ -1,5 +1,5 @@
 // Home tab model. Each tab is a real route under /app, following the same
-// contract as lib/project/tabs.ts (no ?tab= query params).
+// contract as lib/project/tabs.ts using real route segments.
 
 export const HOME_TABS = [
   { id: "activity", href: "/app" },

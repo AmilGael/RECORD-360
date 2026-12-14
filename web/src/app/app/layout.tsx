@@ -50,7 +50,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   const commandItems: CommandPaletteItem[] = [
-    { id: "nav-sites", group: t.sidebar.navigation, label: t.nav.sites, href: "/app", icon: "site" },
+    { id: "nav-activity", group: t.sidebar.navigation, label: t.activity.tabActivity, href: "/app", icon: "site" },
+    { id: "nav-sites", group: t.sidebar.navigation, label: t.nav.sites, href: "/app/obras", icon: "site" },
     { id: "nav-pending", group: t.sidebar.navigation, label: t.pendingWork.navLabel, meta: pendingCount > 0 ? String(pendingCount) : undefined, href: "/app/pending", icon: "pending" },
     { id: "nav-notifications", group: t.sidebar.navigation, label: t.nav.notifications, meta: unread > 0 ? String(unread) : undefined, href: "/app/notifications", icon: "notifications" },
     ...(isAdmin ? [{ id: "nav-team", group: t.sidebar.navigation, label: t.nav.team, href: "/app/admin", icon: "team" as const }] : []),
