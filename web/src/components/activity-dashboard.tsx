@@ -33,6 +33,9 @@ import {
   collapseConsecutiveMovements,
   computeStatCounts,
   groupTimelineEntriesByDay,
+  parseSheetKind,
+  previousCalendarDay,
+  resolveInitialSheet,
   TIMELINE_INITIAL_LIMIT,
   TIMELINE_LIMIT_STEP,
 } from "@/lib/activity/aggregate";
@@ -53,7 +56,6 @@ import { formatCalendarDay, formatRecordTime, formatTimestamp } from "@/lib/form
 import { roleLabel } from "@/lib/format/role";
 import { zonedDate } from "@/lib/time/zone";
 
-const DAY_MS = 86_400_000;
 const VIEW_MODE_STORAGE_KEY = "r360_activity_view";
 
 export type ActivityTreeViewMode = "tree" | "folders";
@@ -93,7 +95,6 @@ function buildActivityUrl(params: {
   windowDays?: ActivityWindowDays;
   nodeId?: string | null;
   sheet?: ActivitySheetKind | null;
-  projectId?: string | null;
   actorId?: string | null;
   kind?: ActivityKind | null;
   onlyUnread?: boolean;
@@ -105,7 +106,6 @@ function buildActivityUrl(params: {
   }
   if (params.nodeId) qs.set("node", params.nodeId);
   if (params.sheet) qs.set("sheet", params.sheet);
-  if (params.projectId) qs.set("projectId", params.projectId);
   if (params.actorId) qs.set("actorId", params.actorId);
   if (params.kind) qs.set("kind", params.kind);
   if (params.onlyUnread) qs.set("status", "unread");
@@ -134,7 +134,7 @@ function groupedSummaryText(group: ActivityTimelineGroup, A: Dict["activity"]): 
 function dayHeading(dayKey: string, now: Date, lang: Lang, A: Dict["activity"]): string {
   const today = zonedDate(now);
   if (dayKey === today) return A.dayToday;
-  const yesterday = zonedDate(new Date(now.getTime() - DAY_MS));
+  const yesterday = previousCalendarDay(today);
   if (dayKey === yesterday) return A.dayYesterday;
   return formatCalendarDay(dayKey, lang);
 }
@@ -217,14 +217,22 @@ export function ActivityDashboard({
     () => initialViewMode ?? "tree",
   );
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(data.activeNodeId);
-  const [activeSheet, setActiveSheet] = useState<ActivitySheetKind | null>(initialSheet ?? null);
+  const [activeSheet, setActiveSheet] = useState<ActivitySheetKind | null>(
+    () => resolveInitialSheet(initialSheet, data) ?? null,
+  );
   const [selectedEntry, setSelectedEntry] = useState<ActivityTimelineEntry | null>(null);
   const [actorId, setActorId] = useState<string | null>(filters.actorId ?? null);
   const [kindFilter, setKindFilter] = useState<ActivityKind | null>(filters.kind ?? null);
   const [onlyUnreadFilter, setOnlyUnreadFilter] = useState<boolean>(Boolean(filters.onlyUnread));
   const [visibleLimit, setVisibleLimit] = useState<number>(timelineLimit);
   const hasInteractedRef = useRef(false);
-  const prevSheetRef = useRef<ActivitySheetKind | null>(initialSheet ?? null);
+  const prevSheetRef = useRef<ActivitySheetKind | null>(
+    resolveInitialSheet(initialSheet, data) ?? null,
+  );
+  const activeSheetRef = useRef<ActivitySheetKind | null>(activeSheet);
+  activeSheetRef.current = activeSheet;
+  const closingSheetBackRef = useRef(false);
+  const desiredUrlRef = useRef<string>("");
 
   // Resolve initial view mode when no cookie was set: honor localStorage if
   // saved, otherwise default to Carpetas on phones (< 640px) and Árbol on wider screens.
@@ -257,14 +265,28 @@ export function ActivityDashboard({
     }
   }, []);
 
-  // Sync client state if server props change (e.g. window switch or browser back/forward).
+  // Breadcrumb trail & validated node id derived directly from the live tree so
+  // an orphaned shallow selection (e.g. after switching windows) never filters
+  // the timeline to empty under "Todas las obras".
+  const selectedPath = useMemo(
+    () =>
+      selectedNodeId && selectedNodeId !== "quiet"
+        ? findNodePath(data.tree, selectedNodeId)
+        : null,
+    [data.tree, selectedNodeId],
+  );
+  const selectedNode =
+    selectedPath && selectedPath.length > 0 ? selectedPath[selectedPath.length - 1] : null;
+  const effectiveNodeId = selectedNode ? selectedNode.id : null;
+
+  // Sync client state whenever server `data` changes (e.g. window switch or refresh).
   useEffect(() => {
     setSelectedNodeId(data.activeNodeId);
-  }, [data.activeNodeId]);
+  }, [data]);
 
   useEffect(() => {
-    setActiveSheet(initialSheet ?? null);
-  }, [initialSheet]);
+    setActiveSheet(resolveInitialSheet(initialSheet, data) ?? null);
+  }, [initialSheet, data]);
 
   useEffect(() => {
     setActorId(filters.actorId ?? null);
@@ -279,48 +301,93 @@ export function ActivityDashboard({
   // Keep the URL in sync shallowly (without triggering an RSC re-fetch that
   // would advance `now` and drift header vs side-sheet counts mid-interaction).
   // Runs in a parent effect, strictly after child `<Sheet>` pushes its history
-  // entry, so opening/closing the sheet preserves clean back-button URLs.
+  // entry, so opening/closing the sheet preserves clean Back/Forward URLs.
   useEffect(() => {
-    if (!hasInteractedRef.current) return;
     if (typeof window === "undefined") return;
     const nextUrl = buildActivityUrl({
       windowDays: data.windowDays,
-      nodeId: selectedNodeId,
+      nodeId: effectiveNodeId,
       sheet: activeSheet,
-      projectId: filters.projectId,
       actorId,
       kind: kindFilter,
       onlyUnread: onlyUnreadFilter,
       limit: visibleLimit,
     });
+    desiredUrlRef.current = nextUrl;
+
+    const wasSheetOpen = prevSheetRef.current !== null;
+    prevSheetRef.current = activeSheet;
+
+    if (!hasInteractedRef.current) return;
+
+    const onSheetEntry =
+      (window.history.state as { sheet?: boolean } | null)?.sheet === true;
+    if (wasSheetOpen && activeSheet === null && onSheetEntry) {
+      // `<Sheet>`'s release() is about to call `history.back()` to pop the sheet
+      // history entry. Leave the sheet entry's URL intact so browser Forward can
+      // reopen it, and reconcile the landed entry in the `popstate` listener.
+      closingSheetBackRef.current = true;
+      return;
+    }
+
     const current = `${window.location.pathname}${window.location.search}`;
     if (current !== nextUrl) {
       window.history.replaceState(window.history.state, "", nextUrl);
     }
-
-    const wasSheetOpen = prevSheetRef.current !== null;
-    prevSheetRef.current = activeSheet;
-    if (wasSheetOpen && activeSheet === null) {
-      const timer = window.setTimeout(() => {
-        const afterBack = `${window.location.pathname}${window.location.search}`;
-        if (afterBack !== nextUrl) {
-          window.history.replaceState(window.history.state, "", nextUrl);
-        }
-      }, 20);
-      return () => window.clearTimeout(timer);
-    }
   }, [
     data.windowDays,
-    selectedNodeId,
+    effectiveNodeId,
     activeSheet,
-    filters.projectId,
     actorId,
     kindFilter,
     onlyUnreadFilter,
     visibleLimit,
   ]);
 
+  // Reconcile `activeSheet` and `selectedNodeId` on browser Back/Forward (and
+  // after `<Sheet>` pops its history entry when closing a deep-linked `?sheet=`).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      if (closingSheetBackRef.current) {
+        closingSheetBackRef.current = false;
+        const desired = desiredUrlRef.current;
+        const landed = `${window.location.pathname}${window.location.search}`;
+        if (desired && landed !== desired) {
+          window.history.replaceState(window.history.state, "", desired);
+        }
+        return;
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const onSheetEntry =
+        (window.history.state as { sheet?: boolean } | null)?.sheet === true;
+
+      if (activeSheetRef.current !== null && !onSheetEntry) {
+        // User pressed Back off a sheet entry; close it even if the underlying
+        // deep-linked entry still carried `?sheet=`.
+        hasInteractedRef.current = true;
+        setActiveSheet(null);
+        setSelectedEntry(null);
+      } else {
+        const parsedSheet = parseSheetKind(params.get("sheet") ?? undefined);
+        const gated = resolveInitialSheet(parsedSheet, data) ?? null;
+        setActiveSheet(gated);
+        if (gated) setSelectedEntry(null);
+      }
+
+      const rawNode = params.get("node")?.trim() || null;
+      const nextNode =
+        rawNode && rawNode !== "quiet" && findNodePath(data.tree, rawNode) ? rawNode : null;
+      setSelectedNodeId(nextNode);
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [data]);
+
   const handleSelectNode = useCallback((nextNodeId: string | null) => {
+    if (nextNodeId === "quiet") return;
     hasInteractedRef.current = true;
     setSelectedNodeId(nextNodeId);
     setVisibleLimit(TIMELINE_INITIAL_LIMIT);
@@ -367,26 +434,11 @@ export function ActivityDashboard({
     setVisibleLimit((prev) => prev + TIMELINE_LIMIT_STEP);
   }, []);
 
-  // Breadcrumb trail for the currently selected node.
-  const selectedPath = useMemo(
-    () => (selectedNodeId ? findNodePath(data.tree, selectedNodeId) : null),
-    [data.tree, selectedNodeId],
-  );
-  const selectedNode =
-    selectedPath && selectedPath.length > 0 ? selectedPath[selectedPath.length - 1] : null;
-
-  // Movements scoped to the selected tree node (and legacy ?projectId if present).
+  // Movements scoped to the validated selected tree node.
   const nodeScopedMovements = useMemo(() => {
-    let list = data.movements;
-    if (selectedNodeId) {
-      list = list.filter((m) => nodeMatches(m, selectedNodeId));
-    }
-    if (filters.projectId) {
-      const allowed = data.accessibleProjects.some((p) => p.id === filters.projectId);
-      list = allowed ? list.filter((m) => m.projectId === filters.projectId) : [];
-    }
-    return list;
-  }, [data.movements, data.accessibleProjects, selectedNodeId, filters.projectId]);
+    if (!effectiveNodeId) return data.movements;
+    return data.movements.filter((m) => nodeMatches(m, effectiveNodeId));
+  }, [data.movements, effectiveNodeId]);
 
   // Participant chips derived from the current tree scope (keeping active actor chip visible).
   const scopedParticipants = useMemo(() => {
@@ -466,13 +518,19 @@ export function ActivityDashboard({
     label: A.windowShort.replace("{days}", String(days)),
     href: buildActivityUrl({
       windowDays: days,
-      nodeId: selectedNodeId,
+      nodeId: effectiveNodeId,
       sheet: activeSheet,
       actorId,
       kind: kindFilter,
       onlyUnread: onlyUnreadFilter,
     }),
   }));
+
+  const activeSheetTruncated = activeSheet
+    ? activeSheet === "unread"
+      ? data.truncated.any
+      : data.truncated.byKind[activeSheet]
+    : false;
 
   const sheetOpen = Boolean(activeSheet || selectedEntry);
   const sheetTitle = activeSheet
@@ -484,7 +542,10 @@ export function ActivityDashboard({
       : "";
   const sheetSubtitle = activeSheet
     ? A.sheetSubtitleCount
-        .replace("{count}", String(statSheetGroups.total))
+        .replace(
+          "{count}",
+          activeSheetTruncated ? `${statSheetGroups.total}+` : String(statSheetGroups.total),
+        )
         .replace("{days}", String(data.windowDays))
     : selectedEntry
       ? selectedEntry.type === "group"
@@ -500,6 +561,7 @@ export function ActivityDashboard({
           {data.totalSites > 0 && (
             <ActivityStatLine
               counts={statCounts}
+              truncated={data.truncated}
               activeSheet={activeSheet}
               onOpenSheet={handleOpenStatSheet}
               t={A}
@@ -579,7 +641,7 @@ export function ActivityDashboard({
               <ActivityTreeDiagram
                 key={data.windowDays}
                 tree={data.tree}
-                selectedNodeId={selectedNodeId}
+                selectedNodeId={effectiveNodeId}
                 onSelectNode={handleSelectNode}
                 totalUnread={statCounts.unread}
                 totalMovements={data.movements.length}
@@ -588,7 +650,7 @@ export function ActivityDashboard({
             ) : (
               <ActivityTree
                 tree={data.tree}
-                selectedNodeId={selectedNodeId}
+                selectedNodeId={effectiveNodeId}
                 onSelectNode={handleSelectNode}
                 totalUnread={statCounts.unread}
                 now={data.now}
@@ -616,6 +678,18 @@ export function ActivityDashboard({
                 {selectedPath &&
                   selectedPath.map((node, i) => {
                     const isLast = i === selectedPath.length - 1;
+                    if (node.kind === "quiet-group") {
+                      return (
+                        <Fragment key={node.id}>
+                          <span className="activity-crumb-sep" aria-hidden="true">
+                            /
+                          </span>
+                          <span className="activity-crumb is-static">
+                            {localizedNodeName(node, A)}
+                          </span>
+                        </Fragment>
+                      );
+                    }
                     return (
                       <Fragment key={node.id}>
                         <span className="activity-crumb-sep" aria-hidden="true">

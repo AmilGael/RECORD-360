@@ -119,7 +119,7 @@ describe("loadActivityDashboard access scoping and query bounds", () => {
 
     const expectedSince = new Date(NOW.getTime() - 7 * 86_400_000);
 
-    // Registros exclude change-request integration markers and deleted partidas, and are bounded.
+    // Registros exclude change-request integration markers and deleted partidas, and are bounded (PER_SOURCE_LIMIT + 1 to detect truncation).
     expect(prismaMock.registro.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -127,7 +127,7 @@ describe("loadActivityDashboard access scoping and query bounds", () => {
           changeRequestId: null,
           partida: { deletedAt: null, projectId: { in: ["p-1", "p-2"] } },
         },
-        take: 200,
+        take: 201,
       }),
     );
 
@@ -135,7 +135,7 @@ describe("loadActivityDashboard access scoping and query bounds", () => {
     expect(prismaMock.document.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { projectId: { in: ["p-1", "p-2"] }, createdAt: { gte: expectedSince } },
-        take: 200,
+        take: 201,
       }),
     );
     expect(prismaMock.signature.findMany).toHaveBeenCalledWith(
@@ -145,7 +145,7 @@ describe("loadActivityDashboard access scoping and query bounds", () => {
           signedAt: { gte: expectedSince },
           partida: { deletedAt: null, projectId: { in: ["p-1", "p-2"] } },
         },
-        take: 200,
+        take: 201,
       }),
     );
 
@@ -160,6 +160,195 @@ describe("loadActivityDashboard access scoping and query bounds", () => {
     expect(res.summary.unread).toBe(1);
     expect(res.timeline[0].actorName).toBe("Ing. Carlos");
     expect(res.timeline[0].meta?.attachmentCount).toBe(2);
+  });
+
+  it("drops deleted/purged partida and segment refs on Informe and Document instead of emitting raw CUIDs", async () => {
+    const admin = { id: "u-admin", companyId: "co-1", role: Role.ADMIN };
+    prismaMock.project.findMany.mockResolvedValue([
+      { id: "p-1", name: "Obra Uno", coverImageKey: null },
+    ]);
+    prismaMock.document.findMany.mockResolvedValue([
+      {
+        id: "doc-orphan",
+        projectId: "p-1",
+        segmentId: "seg-deleted-cuid",
+        kind: "PLANO",
+        title: "Plano estructural",
+        fileName: "e1.pdf",
+        uploadedById: "u-res",
+        createdAt: new Date("2026-12-14T15:00:00.000Z"),
+      },
+    ]);
+    prismaMock.informe.findMany.mockResolvedValue([
+      {
+        id: "inf-orphan-both",
+        projectId: "p-1",
+        segmentId: "seg-deleted-cuid",
+        partidaId: "pt-deleted-cuid",
+        requestedById: "u-res",
+        archetype: "OWNER",
+        brief: "Informe de cierre",
+        generatedAt: new Date("2026-12-14T14:30:00.000Z"),
+        createdAt: new Date("2026-12-14T14:25:00.000Z"),
+      },
+      {
+        id: "inf-live-seg-dead-pt",
+        projectId: "p-1",
+        segmentId: "seg-live",
+        partidaId: "pt-deleted-cuid",
+        requestedById: "u-res",
+        archetype: "OWNER",
+        brief: "Informe de bloque",
+        generatedAt: new Date("2026-12-14T14:20:00.000Z"),
+        createdAt: new Date("2026-12-14T14:15:00.000Z"),
+      },
+    ]);
+    // Extra segment lookup resolves only the live segment; extra partida lookup returns [] (purged/deleted).
+    prismaMock.segment.findMany.mockImplementation(async (args?: { where?: { id?: { in?: string[] } } }) => {
+      if (args?.where?.id?.in) {
+        return args.where.id.in.includes("seg-live") ? [{ id: "seg-live", name: "Bloque Vivo" }] : [];
+      }
+      return [];
+    });
+    prismaMock.partida.findMany.mockResolvedValue([]);
+
+    const res = await loadActivityDashboard(admin, { now: NOW });
+
+    const doc = res.movements.find((m) => m.id === "doc:doc-orphan")!;
+    expect(doc.location?.segmentId).toBeNull();
+    expect(doc.location?.segmentName).toBeNull();
+
+    const infBoth = res.movements.find((m) => m.id === "inf:inf-orphan-both")!;
+    expect(infBoth.location).toBeUndefined();
+
+    const infLiveSeg = res.movements.find((m) => m.id === "inf:inf-live-seg-dead-pt")!;
+    expect(infLiveSeg.location).toEqual({
+      segmentId: "seg-live",
+      segmentName: "Bloque Vivo",
+      partidaId: null,
+      partidaName: null,
+    });
+
+    // Tree contains no raw deleted CUIDs and rolls the orphaned plano into Planos de la obra.
+    const serializedTree = JSON.stringify(res.tree);
+    expect(serializedTree).not.toContain("seg-deleted-cuid");
+    expect(serializedTree).not.toContain("pt-deleted-cuid");
+    const obra = res.tree.find((n) => n.id === "p:p-1")!;
+    expect(obra.children.some((c) => c.id === "pl:p-1")).toBe(true);
+    expect(obra.children.some((c) => c.id === "s:seg-live")).toBe(true);
+  });
+
+  it("splits created vs completed partidas and created vs closed segments and orders informes by generatedAt desc", async () => {
+    const admin = { id: "u-admin", companyId: "co-1", role: Role.ADMIN };
+    prismaMock.project.findMany.mockResolvedValue([
+      { id: "p-1", name: "Obra Uno", coverImageKey: null },
+    ]);
+
+    const oldCompletedPartida = {
+      id: "pt-old-done",
+      projectId: "p-1",
+      segmentId: "seg-1",
+      segment: { id: "seg-1", name: "Bloque 1" },
+      name: "Partida Antigua Concluida Hoy",
+      createdAt: new Date("2026-01-01T10:00:00.000Z"),
+      completedAt: new Date("2026-12-14T15:30:00.000Z"),
+      completedById: "u-sup",
+    };
+    const oldClosedSegment = {
+      id: "seg-old-closed",
+      projectId: "p-1",
+      name: "Bloque Antiguo Cerrado Hoy",
+      createdAt: new Date("2026-01-01T10:00:00.000Z"),
+      closedAt: new Date("2026-12-14T15:00:00.000Z"),
+      closedById: "u-sup",
+    };
+
+    prismaMock.partida.findMany.mockImplementation(async (args?: { where?: { completedAt?: unknown; createdAt?: unknown } }) => {
+      if (args?.where?.completedAt) return [oldCompletedPartida];
+      if (args?.where?.createdAt) return [];
+      return [];
+    });
+    prismaMock.segment.findMany.mockImplementation(async (args?: { where?: { closedAt?: unknown; createdAt?: unknown } }) => {
+      if (args?.where?.closedAt) return [oldClosedSegment];
+      if (args?.where?.createdAt) return [];
+      return [];
+    });
+
+    const res = await loadActivityDashboard(admin, { windowDays: 7, now: NOW });
+    const expectedSince = new Date(NOW.getTime() - 7 * 86_400_000);
+
+    // Partida queries split by timestamp with dedicated ordering.
+    expect(prismaMock.partida.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { projectId: { in: ["p-1"] }, deletedAt: null, createdAt: { gte: expectedSince } },
+        orderBy: { createdAt: "desc" },
+        take: 201,
+      }),
+    );
+    expect(prismaMock.partida.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { projectId: { in: ["p-1"] }, deletedAt: null, completedAt: { gte: expectedSince } },
+        orderBy: { completedAt: "desc" },
+        take: 201,
+      }),
+    );
+    // Segment queries split by timestamp with dedicated ordering.
+    expect(prismaMock.segment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { projectId: { in: ["p-1"] }, createdAt: { gte: expectedSince } },
+        orderBy: { createdAt: "desc" },
+        take: 201,
+      }),
+    );
+    expect(prismaMock.segment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { projectId: { in: ["p-1"] }, closedAt: { gte: expectedSince } },
+        orderBy: { closedAt: "desc" },
+        take: 201,
+      }),
+    );
+    // Informes ordered by generatedAt desc then createdAt desc.
+    expect(prismaMock.informe.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ generatedAt: "desc" }, { createdAt: "desc" }],
+        take: 201,
+      }),
+    );
+
+    expect(res.movements.map((m) => m.id)).toContain("par-done:pt-old-done");
+    expect(res.movements.map((m) => m.id)).toContain("seg-closed:seg-old-closed");
+  });
+
+  it("detects PER_SOURCE_LIMIT truncation via +1 fetch, slices to 200, and avoids folding quiet obras", async () => {
+    const admin = { id: "u-admin", companyId: "co-1", role: Role.ADMIN };
+    prismaMock.project.findMany.mockResolvedValue([
+      { id: "p-1", name: "Obra Muy Activa", coverImageKey: null },
+      { id: "p-2", name: "Obra Segunda", coverImageKey: null },
+    ]);
+    // Return 201 registros for p-1 to simulate truncation at PER_SOURCE_LIMIT (200).
+    prismaMock.registro.findMany.mockResolvedValue(
+      Array.from({ length: 201 }, (_, i) => ({
+        id: `r-${i}`,
+        text: `Registro ${i}`,
+        category: "PROCESOS",
+        authorId: "u-res",
+        serverCreatedAt: new Date(NOW.getTime() - i * 1_000),
+        replyToId: null,
+        correctionOfId: null,
+        partida: { id: "par-1", name: "Losa N2", projectId: "p-1", segmentId: null, segment: null },
+        _count: { attachments: 0 },
+      })),
+    );
+
+    const res = await loadActivityDashboard(admin, { now: NOW });
+
+    expect(res.truncated.any).toBe(true);
+    expect(res.truncated.byKind.registro).toBe(true);
+    expect(res.truncated.byKind.documento).toBe(false);
+    expect(res.summary.byKind.registro).toBe(200);
+    // Because the source was truncated, p-2 must NOT be folded into a "quiet" ("obras sin movimiento") node.
+    expect(res.tree.some((n) => n.id === "quiet")).toBe(false);
+    expect(res.tree.some((n) => n.id === "p:p-2")).toBe(true);
   });
 });
 

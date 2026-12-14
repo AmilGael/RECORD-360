@@ -93,6 +93,7 @@ export type ActivityTreeNode = {
   lastActorName: string | null;
   children: ActivityTreeNode[];
   hiddenChildren: number;
+  hiddenUnreadChildren: number;
 };
 
 export type RawActivityMovement = {
@@ -135,6 +136,11 @@ export type ActivityMovement = RawActivityMovement & {
 };
 
 export type KindCountMap = Record<ActivityKind, number>;
+
+export type ActivityTruncatedFlags = {
+  any: boolean;
+  byKind: Record<ActivityKind, boolean>;
+};
 
 export type ActivitySummaryCounts = {
   total: number;
@@ -221,6 +227,7 @@ export type ActivityDashboardData = {
   now: Date;
   totalSites: number;
   summary: ActivitySummaryCounts;
+  truncated: ActivityTruncatedFlags;
   sites: SiteActivitySummary[];
   participants: ParticipantActivitySummary[];
   tree: ActivityTreeNode[];

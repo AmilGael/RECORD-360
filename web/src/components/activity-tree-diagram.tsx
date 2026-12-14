@@ -262,7 +262,8 @@ export function ActivityTreeDiagram({
 
     function buildBranch(node: ActivityTreeNode, parentId: string): LayoutTreeInput {
       const visibleKids = filterChildren(node.children);
-      const showMore = node.hiddenChildren > 0 && !onlyUnread;
+      const hiddenCount = onlyUnread ? node.hiddenUnreadChildren : node.hiddenChildren;
+      const showMore = hiddenCount > 0;
       const hasChildren = visibleKids.length > 0 || showMore;
       const isExpanded = hasChildren && expandedIds.has(node.id);
 
@@ -280,7 +281,7 @@ export function ActivityTreeDiagram({
           map.set(moreId, {
             id: moreId,
             kind: "more",
-            name: t.treeMoreHidden.replace("{count}", String(node.hiddenChildren)),
+            name: t.treeMoreHidden.replace("{count}", String(hiddenCount)),
             href: node.href,
             unread: 0,
             total: 0,
@@ -302,7 +303,7 @@ export function ActivityTreeDiagram({
         unread: node.unread,
         total: node.total,
         hasChildren,
-        childCount: visibleKids.length + (showMore ? node.hiddenChildren : 0),
+        childCount: visibleKids.length + hiddenCount,
         isExpanded,
         parentId,
         visibleChildIds,

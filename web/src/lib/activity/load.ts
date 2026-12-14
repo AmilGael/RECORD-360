@@ -6,12 +6,21 @@ import {
   DEFAULT_ACTIVITY_WINDOW,
   type ActivityDashboardData,
   type ActivityFilters,
+  type ActivityTruncatedFlags,
   type ActivityWindowDays,
   type ActorInfo,
   type RawActivityMovement,
 } from "./types";
 
-const PER_SOURCE_LIMIT = 200;
+export const PER_SOURCE_LIMIT = 200;
+const SOURCE_TAKE = PER_SOURCE_LIMIT + 1;
+
+function sliceLimit<T>(rows: T[]): { items: T[]; truncated: boolean } {
+  if (rows.length > PER_SOURCE_LIMIT) {
+    return { items: rows.slice(0, PER_SOURCE_LIMIT), truncated: true };
+  }
+  return { items: rows, truncated: false };
+}
 
 export type LoadActivityOptions = {
   windowDays?: ActivityWindowDays;
@@ -71,14 +80,16 @@ export async function loadActivityDashboard(
 
   const [
     seenRows,
-    registros,
-    openedRequests,
-    resolvedRequests,
-    documents,
-    informes,
-    signatures,
-    partidas,
-    segments,
+    rawRegistros,
+    rawOpenedRequests,
+    rawResolvedRequests,
+    rawDocuments,
+    rawInformes,
+    rawSignatures,
+    rawCreatedPartidas,
+    rawCompletedPartidas,
+    rawCreatedSegments,
+    rawClosedSegments,
   ] = await Promise.all([
     prisma.projectSeen.findMany({
       where: { userId: user.id, projectId: { in: projectIds } },
@@ -113,7 +124,7 @@ export async function loadActivityDashboard(
         _count: { select: { attachments: true } },
       },
       orderBy: { serverCreatedAt: "desc" },
-      take: PER_SOURCE_LIMIT,
+      take: SOURCE_TAKE,
     }),
     prisma.changeRequest.findMany({
       where: { projectId: { in: projectIds }, createdAt: { gte: since } },
@@ -148,7 +159,7 @@ export async function loadActivityDashboard(
         },
       },
       orderBy: { createdAt: "desc" },
-      take: PER_SOURCE_LIMIT,
+      take: SOURCE_TAKE,
     }),
     prisma.changeRequest.findMany({
       where: {
@@ -188,7 +199,7 @@ export async function loadActivityDashboard(
         },
       },
       orderBy: { resolvedAt: "desc" },
-      take: PER_SOURCE_LIMIT,
+      take: SOURCE_TAKE,
     }),
     prisma.document.findMany({
       where: { projectId: { in: projectIds }, createdAt: { gte: since } },
@@ -203,7 +214,7 @@ export async function loadActivityDashboard(
         createdAt: true,
       },
       orderBy: { createdAt: "desc" },
-      take: PER_SOURCE_LIMIT,
+      take: SOURCE_TAKE,
     }),
     prisma.informe.findMany({
       where: {
@@ -225,8 +236,8 @@ export async function loadActivityDashboard(
         generatedAt: true,
         createdAt: true,
       },
-      orderBy: { createdAt: "desc" },
-      take: PER_SOURCE_LIMIT,
+      orderBy: [{ generatedAt: "desc" }, { createdAt: "desc" }],
+      take: SOURCE_TAKE,
     }),
     prisma.signature.findMany({
       where: {
@@ -252,13 +263,13 @@ export async function loadActivityDashboard(
         },
       },
       orderBy: { signedAt: "desc" },
-      take: PER_SOURCE_LIMIT,
+      take: SOURCE_TAKE,
     }),
     prisma.partida.findMany({
       where: {
         projectId: { in: projectIds },
         deletedAt: null,
-        OR: [{ createdAt: { gte: since } }, { completedAt: { gte: since } }],
+        createdAt: { gte: since },
       },
       select: {
         id: true,
@@ -267,29 +278,97 @@ export async function loadActivityDashboard(
         segment: { select: { id: true, name: true } },
         name: true,
         createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: SOURCE_TAKE,
+    }),
+    prisma.partida.findMany({
+      where: {
+        projectId: { in: projectIds },
+        deletedAt: null,
+        completedAt: { gte: since },
+      },
+      select: {
+        id: true,
+        projectId: true,
+        segmentId: true,
+        segment: { select: { id: true, name: true } },
+        name: true,
         completedAt: true,
         completedById: true,
       },
-      orderBy: { createdAt: "desc" },
-      take: PER_SOURCE_LIMIT,
+      orderBy: { completedAt: "desc" },
+      take: SOURCE_TAKE,
     }),
     prisma.segment.findMany({
       where: {
         projectId: { in: projectIds },
-        OR: [{ createdAt: { gte: since } }, { closedAt: { gte: since } }],
+        createdAt: { gte: since },
       },
       select: {
         id: true,
         projectId: true,
         name: true,
         createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: SOURCE_TAKE,
+    }),
+    prisma.segment.findMany({
+      where: {
+        projectId: { in: projectIds },
+        closedAt: { gte: since },
+      },
+      select: {
+        id: true,
+        projectId: true,
+        name: true,
         closedAt: true,
         closedById: true,
       },
-      orderBy: { createdAt: "desc" },
-      take: PER_SOURCE_LIMIT,
+      orderBy: { closedAt: "desc" },
+      take: SOURCE_TAKE,
     }),
   ]);
+
+  const registrosSlice = sliceLimit(rawRegistros);
+  const openedRequestsSlice = sliceLimit(rawOpenedRequests);
+  const resolvedRequestsSlice = sliceLimit(rawResolvedRequests);
+  const documentsSlice = sliceLimit(rawDocuments);
+  const informesSlice = sliceLimit(rawInformes);
+  const signaturesSlice = sliceLimit(rawSignatures);
+  const createdPartidasSlice = sliceLimit(rawCreatedPartidas);
+  const completedPartidasSlice = sliceLimit(rawCompletedPartidas);
+  const createdSegmentsSlice = sliceLimit(rawCreatedSegments);
+  const closedSegmentsSlice = sliceLimit(rawClosedSegments);
+
+  const registros = registrosSlice.items;
+  const openedRequests = openedRequestsSlice.items;
+  const resolvedRequests = resolvedRequestsSlice.items;
+  const documents = documentsSlice.items;
+  const informes = informesSlice.items;
+  const signatures = signaturesSlice.items;
+  const createdPartidas = createdPartidasSlice.items;
+  const completedPartidas = completedPartidasSlice.items;
+  const createdSegments = createdSegmentsSlice.items;
+  const closedSegments = closedSegmentsSlice.items;
+
+  const truncatedByKind: ActivityTruncatedFlags["byKind"] = {
+    registro: registrosSlice.truncated,
+    solicitud: openedRequestsSlice.truncated || resolvedRequestsSlice.truncated,
+    documento: documentsSlice.truncated,
+    informe: informesSlice.truncated,
+    firma: signaturesSlice.truncated,
+    estructura:
+      createdPartidasSlice.truncated ||
+      completedPartidasSlice.truncated ||
+      createdSegmentsSlice.truncated ||
+      closedSegmentsSlice.truncated,
+  };
+  const truncated: ActivityTruncatedFlags = {
+    any: Object.values(truncatedByKind).some(Boolean),
+    byKind: truncatedByKind,
+  };
 
   const knownSegmentNames = new Map<string, string>();
   const knownPartidas = new Map<
@@ -297,7 +376,7 @@ export async function loadActivityDashboard(
     { name: string; segmentId: string | null; segmentName: string | null }
   >();
 
-  for (const seg of segments) {
+  for (const seg of [...createdSegments, ...closedSegments]) {
     knownSegmentNames.set(seg.id, seg.name);
   }
   for (const r of registros) {
@@ -316,7 +395,7 @@ export async function loadActivityDashboard(
       segmentName: segName,
     });
   }
-  for (const p of partidas) {
+  for (const p of [...createdPartidas, ...completedPartidas]) {
     const segId = p.segment?.id ?? p.segmentId ?? null;
     const segName = p.segment?.name ?? null;
     if (segId && segName) knownSegmentNames.set(segId, segName);
@@ -368,12 +447,12 @@ export async function loadActivityDashboard(
     }
   }
   for (const sig of signatures) if (sig.signerId) actorIdsPre.add(sig.signerId);
-  for (const p of partidas) {
+  for (const p of completedPartidas) {
     if (p.completedAt && p.completedAt.getTime() >= since.getTime() && p.completedById) {
       actorIdsPre.add(p.completedById);
     }
   }
-  for (const seg of segments) {
+  for (const seg of closedSegments) {
     if (seg.closedAt && seg.closedAt.getTime() >= since.getTime() && seg.closedById) {
       actorIdsPre.add(seg.closedById);
     }
@@ -547,7 +626,10 @@ export async function loadActivityDashboard(
   }
 
   for (const doc of documents) {
-    const segId = doc.segmentId ?? null;
+    // Document.segmentId has no FK; only emit when resolved against live,
+    // access-scoped segments so purged bloques roll up to "Planos de la obra".
+    const segId = doc.segmentId && knownSegmentNames.has(doc.segmentId) ? doc.segmentId : null;
+    const segName = segId ? knownSegmentNames.get(segId) ?? null : null;
     rawMovements.push({
       id: `doc:${doc.id}`,
       kind: "documento",
@@ -560,7 +642,7 @@ export async function loadActivityDashboard(
       href: projectTabHref(doc.projectId, "planos"),
       location: {
         segmentId: segId,
-        segmentName: segId ? knownSegmentNames.get(segId) ?? null : null,
+        segmentName: segName,
         partidaId: null,
         partidaName: null,
       },
@@ -571,9 +653,14 @@ export async function loadActivityDashboard(
   for (const inf of informes) {
     const occurredAt = inf.generatedAt ?? inf.createdAt;
     if (occurredAt.getTime() < since.getTime()) continue;
+    // Informe.partidaId / Informe.segmentId have no FK; drop deleted/purged
+    // references so the tree never renders raw CUIDs or 404 Abrir links.
     const pInfo = inf.partidaId ? knownPartidas.get(inf.partidaId) : undefined;
-    const segId = inf.segmentId ?? pInfo?.segmentId ?? null;
-    const segName = segId ? knownSegmentNames.get(segId) ?? pInfo?.segmentName ?? null : null;
+    const resolvedPartidaId = pInfo ? inf.partidaId! : null;
+    const resolvedPartidaName = pInfo ? pInfo.name : null;
+    const rawSegId = inf.segmentId ?? pInfo?.segmentId ?? null;
+    const resolvedSegId = rawSegId && knownSegmentNames.has(rawSegId) ? rawSegId : null;
+    const resolvedSegName = resolvedSegId ? knownSegmentNames.get(resolvedSegId) ?? null : null;
     rawMovements.push({
       id: `inf:${inf.id}`,
       kind: "informe",
@@ -585,12 +672,12 @@ export async function loadActivityDashboard(
       subtitle: null,
       href: projectTabHref(inf.projectId, "informes"),
       location:
-        segId || inf.partidaId
+        resolvedSegId || resolvedPartidaId
           ? {
-              segmentId: segId,
-              segmentName: segName,
-              partidaId: inf.partidaId ?? null,
-              partidaName: pInfo?.name ?? null,
+              segmentId: resolvedSegId,
+              segmentName: resolvedSegName,
+              partidaId: resolvedPartidaId,
+              partidaName: resolvedPartidaName,
             }
           : undefined,
       meta: { informeArchetype: inf.archetype },
@@ -621,15 +708,9 @@ export async function loadActivityDashboard(
     });
   }
 
-  for (const p of partidas) {
+  for (const p of createdPartidas) {
     const segId = p.segment?.id ?? p.segmentId ?? null;
     const segName = p.segment?.name ?? (segId ? knownSegmentNames.get(segId) ?? null : null);
-    const location = {
-      segmentId: segId,
-      segmentName: segName,
-      partidaId: p.id,
-      partidaName: p.name,
-    };
     if (p.createdAt.getTime() >= since.getTime()) {
       rawMovements.push({
         id: `par-new:${p.id}`,
@@ -641,60 +722,79 @@ export async function loadActivityDashboard(
         title: p.name,
         subtitle: null,
         href: `/app/partidas/${p.id}`,
-        location,
-      });
-    }
-    if (p.completedAt && p.completedAt.getTime() >= since.getTime()) {
-      rawMovements.push({
-        id: `par-done:${p.id}`,
-        kind: "estructura",
-        eventType: "partida.completed",
-        projectId: p.projectId,
-        actorId: p.completedById,
-        occurredAt: p.completedAt,
-        title: p.name,
-        subtitle: null,
-        href: `/app/partidas/${p.id}`,
-        location,
+        location: {
+          segmentId: segId,
+          segmentName: segName,
+          partidaId: p.id,
+          partidaName: p.name,
+        },
       });
     }
   }
 
-  for (const seg of segments) {
-    const location = {
-      segmentId: seg.id,
-      segmentName: seg.name,
-      partidaId: null,
-      partidaName: null,
-    };
-    if (seg.createdAt.getTime() >= since.getTime()) {
-      rawMovements.push({
-        id: `seg-new:${seg.id}`,
-        kind: "estructura",
-        eventType: "segment.created",
-        projectId: seg.projectId,
-        actorId: null,
-        occurredAt: seg.createdAt,
-        title: seg.name,
-        subtitle: null,
-        href: projectTabHref(seg.projectId, "partidas", { block: seg.id }),
-        location,
-      });
-    }
-    if (seg.closedAt && seg.closedAt.getTime() >= since.getTime()) {
-      rawMovements.push({
-        id: `seg-closed:${seg.id}`,
-        kind: "estructura",
-        eventType: "segment.closed",
-        projectId: seg.projectId,
-        actorId: seg.closedById,
-        occurredAt: seg.closedAt,
-        title: seg.name,
-        subtitle: null,
-        href: projectTabHref(seg.projectId, "partidas", { block: seg.id }),
-        location,
-      });
-    }
+  for (const p of completedPartidas) {
+    if (!p.completedAt || p.completedAt.getTime() < since.getTime()) continue;
+    const segId = p.segment?.id ?? p.segmentId ?? null;
+    const segName = p.segment?.name ?? (segId ? knownSegmentNames.get(segId) ?? null : null);
+    rawMovements.push({
+      id: `par-done:${p.id}`,
+      kind: "estructura",
+      eventType: "partida.completed",
+      projectId: p.projectId,
+      actorId: p.completedById,
+      occurredAt: p.completedAt,
+      title: p.name,
+      subtitle: null,
+      href: `/app/partidas/${p.id}`,
+      location: {
+        segmentId: segId,
+        segmentName: segName,
+        partidaId: p.id,
+        partidaName: p.name,
+      },
+    });
+  }
+
+  for (const seg of createdSegments) {
+    if (seg.createdAt.getTime() < since.getTime()) continue;
+    rawMovements.push({
+      id: `seg-new:${seg.id}`,
+      kind: "estructura",
+      eventType: "segment.created",
+      projectId: seg.projectId,
+      actorId: null,
+      occurredAt: seg.createdAt,
+      title: seg.name,
+      subtitle: null,
+      href: projectTabHref(seg.projectId, "partidas", { block: seg.id }),
+      location: {
+        segmentId: seg.id,
+        segmentName: seg.name,
+        partidaId: null,
+        partidaName: null,
+      },
+    });
+  }
+
+  for (const seg of closedSegments) {
+    if (!seg.closedAt || seg.closedAt.getTime() < since.getTime()) continue;
+    rawMovements.push({
+      id: `seg-closed:${seg.id}`,
+      kind: "estructura",
+      eventType: "segment.closed",
+      projectId: seg.projectId,
+      actorId: seg.closedById,
+      occurredAt: seg.closedAt,
+      title: seg.name,
+      subtitle: null,
+      href: projectTabHref(seg.projectId, "partidas", { block: seg.id }),
+      location: {
+        segmentId: seg.id,
+        segmentName: seg.name,
+        partidaId: null,
+        partidaName: null,
+      },
+    });
   }
 
   const actorsById = new Map<string, ActorInfo>(actorRows.map((a) => [a.id, a]));
@@ -710,5 +810,6 @@ export async function loadActivityDashboard(
     since,
     now,
     filters: options.filters,
+    truncated,
   });
 }

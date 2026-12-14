@@ -88,14 +88,17 @@ function compareNodes(a: ActivityTreeNode, b: ActivityTreeNode): number {
 function capChildren(
   nodes: ActivityTreeNode[],
   cap: number,
-): { children: ActivityTreeNode[]; hiddenChildren: number } {
+): { children: ActivityTreeNode[]; hiddenChildren: number; hiddenUnreadChildren: number } {
   const sorted = [...nodes].sort(compareNodes);
   if (sorted.length <= cap) {
-    return { children: sorted, hiddenChildren: 0 };
+    return { children: sorted, hiddenChildren: 0, hiddenUnreadChildren: 0 };
   }
+  const hidden = sorted.slice(cap);
+  const hiddenUnreadChildren = hidden.filter((n) => n.unread > 0).length;
   return {
     children: sorted.slice(0, cap),
-    hiddenChildren: sorted.length - cap,
+    hiddenChildren: hidden.length,
+    hiddenUnreadChildren,
   };
 }
 
@@ -104,7 +107,7 @@ function finalizeBucket(
   rawChildren: ActivityTreeNode[],
   cap: number,
 ): ActivityTreeNode {
-  const { children, hiddenChildren } = capChildren(rawChildren, cap);
+  const { children, hiddenChildren, hiddenUnreadChildren } = capChildren(rawChildren, cap);
   return {
     id: bucket.id,
     kind: bucket.kind,
@@ -117,15 +120,115 @@ function finalizeBucket(
     lastActorName: bucket.lastActorName,
     children,
     hiddenChildren,
+    hiddenUnreadChildren,
   };
 }
 
+/**
+ * Normalize `movement.links` across a batch of movements so terse
+ * `links.partidaIds` / `links.segmentIds` (without `links.partidas` / `links.segments`)
+ * always resolve identically in `buildActivityTree` and `nodeMatches`.
+ */
+export function normalizeActivityLinks(movements: ActivityMovement[]): ActivityMovement[] {
+  const segmentNames = new Map<string, string>();
+  const partidaNames = new Map<string, string>();
+  const partidaSegment = new Map<string, string | null>();
+
+  for (const m of movements) {
+    const loc = m.location;
+    if (loc) {
+      if (loc.segmentId && loc.segmentName) {
+        segmentNames.set(loc.segmentId, loc.segmentName);
+      }
+      if (loc.partidaId) {
+        if (loc.partidaName) partidaNames.set(loc.partidaId, loc.partidaName);
+        if (loc.segmentId !== undefined) partidaSegment.set(loc.partidaId, loc.segmentId);
+      }
+    }
+    if (m.links?.segments) {
+      for (const s of m.links.segments) {
+        if (s.name) segmentNames.set(s.id, s.name);
+      }
+    }
+    if (m.links?.partidas) {
+      for (const p of m.links.partidas) {
+        if (p.name) partidaNames.set(p.id, p.name);
+        if (p.segmentId && p.segmentName) segmentNames.set(p.segmentId, p.segmentName);
+        partidaSegment.set(p.id, p.segmentId);
+      }
+    }
+  }
+
+  return movements.map((m) => {
+    if (!m.links) return m;
+    const links = m.links;
+    const segMap = new Map<string, string>();
+    for (const s of links.segments ?? []) {
+      segMap.set(s.id, s.name || segmentNames.get(s.id) || s.id);
+    }
+    for (const segId of links.segmentIds) {
+      if (!segMap.has(segId)) {
+        segMap.set(segId, segmentNames.get(segId) || segId);
+      }
+    }
+
+    const partidaMap = new Map<
+      string,
+      { id: string; name: string; segmentId: string | null; segmentName: string | null }
+    >();
+    for (const p of links.partidas ?? []) {
+      const segId = p.segmentId ?? partidaSegment.get(p.id) ?? null;
+      const segName =
+        p.segmentName ?? (segId ? segMap.get(segId) ?? segmentNames.get(segId) ?? null : null);
+      if (segId && !segMap.has(segId)) {
+        segMap.set(segId, segName ?? segId);
+      }
+      partidaMap.set(p.id, {
+        id: p.id,
+        name: p.name || partidaNames.get(p.id) || p.id,
+        segmentId: segId,
+        segmentName: segName,
+      });
+    }
+    for (const ptId of links.partidaIds) {
+      if (partidaMap.has(ptId)) continue;
+      const segId = partidaSegment.get(ptId) ?? null;
+      const segName = segId ? segMap.get(segId) ?? segmentNames.get(segId) ?? null : null;
+      if (segId && !segMap.has(segId)) {
+        segMap.set(segId, segName ?? segId);
+      }
+      partidaMap.set(ptId, {
+        id: ptId,
+        name: partidaNames.get(ptId) || ptId,
+        segmentId: segId,
+        segmentName: segName,
+      });
+    }
+
+    const segmentIds = [...segMap.keys()];
+    const partidas = [...partidaMap.values()];
+    const partidaIds = partidas.map((p) => p.id);
+    const segments = [...segMap.entries()].map(([id, name]) => ({ id, name }));
+
+    return {
+      ...m,
+      links: {
+        segmentIds,
+        partidaIds,
+        segments,
+        partidas,
+      },
+    };
+  });
+}
+
 export function buildActivityTree(
-  movements: ActivityMovement[],
+  rawMovements: ActivityMovement[],
   projects: AccessibleProjectRef[],
-  opts?: { perParentCap?: number },
+  opts?: { perParentCap?: number; truncated?: boolean },
 ): ActivityTreeNode[] {
   const cap = Math.max(1, opts?.perParentCap ?? DEFAULT_PER_PARENT_CAP);
+  const movements = normalizeActivityLinks(rawMovements);
 
   // Harvest known names and partida->segment mappings across all movements so
   // even terse links (`segmentIds` / `partidaIds`) resolve human names when available.
@@ -403,26 +506,34 @@ export function buildActivityTree(
 
   if (quietObras.length > 0) {
     quietObras.sort((a, b) => a.name.localeCompare(b.name));
-    const cappedQuiet =
-      quietObras.length <= cap
-        ? { children: quietObras, hiddenChildren: 0 }
-        : { children: quietObras.slice(0, cap), hiddenChildren: quietObras.length - cap };
-    activeObras.push({
-      id: "quiet",
-      kind: "quiet-group",
-      name:
-        quietObras.length === 1
-          ? "1 obra sin movimiento"
-          : `${quietObras.length} obras sin movimiento`,
-      href: "/app/obras",
-      projectId: "",
-      total: 0,
-      unread: 0,
-      lastAt: null,
-      lastActorName: null,
-      children: cappedQuiet.children,
-      hiddenChildren: cappedQuiet.hiddenChildren,
-    });
+    if (opts?.truncated) {
+      // When any source hit PER_SOURCE_LIMIT, zero rows in the truncated sample
+      // does not prove an obra had zero movement; keep those obras out of the
+      // "obras sin movimiento" claim.
+      activeObras.push(...quietObras);
+    } else {
+      const cappedQuiet =
+        quietObras.length <= cap
+          ? { children: quietObras, hiddenChildren: 0 }
+          : { children: quietObras.slice(0, cap), hiddenChildren: quietObras.length - cap };
+      activeObras.push({
+        id: "quiet",
+        kind: "quiet-group",
+        name:
+          quietObras.length === 1
+            ? "1 obra sin movimiento"
+            : `${quietObras.length} obras sin movimiento`,
+        href: "/app/obras",
+        projectId: "",
+        total: 0,
+        unread: 0,
+        lastAt: null,
+        lastActorName: null,
+        children: cappedQuiet.children,
+        hiddenChildren: cappedQuiet.hiddenChildren,
+        hiddenUnreadChildren: 0,
+      });
+    }
   }
 
   return activeObras;
@@ -447,7 +558,8 @@ export function nodeMatches(movement: ActivityMovement, nodeId: string): boolean
     case "pt":
       return (
         movement.location?.partidaId === targetId ||
-        Boolean(movement.links?.partidaIds.includes(targetId))
+        Boolean(movement.links?.partidaIds.includes(targetId)) ||
+        Boolean(movement.links?.partidas?.some((p) => p.id === targetId))
       );
     case "pl":
       return (
@@ -468,8 +580,7 @@ export function nodeMatches(movement: ActivityMovement, nodeId: string): boolean
       if (
         movement.links &&
         movement.links.partidaIds.length > 0 &&
-        movement.links.segmentIds.length === 0 &&
-        !movement.links.partidas
+        (!movement.links.partidas || movement.links.partidas.length === 0)
       ) {
         return true;
       }

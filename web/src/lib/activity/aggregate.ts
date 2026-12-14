@@ -1,6 +1,6 @@
 import { projectTabHref } from "@/lib/project/tabs";
 import { zonedDate } from "@/lib/time/zone";
-import { buildActivityTree, findNodePath, nodeMatches } from "./tree";
+import { buildActivityTree, findNodePath, nodeMatches, normalizeActivityLinks } from "./tree";
 import {
   ACTIVITY_KINDS,
   ACTIVITY_SHEET_KINDS,
@@ -15,6 +15,7 @@ import {
   type ActivitySummaryCounts,
   type ActivityTimelineDayGroup,
   type ActivityTimelineEntry,
+  type ActivityTruncatedFlags,
   type ActivityWindowDays,
   type ActorInfo,
   type KindCountMap,
@@ -40,6 +41,46 @@ export function emptyKindCounts(): KindCountMap {
     firma: 0,
     estructura: 0,
   };
+}
+
+export function emptyTruncatedFlags(): ActivityTruncatedFlags {
+  return {
+    any: false,
+    byKind: {
+      registro: false,
+      solicitud: false,
+      documento: false,
+      informe: false,
+      firma: false,
+      estructura: false,
+    },
+  };
+}
+
+/**
+ * Derive the calendar day before `isoDay` ("YYYY-MM-DD") using UTC date
+ * arithmetic so DST transitions in local timezones never repeat or skip a day.
+ */
+export function previousCalendarDay(isoDay: string): string {
+  const [y, m, d] = isoDay.split("-").map(Number);
+  const prev = new Date(Date.UTC(y, m - 1, d - 1));
+  const py = prev.getUTCFullYear();
+  const pm = String(prev.getUTCMonth() + 1).padStart(2, "0");
+  const pd = String(prev.getUTCDate()).padStart(2, "0");
+  return `${py}-${pm}-${pd}`;
+}
+
+/**
+ * Gate deep-linked `?sheet=<kind>` so direct navigation never opens an empty
+ * side sheet when the user has zero sites or zero matching movements.
+ */
+export function resolveInitialSheet(
+  rawSheet: ActivitySheetKind | undefined,
+  data: Pick<ActivityDashboardData, "totalSites" | "movements">,
+): ActivitySheetKind | undefined {
+  if (!rawSheet || data.totalSites === 0) return undefined;
+  const counts = computeStatCounts(data.movements);
+  return counts[rawSheet] > 0 ? rawSheet : undefined;
 }
 
 export function parseWindowDays(raw: string | undefined): ActivityWindowDays {
@@ -109,6 +150,7 @@ export type BuildDashboardInput = {
   since: Date;
   now: Date;
   filters?: ActivityFilters;
+  truncated?: ActivityTruncatedFlags;
 };
 
 /**
@@ -121,6 +163,7 @@ export type BuildDashboardInput = {
 export function buildActivityDashboard(input: BuildDashboardInput): ActivityDashboardData {
   const { projects, rawMovements, seenByProject, actorsById, viewerId, windowDays, since, now } = input;
   const filters = input.filters ?? {};
+  const truncated = input.truncated ?? emptyTruncatedFlags();
 
   const projectMap = new Map<string, AccessibleProjectRef>(projects.map((p) => [p.id, p]));
 
@@ -178,7 +221,10 @@ export function buildActivityDashboard(input: BuildDashboardInput): ActivityDash
     return b.id.localeCompare(a.id);
   });
 
-  for (const m of enriched) {
+  // Normalize terse solicitud links once so buildActivityTree and nodeMatches always agree.
+  const normalizedMovements = normalizeActivityLinks(enriched);
+
+  for (const m of normalizedMovements) {
     summary.total += 1;
     summary.byKind[m.kind] += 1;
     if (m.unread) {
@@ -247,7 +293,7 @@ export function buildActivityDashboard(input: BuildDashboardInput): ActivityDash
       return a.name.localeCompare(b.name);
     });
 
-  const tree = buildActivityTree(enriched, projects);
+  const tree = buildActivityTree(normalizedMovements, projects, { truncated: truncated.any });
 
   // Validate `?node=` strictly against the user's accessible tree; unknown or
   // inaccessible node IDs are silently ignored (whole-dashboard scope).
@@ -258,7 +304,7 @@ export function buildActivityDashboard(input: BuildDashboardInput): ActivityDash
 
   // Apply timeline filters (projectId is validated against accessible projects;
   // an inaccessible projectId yields an empty list without leaking existence).
-  let timeline = enriched;
+  let timeline = normalizedMovements;
   if (activeNodeId) {
     timeline = timeline.filter((m) => nodeMatches(m, activeNodeId));
   }
@@ -289,11 +335,12 @@ export function buildActivityDashboard(input: BuildDashboardInput): ActivityDash
     now,
     totalSites: projects.length,
     summary,
+    truncated,
     sites,
     participants,
     tree,
     activeNodeId,
-    movements: enriched,
+    movements: normalizedMovements,
     timeline,
     filteredTotal: timeline.length,
     accessibleProjects,

@@ -248,7 +248,12 @@ export function ActivityTree({
           isExpanded: false,
         });
       }
-      if (phoneDrillNode && phoneDrillNode.hiddenChildren > 0 && !onlyUnread) {
+      const drillHiddenCount = phoneDrillNode
+        ? onlyUnread
+          ? phoneDrillNode.hiddenUnreadChildren
+          : phoneDrillNode.hiddenChildren
+        : 0;
+      if (phoneDrillNode && drillHiddenCount > 0) {
         rows.push({
           rowKind: "more",
           id: `more:${phoneDrillNode.id}`,
@@ -256,7 +261,7 @@ export function ActivityTree({
           depth: 0,
           parentId: phoneDrillNode.id,
           ancestorIds: [],
-          hiddenCount: phoneDrillNode.hiddenChildren,
+          hiddenCount: drillHiddenCount,
         });
       }
       return rows;
@@ -271,8 +276,8 @@ export function ActivityTree({
       const shown = filterVisible(nodes);
       for (const node of shown) {
         const visibleKids = filterVisible(node.children);
-        const hasChildren =
-          visibleKids.length > 0 || (node.hiddenChildren > 0 && !onlyUnread);
+        const hiddenCount = onlyUnread ? node.hiddenUnreadChildren : node.hiddenChildren;
+        const hasChildren = visibleKids.length > 0 || hiddenCount > 0;
         const isExpanded = hasChildren && expandedIds.has(node.id);
         rows.push({
           rowKind: "node",
@@ -287,7 +292,7 @@ export function ActivityTree({
         if (isExpanded) {
           const nextAncestors = [...ancestorIds, node.id];
           walk(node.children, depth + 1, node.id, nextAncestors);
-          if (node.hiddenChildren > 0 && !onlyUnread) {
+          if (hiddenCount > 0) {
             rows.push({
               rowKind: "more",
               id: `more:${node.id}`,
@@ -295,7 +300,7 @@ export function ActivityTree({
               depth: depth + 1,
               parentId: node.id,
               ancestorIds: nextAncestors,
-              hiddenCount: node.hiddenChildren,
+              hiddenCount,
             });
           }
         }

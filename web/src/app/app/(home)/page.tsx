@@ -8,6 +8,7 @@ import {
   parseSheetKind,
   parseTimelineLimit,
   parseWindowDays,
+  resolveInitialSheet,
 } from "@/lib/activity/aggregate";
 import { loadActivityDashboard } from "@/lib/activity/load";
 import type { Role } from "@prisma/client";
@@ -51,22 +52,24 @@ export default async function ActivityHomePage({
     rawView === "tree" || rawView === "folders" ? rawView : undefined;
 
   const windowDays = parseWindowDays(sp.window);
-  const nodeId = sp.node?.trim() || undefined;
-  const sheet = parseSheetKind(sp.sheet);
-  const projectId = sp.projectId?.trim() || undefined;
+  const rawNodeId = sp.node?.trim() || undefined;
+  const legacyProjectId = sp.projectId?.trim() || undefined;
+  const nodeId = rawNodeId ?? (legacyProjectId ? `p:${legacyProjectId}` : undefined);
+  const rawSheet = parseSheetKind(sp.sheet);
   const actorId = sp.actorId?.trim() || undefined;
   const kind = parseActivityKind(sp.kind);
   const onlyUnread = sp.status === "unread";
   const timelineLimit = parseTimelineLimit(sp.limit);
 
-  const filters = { nodeId, projectId, actorId, kind, onlyUnread };
+  const filters = { nodeId, actorId, kind, onlyUnread };
   const data = await loadActivityDashboard(u, { windowDays, filters });
+  const initialSheet = resolveInitialSheet(rawSheet, data);
 
   return (
     <ActivityDashboard
       data={data}
       filters={filters}
-      initialSheet={sheet}
+      initialSheet={initialSheet}
       initialViewMode={initialViewMode}
       timelineLimit={timelineLimit}
       lang={lang}

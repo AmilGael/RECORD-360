@@ -232,6 +232,7 @@ function makeNode(
     lastActorName: null,
     children,
     hiddenChildren: 0,
+    hiddenUnreadChildren: 0,
   };
 }
 

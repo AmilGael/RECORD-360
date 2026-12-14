@@ -444,4 +444,95 @@ describe("buildActivityTree", () => {
     expect(data.tree[0].children[0].unread).toBe(0);
     expect(defaultExpanded(data.tree)).toEqual([]);
   });
+
+  it("normalizes links.partidaIds without links.partidas so buildActivityTree and nodeMatches always agree", () => {
+    const raw: RawActivityMovement[] = [
+      // Movement 1 establishes that pt-known lives in seg-2
+      {
+        id: "reg:1",
+        kind: "registro",
+        eventType: "registro.created",
+        projectId: "p-1",
+        actorId: "u-res",
+        occurredAt: new Date("2026-12-14T15:00:00.000Z"),
+        title: "Avance",
+        href: "/app/partidas/pt-known",
+        location: { segmentId: "seg-2", segmentName: "Bloque 2", partidaId: "pt-known", partidaName: "Partida 2" },
+      },
+      // Movement 2 links only via terse partidaIds + segmentIds (no links.partidas)
+      {
+        id: "sol:terse",
+        kind: "solicitud",
+        eventType: "request.opened",
+        projectId: "p-1",
+        actorId: "u-res",
+        occurredAt: new Date("2026-12-14T15:30:00.000Z"),
+        title: "Cambio terse",
+        href: "/app/projects/p-1/cambios/cr-terse",
+        links: {
+          segmentIds: ["seg-1"],
+          partidaIds: ["pt-known", "pt-loose"],
+        },
+      },
+    ];
+
+    const data = buildActivityDashboard({
+      projects: [PROJECTS[0]],
+      rawMovements: raw,
+      seenByProject: new Map(),
+      actorsById: new Map([["u-res", { id: "u-res", name: "Ing. Luis", role: "RESIDENT" }]]),
+      viewerId: "u-me",
+      windowDays: 14,
+      since: windowStartDate(NOW, 14),
+      now: NOW,
+    });
+
+    const sol = data.movements.find((m) => m.id === "sol:terse")!;
+    // Both tree placement and nodeMatches must agree for seg-1, seg-2 (via pt-known), pt-known, pt-loose, and nb:p-1!
+    expect(findNodePath(data.tree, "s:seg-1")).not.toBeNull();
+    expect(findNodePath(data.tree, "s:seg-2")).not.toBeNull();
+    expect(findNodePath(data.tree, "pt:pt-known")).not.toBeNull();
+    expect(findNodePath(data.tree, "pt:pt-loose")).not.toBeNull();
+    expect(findNodePath(data.tree, "nb:p-1")).not.toBeNull();
+
+    expect(nodeMatches(sol, "s:seg-1")).toBe(true);
+    expect(nodeMatches(sol, "s:seg-2")).toBe(true);
+    expect(nodeMatches(sol, "pt:pt-known")).toBe(true);
+    expect(nodeMatches(sol, "pt:pt-loose")).toBe(true);
+    expect(nodeMatches(sol, "nb:p-1")).toBe(true);
+  });
+
+  it("computes hiddenUnreadChildren accurately when unread children exceed perParentCap", () => {
+    const movements: ActivityMovement[] = [
+      // 3 unread partidas + 2 read partidas under one bloque, cap = 2 => 1 hidden unread, 3 total hidden
+      ...Array.from({ length: 3 }, (_, i) =>
+        mv({
+          id: `reg:u-${i}`,
+          kind: "registro",
+          eventType: "registro.created",
+          projectId: "p-1",
+          unread: true,
+          occurredAt: new Date(NOW.getTime() - i * 60_000),
+          location: { segmentId: "seg-1", segmentName: "Bloque 1", partidaId: `pt-u-${i}`, partidaName: `Partida U${i}` },
+        }),
+      ),
+      ...Array.from({ length: 2 }, (_, i) =>
+        mv({
+          id: `reg:r-${i}`,
+          kind: "registro",
+          eventType: "registro.created",
+          projectId: "p-1",
+          unread: false,
+          occurredAt: new Date(NOW.getTime() - (10 + i) * 60_000),
+          location: { segmentId: "seg-1", segmentName: "Bloque 1", partidaId: `pt-r-${i}`, partidaName: `Partida R${i}` },
+        }),
+      ),
+    ];
+
+    const tree = buildActivityTree(movements, [PROJECTS[0]], { perParentCap: 2 });
+    const bloque = tree[0].children[0];
+    expect(bloque.children).toHaveLength(2);
+    expect(bloque.hiddenChildren).toBe(3);
+    expect(bloque.hiddenUnreadChildren).toBe(1);
+  });
 });

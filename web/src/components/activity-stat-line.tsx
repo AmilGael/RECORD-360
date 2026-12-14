@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import type { Dict } from "@/i18n/dictionaries";
 import type { ActivityStatCounts } from "@/lib/activity/aggregate";
-import type { ActivitySheetKind } from "@/lib/activity/types";
+import type { ActivitySheetKind, ActivityTruncatedFlags } from "@/lib/activity/types";
 
 type StatEntry = {
   kind: ActivitySheetKind;
@@ -12,47 +12,72 @@ type StatEntry = {
   accent?: boolean;
 };
 
-function formatCountLabel(count: number, one: string, many: string): string {
+function formatCountLabel(count: number, one: string, many: string, truncated?: boolean): string {
+  if (truncated) return many.replace("{count}", `${count}+`);
   return count === 1 ? one : many.replace("{count}", String(count));
 }
 
 export function ActivityStatLine({
   counts,
+  truncated,
   activeSheet,
   onOpenSheet,
   t,
 }: {
   counts: ActivityStatCounts;
+  truncated?: ActivityTruncatedFlags;
   activeSheet: ActivitySheetKind | null;
   onOpenSheet: (kind: ActivitySheetKind) => void;
   t: Dict["activity"];
 }) {
+  const unreadText =
+    counts.unread > 0 && truncated?.any ? `${counts.unread}+` : String(counts.unread);
   const items: StatEntry[] = [
     {
       kind: "unread",
       count: counts.unread,
-      label: t.statUnread.replace("{count}", String(counts.unread)),
+      label: t.statUnread.replace("{count}", unreadText),
       accent: counts.unread > 0,
     },
     {
       kind: "registro",
       count: counts.registro,
-      label: formatCountLabel(counts.registro, t.statEntriesOne, t.statEntries),
+      label: formatCountLabel(
+        counts.registro,
+        t.statEntriesOne,
+        t.statEntries,
+        truncated?.byKind.registro,
+      ),
     },
     {
       kind: "solicitud",
       count: counts.solicitud,
-      label: formatCountLabel(counts.solicitud, t.statRequestsOne, t.statRequests),
+      label: formatCountLabel(
+        counts.solicitud,
+        t.statRequestsOne,
+        t.statRequests,
+        truncated?.byKind.solicitud,
+      ),
     },
     {
       kind: "documento",
       count: counts.documento,
-      label: formatCountLabel(counts.documento, t.statPlansOne, t.statPlans),
+      label: formatCountLabel(
+        counts.documento,
+        t.statPlansOne,
+        t.statPlans,
+        truncated?.byKind.documento,
+      ),
     },
     {
       kind: "firma",
       count: counts.firma,
-      label: formatCountLabel(counts.firma, t.statSignaturesOne, t.statSignatures),
+      label: formatCountLabel(
+        counts.firma,
+        t.statSignaturesOne,
+        t.statSignatures,
+        truncated?.byKind.firma,
+      ),
     },
   ];
 

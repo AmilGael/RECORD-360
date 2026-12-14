@@ -13,6 +13,8 @@ import {
   parseTimelineLimit,
   parseWindowDays,
   partitionSitesByActivity,
+  previousCalendarDay,
+  resolveInitialSheet,
   selectSheetMovements,
   TIMELINE_INITIAL_LIMIT,
   TIMELINE_MAX_LIMIT,
@@ -690,6 +692,47 @@ describe("header stat counts and side sheet parity", () => {
       expect(sheet.total).toBe(selected.length);
       expect(groupedItemCount).toBe(headerCounts[sheetKind]);
     }
+  });
+
+  it("gates initialSheet when count is 0 or totalSites is 0", () => {
+    const emptyData = buildActivityDashboard({
+      projects: [],
+      rawMovements: [],
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+    expect(resolveInitialSheet("registro", emptyData)).toBeUndefined();
+    expect(resolveInitialSheet("unread", emptyData)).toBeUndefined();
+
+    const withOneRegistro = buildActivityDashboard({
+      projects: [PROJECTS[0]],
+      rawMovements: [
+        mv({ id: "reg:1", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: NOW }),
+      ],
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+    expect(resolveInitialSheet("registro", withOneRegistro)).toBe("registro");
+    expect(resolveInitialSheet("unread", withOneRegistro)).toBe("unread");
+    expect(resolveInitialSheet("firma", withOneRegistro)).toBeUndefined();
+    expect(resolveInitialSheet("solicitud", withOneRegistro)).toBeUndefined();
+    expect(resolveInitialSheet(undefined, withOneRegistro)).toBeUndefined();
+  });
+
+  it("computes previousCalendarDay accurately across DST, month, year, and leap boundaries", () => {
+    expect(previousCalendarDay("2026-03-09")).toBe("2026-03-08"); // US spring-forward DST
+    expect(previousCalendarDay("2026-11-02")).toBe("2026-11-01"); // US fall-back DST
+    expect(previousCalendarDay("2026-01-01")).toBe("2025-12-31"); // year rollover
+    expect(previousCalendarDay("2024-03-01")).toBe("2024-02-29"); // leap year
+    expect(previousCalendarDay("2026-03-01")).toBe("2026-02-28"); // non-leap year
   });
 });
 
