@@ -8,6 +8,8 @@ import { BloqueLabel } from "@/components/bloque-label";
 import { LocaleDateInput } from "@/components/locale-date-input";
 import { formatDueDate, isPastDue } from "@/lib/partida/due-date";
 import { signatureCaption } from "@/lib/format/role";
+import { displayProgressEntry } from "@/lib/progress/text";
+import { ProgressChart, type ProgressChartCopy } from "@/components/progress-chart";
 
 export type PartidaPanelShell = {
   id: string;
@@ -52,6 +54,8 @@ export type PanelCopy = {
   concludeHint?: string;
   /** Labels for the entry category enum, the same ones the composer offers. */
   categories: Record<string, string>;
+  progressEntry: string;
+  history: ProgressChartCopy;
 };
 
 type SegmentOption = { id: string; name: string };
@@ -265,6 +269,17 @@ export function PartidaPanelView({
       <div className="panel-progress-track" aria-hidden="true">
         <i className={`panel-progress-band${concluded ? " is-done" : ""}`} style={{ width: `${Math.min(Math.max(progressPct, 0), 100)}%` }} />
       </div>
+      {preview?.progress && (
+        <ProgressChart
+          points={preview.progress.points}
+          pace={preview.progress.pace}
+          lastChange={preview.progress.lastChange}
+          since={preview.progress.since}
+          concluded={concluded}
+          lang={lang}
+          t={t.history}
+        />
+      )}
       <div className="panel-actions">
         {/* On a concluded partida the signature is the one primary action. */}
         <Link href={`/app/partidas/${shell.id}#composer`} className={concluded ? "btn btn-ghost" : "btn btn-accent"}>{t.newRegistro}</Link>
@@ -316,7 +331,11 @@ export function PartidaPanelView({
               <span>{formatRecordTime(new Date(r.serverCreatedAt), lang)}</span>
               {r.authorName && <span>{r.authorName}</span>}
             </div>
-            {r.text && <p className="text-sm m-0 leading-relaxed">{r.text}</p>}
+            {r.text && (
+              <p className="text-sm m-0 leading-relaxed">
+                {displayProgressEntry(r.text, r.category, r.progressPct, t.progressEntry)}
+              </p>
+            )}
           </div>
         </div>
       ))}

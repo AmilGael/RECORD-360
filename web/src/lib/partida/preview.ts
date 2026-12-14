@@ -2,6 +2,7 @@ import type { SessionUser } from "@/lib/authz/projects";
 import { hasCompanyWideAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { prisma } from "@/lib/db";
 import { dueDateIso } from "@/lib/partida/due-date";
+import { getPartidaProgressHistory, type PartidaProgress } from "@/lib/progress/history";
 
 const TEXT_LIMIT = 280;
 const HASH_PREFIX_LEN = 8;
@@ -17,6 +18,7 @@ export type PartidaPreviewRegistro = {
   attachmentCount: number;
   firstImageUrl: string | null;
   hashPrefix: string;
+  progressPct: number | null;
 };
 
 export type PartidaPreview = {
@@ -35,6 +37,7 @@ export type PartidaPreview = {
   registros: PartidaPreviewRegistro[];
   /** Newest first. The role is the stored enum; the view localizes it. */
   signatures: { id: string; signerName: string; signerRole: string; signedAt: string }[];
+  progress: PartidaProgress | null;
 };
 
 /** Latest registro time per partida, one groupBy. Missing ids are absent from the map. */
@@ -85,7 +88,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
     ],
   };
 
-  const [registros, openRequestCount, signatures] = await Promise.all([
+  const [registros, openRequestCount, signatures, progress] = await Promise.all([
     prisma.registro.findMany({
       where: { partidaId: partida.id },
       orderBy: [{ serverCreatedAt: "desc" }, { id: "desc" }],
@@ -97,6 +100,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
         serverCreatedAt: true,
         authorId: true,
         hash: true,
+        progressPct: true,
         location: { select: { label: true } },
         attachments: { select: { fileType: true, url: true } },
       },
@@ -107,6 +111,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       orderBy: [{ signedAt: "desc" }, { id: "desc" }],
       select: { id: true, signerName: true, signerRole: true, signedAt: true },
     }),
+    getPartidaProgressHistory(user, partida.id),
   ]);
 
   const authorIds = [...new Set(registros.map((r) => r.authorId))];
@@ -146,6 +151,7 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       attachmentCount: r.attachments.length,
       firstImageUrl: r.attachments.find((a) => a.fileType === "IMAGE")?.url ?? null,
       hashPrefix: r.hash.slice(0, HASH_PREFIX_LEN),
+      progressPct: r.progressPct,
     })),
     signatures: signatures.map((s) => ({
       id: s.id,
@@ -153,5 +159,6 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       signerRole: s.signerRole,
       signedAt: s.signedAt.toISOString(),
     })),
+    progress,
   };
 }

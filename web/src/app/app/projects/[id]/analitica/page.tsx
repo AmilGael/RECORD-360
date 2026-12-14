@@ -5,6 +5,7 @@ import { getDict } from "@/i18n/server";
 import { loadProject } from "@/lib/project/load";
 import { projectProgress } from "@/lib/project/progress";
 import { getProjectAnalytics } from "@/lib/analytics/project";
+import { getProjectPace } from "@/lib/progress/history";
 import { loadHeadlineCounts } from "@/lib/analytics/kpis";
 import { AnaliticaTab } from "@/components/analitica-tab";
 import { SlowLoad } from "@/components/slow-load";
@@ -100,7 +101,11 @@ async function AnaliticaDetail({
   ungrouped: { id: string; name: string; progressPct: number; completed: boolean }[];
   t: ComponentProps<typeof AnaliticaTab>["t"];
 }) {
-  const analytics = await getProjectAnalytics(sessionUser, projectId, { now: new Date() });
+  const now = new Date();
+  const [analytics, pace] = await Promise.all([
+    getProjectAnalytics(sessionUser, projectId, { now }),
+    getProjectPace(sessionUser, projectId, { now }),
+  ]);
   if (!analytics) return null;
   return (
     <AnaliticaTab
@@ -120,6 +125,7 @@ async function AnaliticaDetail({
       bloques={bloques}
       ungrouped={ungrouped}
       analytics={analytics}
+      pace={pace}
       t={t}
     />
   );

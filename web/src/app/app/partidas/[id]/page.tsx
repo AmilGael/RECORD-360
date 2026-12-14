@@ -26,6 +26,9 @@ import { dueDateIso, formatDueDate, isPastDue } from "@/lib/partida/due-date";
 import { BackButton } from "@/components/back-button";
 import { projectHrefWithParams } from "@/lib/project/space-links";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
+import { ProgressChart } from "@/components/progress-chart";
+import { getPartidaProgressHistory } from "@/lib/progress/history";
+import { displayProgressEntry } from "@/lib/progress/text";
 
 export default async function PartidaPage({
   params, searchParams,
@@ -55,7 +58,7 @@ export default async function PartidaPage({
   // Fetch current page of registros
   const registros = await prisma.registro.findMany({
     where: { partidaId: id },
-    include: { attachments: true, location: true, replyTo: { select: { id: true, text: true, hash: true } } },
+    include: { attachments: true, location: true, replyTo: { select: { id: true, text: true, hash: true, category: true, progressPct: true } } },
     orderBy: [{ serverCreatedAt: "desc" }, { id: "desc" }],
     take: PAGE_SIZE,
     skip: pagination.skip,
@@ -67,6 +70,25 @@ export default async function PartidaPage({
     : [];
   const authorMap = new Map(authors.map((a) => [a.id, a.name]));
   const signatures = await prisma.signature.findMany({ where: { partidaId: id, companyId }, orderBy: { signedAt: "desc" } });
+  const progressHistory = await getPartidaProgressHistory(
+    { id: sessionUser.id, companyId, role: sessionUser.role },
+    partida.id,
+  );
+  const historyCopy = {
+    title: t.project.analitica.progressTitle,
+    empty: t.project.analitica.progressEmpty,
+    since: t.project.analitica.progressSince,
+    paceDay: t.project.analitica.paceDay,
+    paceWeek: t.project.analitica.paceWeek,
+    lastChange: t.project.analitica.lastChange,
+    lastChangeOne: t.project.analitica.lastChangeOne,
+    lastChangeToday: t.project.analitica.lastChangeToday,
+    viewData: t.ui.viewDataTable,
+    day: t.project.analitica.paceDayColumn,
+    percent: t.project.analitica.pacePercent,
+    concluded: t.project.analitica.concludedState,
+    paceNone: t.project.analitica.paceNone,
+  };
   const canEditStructure = isAdmin || partida.project.assignments.some((a) => a.userId === sessionUser.id);
   const locationLabels = partida.project.locations.map((l) => l.label);
   // Look up correction/reply targets via dedicated queries (page-independent).
@@ -80,7 +102,11 @@ export default async function PartidaPage({
   const target = (r: NonNullable<typeof correctionTarget>, notice: string) => ({
     id: r.id,
     label: formatRecordTime(r.serverCreatedAt, lang),
-    snippet: r.text ? (r.text.length > 80 ? `${r.text.slice(0, 80)}…` : r.text) : t.record.replyFallback,
+    snippet: (() => {
+      const shown = displayProgressEntry(r.text, r.category, r.progressPct, t.record.progressEntry);
+      if (!shown) return t.record.replyFallback;
+      return shown.length > 80 ? `${shown.slice(0, 80)}…` : shown;
+    })(),
     hash: r.hash,
     sealWord: t.record.sealWord,
     notice,
@@ -242,6 +268,17 @@ export default async function PartidaPage({
                 </div>
               )}
             </dl>
+            {progressHistory && (
+              <ProgressChart
+                points={progressHistory.points}
+                pace={progressHistory.pace}
+                lastChange={progressHistory.lastChange}
+                since={progressHistory.since}
+                concluded={Boolean(partida.completedAt)}
+                lang={lang}
+                t={historyCopy}
+              />
+            )}
             {partida.completedAt ? (
               <div className="grid gap-3 pt-3 border-t border-[var(--line)]">
                 <div>
