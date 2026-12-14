@@ -529,3 +529,13 @@ export function Activity({ size = 14, className, style }: IconProps) {
     </svg>
   );
 }
+
+export function Building({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <rect x="4" y="3" width="16" height="18" rx="1.5" />
+      <path d="M9 21v-4h6v4" />
+      <path d="M8.5 7.5h1M14.5 7.5h1M8.5 11.5h1M14.5 11.5h1" />
+    </svg>
+  );
+}

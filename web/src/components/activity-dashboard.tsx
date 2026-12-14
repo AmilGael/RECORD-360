@@ -1,37 +1,40 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import type { Role } from "@prisma/client";
 import type { Dict, Lang } from "@/i18n/dictionaries";
 import { markAllSitesSeen } from "@/app/actions/activity";
+import { ActivityStatLine } from "@/components/activity-stat-line";
+import { ActivityTree, localizedNodeName } from "@/components/activity-tree";
 import { EmptyState } from "@/components/empty-state";
-import { FiltersSheet } from "@/components/filters-sheet";
 import { HomeTabs } from "@/components/home-tabs";
 import {
   Activity,
   Check,
-  ChevronRight,
   ClipboardPlus,
-  Clock,
+  ExternalLink,
   FileText,
   Filter,
   Folder,
   Layers,
   Pencil,
   ShieldCheck,
-  Users,
+  X,
 } from "@/components/icons";
-import { AutoSubmitSelect } from "@/components/pending-filters";
 import { SeverityMarker } from "@/components/severity-marker";
+import { Sheet } from "@/components/sheet";
 import { SubmitButton } from "@/components/submit-button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   collapseConsecutiveMovements,
   groupTimelineEntriesByDay,
-  partitionSitesByActivity,
   TIMELINE_INITIAL_LIMIT,
   TIMELINE_LIMIT_STEP,
 } from "@/lib/activity/aggregate";
+import { findNodePath, nodeMatches } from "@/lib/activity/tree";
 import {
-  ACTIVITY_KINDS,
   ACTIVITY_WINDOWS,
   DEFAULT_ACTIVITY_WINDOW,
   type ActivityDashboardData,
@@ -39,11 +42,11 @@ import {
   type ActivityKind,
   type ActivityMovement,
   type ActivitySheetKind,
+  type ActivityTimelineEntry,
   type ActivityTimelineGroup,
   type ActivityWindowDays,
-  type KindCountMap,
 } from "@/lib/activity/types";
-import { formatCalendarDay, formatTimestamp } from "@/lib/format/datetime";
+import { formatCalendarDay, formatRecordTime, formatTimestamp } from "@/lib/format/datetime";
 import { roleLabel } from "@/lib/format/role";
 import { zonedDate } from "@/lib/time/zone";
 
@@ -80,19 +83,22 @@ function kindIcon(kind: ActivityKind) {
   }
 }
 
-function activityHref(params: {
+function buildActivityUrl(params: {
   windowDays?: ActivityWindowDays;
-  projectId?: string;
-  actorId?: string;
-  kind?: ActivityKind;
+  nodeId?: string | null;
+  sheet?: ActivitySheetKind | null;
+  projectId?: string | null;
+  actorId?: string | null;
+  kind?: ActivityKind | null;
   onlyUnread?: boolean;
   limit?: number;
-  hash?: string;
 }): string {
   const qs = new URLSearchParams();
   if (params.windowDays && params.windowDays !== DEFAULT_ACTIVITY_WINDOW) {
     qs.set("window", `${params.windowDays}d`);
   }
+  if (params.nodeId) qs.set("node", params.nodeId);
+  if (params.sheet) qs.set("sheet", params.sheet);
   if (params.projectId) qs.set("projectId", params.projectId);
   if (params.actorId) qs.set("actorId", params.actorId);
   if (params.kind) qs.set("kind", params.kind);
@@ -101,17 +107,7 @@ function activityHref(params: {
     qs.set("limit", String(params.limit));
   }
   const s = qs.toString();
-  const base = s ? `/app?${s}` : "/app";
-  return params.hash ? `${base}#${params.hash}` : base;
-}
-
-function nonZeroBreakdown(byKind: KindCountMap, shortLabels: Record<ActivityKind, string>): string[] {
-  const parts: string[] = [];
-  for (const k of ACTIVITY_KINDS) {
-    const count = byKind[k];
-    if (count > 0) parts.push(shortLabels[k].replace("{count}", String(count)));
-  }
-  return parts;
+  return s ? `/app?${s}` : "/app";
 }
 
 function movementTitleText(m: ActivityMovement, A: Dict["activity"]): string {
@@ -137,6 +133,61 @@ function dayHeading(dayKey: string, now: Date, lang: Lang, A: Dict["activity"]):
   return formatCalendarDay(dayKey, lang);
 }
 
+function movementTreePath(m: ActivityMovement, A: Dict["activity"]): string {
+  const parts: string[] = [m.projectName];
+
+  if (m.kind === "documento") {
+    if (m.location?.segmentName) {
+      parts.push(m.location.segmentName, A.treeBlockPlans);
+    } else if (m.location?.segmentId) {
+      parts.push(A.treeBlockPlans);
+    } else {
+      parts.push(A.treeSitePlans);
+    }
+    return parts.join(" / ");
+  }
+
+  if (m.kind === "solicitud") {
+    const segNames = (m.links?.segments ?? []).map((s) => s.name).filter(Boolean);
+    const ptNames = (m.links?.partidas ?? []).map((p) => p.name).filter(Boolean);
+    if (segNames.length > 0) {
+      parts.push(segNames.length === 1 ? segNames[0] : `${segNames[0]} (+${segNames.length - 1})`);
+    }
+    if (ptNames.length === 1) {
+      parts.push(ptNames[0]);
+    } else {
+      parts.push(A.treeRequests);
+    }
+    return parts.join(" / ");
+  }
+
+  if (m.location?.segmentName) {
+    parts.push(m.location.segmentName);
+  } else if (m.location?.partidaId) {
+    parts.push(A.treeNoBlock);
+  }
+  if (m.location?.partidaName) {
+    parts.push(m.location.partidaName);
+  }
+
+  return parts.join(" / ");
+}
+
+function sheetTitleFor(kind: ActivitySheetKind, A: Dict["activity"]): string {
+  switch (kind) {
+    case "unread":
+      return A.sheetUnreadTitle;
+    case "registro":
+      return A.sheetRegistroTitle;
+    case "solicitud":
+      return A.sheetSolicitudTitle;
+    case "documento":
+      return A.sheetDocumentoTitle;
+    case "firma":
+      return A.sheetFirmaTitle;
+  }
+}
+
 export function ActivityDashboard({
   data,
   filters,
@@ -152,122 +203,287 @@ export function ActivityDashboard({
   lang: Lang;
   t: Dict;
 }) {
-  void initialSheet;
+  const router = useRouter();
   const A = t.activity;
-  const hasFilters = Boolean(filters.projectId || filters.actorId || filters.kind || filters.onlyUnread);
+
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(data.activeNodeId);
+  const [activeSheet, setActiveSheet] = useState<ActivitySheetKind | null>(initialSheet ?? null);
+  const [selectedEntry, setSelectedEntry] = useState<ActivityTimelineEntry | null>(null);
+  const [actorId, setActorId] = useState<string | null>(filters.actorId ?? null);
+  const [kindFilter, setKindFilter] = useState<ActivityKind | null>(filters.kind ?? null);
+  const [onlyUnreadFilter, setOnlyUnreadFilter] = useState<boolean>(Boolean(filters.onlyUnread));
+  const [visibleLimit, setVisibleLimit] = useState<number>(timelineLimit);
+
+  // Sync client state if server props change (e.g. window switch or browser back/forward).
+  useEffect(() => {
+    setSelectedNodeId(data.activeNodeId);
+  }, [data.activeNodeId]);
+
+  useEffect(() => {
+    setActiveSheet(initialSheet ?? null);
+  }, [initialSheet]);
+
+  useEffect(() => {
+    setActorId(filters.actorId ?? null);
+    setKindFilter(filters.kind ?? null);
+    setOnlyUnreadFilter(Boolean(filters.onlyUnread));
+  }, [filters.actorId, filters.kind, filters.onlyUnread]);
+
+  useEffect(() => {
+    setVisibleLimit(timelineLimit);
+  }, [timelineLimit]);
+
+  const replaceUrl = useCallback(
+    (overrides: {
+      nodeId?: string | null;
+      sheet?: ActivitySheetKind | null;
+      actorId?: string | null;
+      kind?: ActivityKind | null;
+      onlyUnread?: boolean;
+      limit?: number;
+    }) => {
+      const nextUrl = buildActivityUrl({
+        windowDays: data.windowDays,
+        nodeId: overrides.nodeId !== undefined ? overrides.nodeId : selectedNodeId,
+        sheet: overrides.sheet !== undefined ? overrides.sheet : activeSheet,
+        projectId: filters.projectId,
+        actorId: overrides.actorId !== undefined ? overrides.actorId : actorId,
+        kind: overrides.kind !== undefined ? overrides.kind : kindFilter,
+        onlyUnread: overrides.onlyUnread !== undefined ? overrides.onlyUnread : onlyUnreadFilter,
+        limit: overrides.limit !== undefined ? overrides.limit : visibleLimit,
+      });
+      router.replace(nextUrl, { scroll: false });
+    },
+    [
+      data.windowDays,
+      selectedNodeId,
+      activeSheet,
+      filters.projectId,
+      actorId,
+      kindFilter,
+      onlyUnreadFilter,
+      visibleLimit,
+      router,
+    ],
+  );
+
+  const handleSelectNode = useCallback(
+    (nextNodeId: string | null) => {
+      setSelectedNodeId(nextNodeId);
+      setVisibleLimit(TIMELINE_INITIAL_LIMIT);
+      replaceUrl({ nodeId: nextNodeId, limit: TIMELINE_INITIAL_LIMIT });
+    },
+    [replaceUrl],
+  );
+
+  const handleOpenStatSheet = useCallback(
+    (sheet: ActivitySheetKind) => {
+      setSelectedEntry(null);
+      setActiveSheet(sheet);
+      replaceUrl({ sheet });
+    },
+    [replaceUrl],
+  );
+
+  const handleCloseSheet = useCallback(() => {
+    if (activeSheet) {
+      setActiveSheet(null);
+      replaceUrl({ sheet: null });
+    }
+    setSelectedEntry(null);
+  }, [activeSheet, replaceUrl]);
+
+  const handleOpenEntrySheet = useCallback(
+    (entry: ActivityTimelineEntry) => {
+      if (activeSheet) {
+        setActiveSheet(null);
+        replaceUrl({ sheet: null });
+      }
+      setSelectedEntry(entry);
+    },
+    [activeSheet, replaceUrl],
+  );
+
+  const handleToggleActor = useCallback(
+    (nextActorId: string | null) => {
+      const resolved = actorId === nextActorId ? null : nextActorId;
+      setActorId(resolved);
+      setVisibleLimit(TIMELINE_INITIAL_LIMIT);
+      replaceUrl({ actorId: resolved, limit: TIMELINE_INITIAL_LIMIT });
+    },
+    [actorId, replaceUrl],
+  );
+
+  const handleClearFilters = useCallback(() => {
+    setActorId(null);
+    setKindFilter(null);
+    setOnlyUnreadFilter(false);
+    setVisibleLimit(TIMELINE_INITIAL_LIMIT);
+    replaceUrl({
+      actorId: null,
+      kind: null,
+      onlyUnread: false,
+      limit: TIMELINE_INITIAL_LIMIT,
+    });
+  }, [replaceUrl]);
+
+  const handleLoadMore = useCallback(() => {
+    const next = visibleLimit + TIMELINE_LIMIT_STEP;
+    setVisibleLimit(next);
+    replaceUrl({ limit: next });
+  }, [visibleLimit, replaceUrl]);
+
+  // Breadcrumb trail for the currently selected node.
+  const selectedPath = useMemo(
+    () => (selectedNodeId ? findNodePath(data.tree, selectedNodeId) : null),
+    [data.tree, selectedNodeId],
+  );
+  const selectedNode =
+    selectedPath && selectedPath.length > 0 ? selectedPath[selectedPath.length - 1] : null;
+
+  // Movements scoped to the selected tree node (and legacy ?projectId if present).
+  const nodeScopedMovements = useMemo(() => {
+    let list = data.movements;
+    if (selectedNodeId) {
+      list = list.filter((m) => nodeMatches(m, selectedNodeId));
+    }
+    if (filters.projectId) {
+      const allowed = data.accessibleProjects.some((p) => p.id === filters.projectId);
+      list = allowed ? list.filter((m) => m.projectId === filters.projectId) : [];
+    }
+    return list;
+  }, [data.movements, data.accessibleProjects, selectedNodeId, filters.projectId]);
+
+  // Participant chips derived from the current tree scope (keeping active actor chip visible).
+  const scopedParticipants = useMemo(() => {
+    const map = new Map<
+      string,
+      { actorId: string; name: string; role: Role | null; count: number }
+    >();
+    for (const m of nodeScopedMovements) {
+      if (!m.actorId || !m.actorName) continue;
+      const existing = map.get(m.actorId);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(m.actorId, {
+          actorId: m.actorId,
+          name: m.actorName,
+          role: m.actorRole,
+          count: 1,
+        });
+      }
+    }
+    if (actorId && !map.has(actorId)) {
+      const globalActor = data.actors.find((a) => a.id === actorId);
+      if (globalActor) {
+        map.set(actorId, {
+          actorId: globalActor.id,
+          name: globalActor.name,
+          role: globalActor.role,
+          count: 0,
+        });
+      }
+    }
+    return [...map.values()].sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.name.localeCompare(b.name);
+    });
+  }, [nodeScopedMovements, actorId, data.actors]);
+
+  // Final filtered timeline movements.
+  const filteredTimeline = useMemo(() => {
+    let list = nodeScopedMovements;
+    if (actorId) list = list.filter((m) => m.actorId === actorId);
+    if (kindFilter) list = list.filter((m) => m.kind === kindFilter);
+    if (onlyUnreadFilter) list = list.filter((m) => m.unread);
+    return list;
+  }, [nodeScopedMovements, actorId, kindFilter, onlyUnreadFilter]);
+
+  const collapsedTimeline = useMemo(
+    () => collapseConsecutiveMovements(filteredTimeline),
+    [filteredTimeline],
+  );
+  const visibleEntries = useMemo(
+    () => collapsedTimeline.slice(0, visibleLimit),
+    [collapsedTimeline, visibleLimit],
+  );
+  const hasMore = collapsedTimeline.length > visibleEntries.length;
+  const dayGroups = useMemo(() => groupTimelineEntriesByDay(visibleEntries), [visibleEntries]);
+
+  const hasSecondaryFilters = Boolean(actorId || kindFilter || onlyUnreadFilter);
+
+  // Side sheet movements grouped by obra for header stat figures.
+  const statSheetGroups = useMemo(() => {
+    if (!activeSheet) return { total: 0, groups: [] as { projectId: string; projectName: string; items: ActivityMovement[] }[] };
+    const matching = data.movements.filter((m) =>
+      activeSheet === "unread" ? m.unread : m.kind === activeSheet,
+    );
+    const byProject = new Map<
+      string,
+      { projectId: string; projectName: string; items: ActivityMovement[] }
+    >();
+    for (const m of matching) {
+      let grp = byProject.get(m.projectId);
+      if (!grp) {
+        grp = { projectId: m.projectId, projectName: m.projectName, items: [] };
+        byProject.set(m.projectId, grp);
+      }
+      grp.items.push(m);
+    }
+    return {
+      total: matching.length,
+      groups: [...byProject.values()],
+    };
+  }, [activeSheet, data.movements]);
 
   const windowSegments = ACTIVITY_WINDOWS.map((days) => ({
     value: String(days),
-    label: A.windowDays.replace("{days}", String(days)),
-    href: activityHref({
+    label: A.windowShort.replace("{days}", String(days)),
+    href: buildActivityUrl({
       windowDays: days,
-      projectId: filters.projectId,
-      actorId: filters.actorId,
-      kind: filters.kind,
-      onlyUnread: filters.onlyUnread,
+      nodeId: selectedNodeId,
+      sheet: activeSheet,
+      actorId,
+      kind: kindFilter,
+      onlyUnread: onlyUnreadFilter,
     }),
   }));
 
-  const statusPillText =
-    data.summary.unread === 0
-      ? A.caughtUp
-      : data.summary.unread === 1
-        ? A.unreadCountOne
-        : A.unreadCountMany.replace("{count}", String(data.summary.unread));
-
-  const { active: activeSites, quiet: quietSites } = partitionSitesByActivity(data.sites);
-  const collapsedTimeline = collapseConsecutiveMovements(data.timeline);
-  const visibleEntries = collapsedTimeline.slice(0, timelineLimit);
-  const hasMore = collapsedTimeline.length > visibleEntries.length;
-  const nextLimit = timelineLimit + TIMELINE_LIMIT_STEP;
-  const dayGroups = groupTimelineEntriesByDay(visibleEntries);
-
-  const maxParticipantCount = Math.max(...data.participants.map((p) => p.totalCount), 1);
-
-  const summaryTiles = [
-    {
-      key: "unread",
-      label: A.summaryUnread,
-      value: data.summary.unread,
-      sub: A.summaryInWindow.replace("{count}", String(data.summary.total)),
-      icon: <Activity size={15} />,
-      accent: data.summary.unread > 0,
-      href:
-        data.summary.unread > 0
-          ? activityHref({ windowDays: data.windowDays, onlyUnread: true, hash: "cronologia" })
-          : null,
-    },
-    {
-      key: "registro",
-      label: A.summaryEntries,
-      value: data.summary.byKind.registro,
-      sub:
-        data.summary.unreadByKind.registro > 0
-          ? A.summaryUnreadSub.replace("{count}", String(data.summary.unreadByKind.registro))
-          : null,
-      icon: <Pencil size={15} />,
-      accent: false,
-      href: activityHref({ windowDays: data.windowDays, kind: "registro", hash: "cronologia" }),
-    },
-    {
-      key: "solicitud",
-      label: A.summaryRequests,
-      value: data.summary.byKind.solicitud,
-      sub:
-        data.summary.unreadByKind.solicitud > 0
-          ? A.summaryUnreadSub.replace("{count}", String(data.summary.unreadByKind.solicitud))
-          : null,
-      icon: <ClipboardPlus size={15} />,
-      accent: false,
-      href: activityHref({ windowDays: data.windowDays, kind: "solicitud", hash: "cronologia" }),
-    },
-    {
-      key: "documento",
-      label: A.summaryDocs,
-      value: data.summary.byKind.documento,
-      sub:
-        data.summary.unreadByKind.documento > 0
-          ? A.summaryUnreadSub.replace("{count}", String(data.summary.unreadByKind.documento))
-          : null,
-      icon: <Folder size={15} />,
-      accent: false,
-      href: activityHref({ windowDays: data.windowDays, kind: "documento", hash: "cronologia" }),
-    },
-    {
-      key: "sealsReports",
-      label: A.summarySealsReports,
-      value: data.summary.byKind.firma + data.summary.byKind.informe,
-      sub:
-        data.summary.unreadByKind.firma + data.summary.unreadByKind.informe > 0
-          ? A.summaryUnreadSub.replace(
-              "{count}",
-              String(data.summary.unreadByKind.firma + data.summary.unreadByKind.informe),
-            )
-          : null,
-      icon: <ShieldCheck size={15} />,
-      accent: false,
-      href:
-        data.summary.byKind.firma >= data.summary.byKind.informe
-          ? activityHref({ windowDays: data.windowDays, kind: "firma", hash: "cronologia" })
-          : activityHref({ windowDays: data.windowDays, kind: "informe", hash: "cronologia" }),
-    },
-  ];
+  const sheetOpen = Boolean(activeSheet || selectedEntry);
+  const sheetTitle = activeSheet
+    ? sheetTitleFor(activeSheet, A)
+    : selectedEntry
+      ? selectedEntry.type === "group"
+        ? groupedSummaryText(selectedEntry, A)
+        : movementTitleText(selectedEntry.movement, A)
+      : "";
+  const sheetSubtitle = activeSheet
+    ? A.sheetSubtitleCount
+        .replace("{count}", String(statSheetGroups.total))
+        .replace("{days}", String(data.windowDays))
+    : selectedEntry
+      ? selectedEntry.type === "group"
+        ? `${selectedEntry.projectName} · ${A.sheetGroupTitle.replace("{count}", String(selectedEntry.count))}`
+        : `${A.events[selectedEntry.movement.eventType]} · ${selectedEntry.movement.projectName}`
+      : undefined;
 
   return (
     <div className="reveal">
-      <header className="page-head">
-        <div className="page-head-copy">
-          <div className="kicker">{A.kicker}</div>
-          <div className="page-head-title">
-            <h1 className="h-xl">{A.title}</h1>
-            <span
-              className={`page-count-pill${data.summary.unread > 0 ? " is-unread" : ""}`}
-            >
-              {statusPillText}
-            </span>
-          </div>
+      <header className="activity-compact-head">
+        <div className="activity-compact-main">
+          <h1 className="activity-compact-title">{A.title}</h1>
+          {data.totalSites > 0 && (
+            <ActivityStatLine
+              summary={data.summary}
+              activeSheet={activeSheet}
+              onOpenSheet={handleOpenStatSheet}
+              t={A}
+            />
+          )}
         </div>
-        <div className="page-head-actions">
+
+        <div className="activity-compact-actions">
           <SegmentedControl
             items={windowSegments}
             value={String(data.windowDays)}
@@ -301,362 +517,168 @@ export function ActivityDashboard({
           />
         </div>
       ) : (
-        <div className="activity-stack">
-          {/* 1. Summary strip */}
-          <section className="activity-summary-grid" aria-label={A.kicker}>
-            {summaryTiles.map((tile) => {
-              const inner = (
-                <>
-                  <div className="activity-stat-head">
-                    <span className="activity-stat-label">{tile.label}</span>
-                    <span className="activity-stat-icon" aria-hidden="true">
-                      {tile.icon}
-                    </span>
-                  </div>
-                  <div className="activity-stat-value tabular">{tile.value}</div>
-                  {tile.sub && <div className="activity-stat-sub mono">{tile.sub}</div>}
-                </>
-              );
-              return tile.href ? (
-                <Link
-                  key={tile.key}
-                  href={tile.href}
-                  className={`activity-stat-card${tile.accent ? " is-accent" : ""}`}
-                >
-                  {inner}
-                </Link>
-              ) : (
-                <div
-                  key={tile.key}
-                  className={`activity-stat-card${tile.accent ? " is-accent" : ""}`}
-                >
-                  {inner}
-                </div>
-              );
-            })}
-          </section>
+        <div className="activity-explorer-grid">
+          {/* Hero: Obsidian-style Activity Tree */}
+          <ActivityTree
+            tree={data.tree}
+            selectedNodeId={selectedNodeId}
+            onSelectNode={handleSelectNode}
+            totalUnread={data.summary.unread}
+            now={data.now}
+            lang={lang}
+            t={A}
+          />
 
-          {/* 2. Overview grid: By site + By participant */}
-          <div className="activity-overview-grid">
-            <section className="activity-panel" aria-labelledby="activity-sites-heading">
-              <div className="activity-panel-head">
-                <div>
-                  <h2 id="activity-sites-heading" className="h-md m-0">
-                    {A.sectionSites}
-                  </h2>
-                  <p className="activity-panel-hint">{A.sectionSitesHint}</p>
-                </div>
-                <Link href="/app/obras" className="btn btn-ghost btn-sm">
-                  {A.viewAllSites}
-                </Link>
-              </div>
-
-              {activeSites.length > 0 && (
-                <div className="activity-sites-grid">
-                  {activeSites.map((site) => {
-                    const breakdown = nonZeroBreakdown(site.byKind, A.kindShort);
-                    const unreadLabel =
-                      site.unreadCount === 0
-                        ? A.siteUpToDate
-                        : site.unreadCount === 1
-                          ? A.siteUnreadOne
-                          : A.siteUnreadMany.replace("{count}", String(site.unreadCount));
-                    const visitedLabel = site.seenAt
-                      ? A.siteSeenAgo.replace("{when}", formatTimestamp(site.seenAt, lang, data.now))
-                      : A.siteNeverVisited;
-                    const isFiltered = filters.projectId === site.projectId;
+          {/* Secondary: Scoped Chronological Timeline */}
+          <section
+            id="cronologia"
+            className="activity-timeline-column"
+            aria-labelledby="activity-timeline-heading"
+          >
+            <div className="activity-breadcrumb-bar">
+              <nav aria-label={A.breadcrumbLabel} className="activity-breadcrumb">
+                <button
+                  type="button"
+                  className={`activity-crumb${!selectedNode ? " is-current" : ""}`}
+                  aria-current={!selectedNode ? "location" : undefined}
+                  onClick={() => handleSelectNode(null)}
+                >
+                  {A.breadcrumbAll}
+                </button>
+                {selectedPath &&
+                  selectedPath.map((node, i) => {
+                    const isLast = i === selectedPath.length - 1;
                     return (
-                      <article
-                        key={site.projectId}
-                        className={`activity-site-card${site.unreadCount > 0 ? " is-unread" : ""}${isFiltered ? " is-selected" : ""}`}
-                      >
-                        <div className="activity-site-top">
-                          <Link
-                            href={`/app/projects/${site.projectId}`}
-                            className="activity-site-name"
-                          >
-                            {site.projectName}
-                          </Link>
-                          <span
-                            className={`activity-unread-pill${site.unreadCount > 0 ? " is-unread" : ""}`}
-                          >
-                            {unreadLabel}
-                          </span>
-                        </div>
-
-                        <div className="activity-site-seen mono">
-                          <Clock size={12} />
-                          <span>{visitedLabel}</span>
-                        </div>
-
-                        {breakdown.length > 0 && (
-                          <div className="activity-site-breakdown mono">
-                            {breakdown.map((chunk) => (
-                              <span key={chunk} className="activity-mini-chip">
-                                {chunk}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {site.lastMovement && (
-                          <div className="activity-site-last">
-                            <span className="activity-site-last-event">
-                              {site.lastMovement.actorName ? `${site.lastMovement.actorName}: ` : ""}
-                              {A.events[site.lastMovement.eventType]}
-                            </span>
-                            <span className="activity-site-last-time mono">
-                              {formatTimestamp(site.lastMovement.occurredAt, lang, data.now)}
-                            </span>
-                          </div>
-                        )}
-
-                        <div className="activity-site-foot">
-                          <Link
-                            href={activityHref({
-                              windowDays: data.windowDays,
-                              projectId: isFiltered ? undefined : site.projectId,
-                              actorId: filters.actorId,
-                              kind: filters.kind,
-                              onlyUnread: filters.onlyUnread,
-                              hash: "cronologia",
-                            })}
-                            className="activity-inline-link"
-                          >
-                            <Filter size={12} />
-                            <span>{isFiltered ? A.filterClear : A.siteFilterAction}</span>
-                          </Link>
-                          <Link
-                            href={`/app/projects/${site.projectId}`}
-                            className="activity-inline-link is-primary"
-                          >
-                            <span>{A.siteOpenAction}</span>
-                          </Link>
-                        </div>
-                      </article>
+                      <Fragment key={node.id}>
+                        <span className="activity-crumb-sep" aria-hidden="true">
+                          /
+                        </span>
+                        <button
+                          type="button"
+                          className={`activity-crumb${isLast ? " is-current" : ""}`}
+                          aria-current={isLast ? "location" : undefined}
+                          onClick={() => handleSelectNode(node.id)}
+                        >
+                          {localizedNodeName(node, A)}
+                        </button>
+                      </Fragment>
                     );
                   })}
-                </div>
-              )}
+              </nav>
 
-              {quietSites.length > 0 && (
-                <details className="activity-quiet-sites">
-                  <summary className="activity-quiet-summary">
-                    <span className="activity-quiet-summary-main">
-                      <ChevronRight size={14} className="activity-quiet-chevron" />
-                      <span>
-                        {quietSites.length === 1
-                          ? A.quietSitesOne
-                          : A.quietSitesMany.replace("{count}", String(quietSites.length))}
-                      </span>
-                    </span>
-                    <span className="activity-quiet-toggle mono">{A.quietSitesShow}</span>
-                  </summary>
-                  <div className="activity-quiet-list">
-                    {quietSites.map((site) => (
-                      <Link
-                        key={site.projectId}
-                        href={`/app/projects/${site.projectId}`}
-                        className="activity-quiet-link"
-                      >
-                        {site.projectName}
-                      </Link>
-                    ))}
-                  </div>
-                </details>
-              )}
-            </section>
-
-            <section className="activity-panel" aria-labelledby="activity-participants-heading">
-              <div className="activity-panel-head">
-                <div>
-                  <h2 id="activity-participants-heading" className="h-md m-0">
-                    {A.sectionParticipants}
-                  </h2>
-                  <p className="activity-panel-hint">{A.sectionParticipantsHint}</p>
-                </div>
-                <span className="page-count-pill">{data.participants.length}</span>
+              <div className="activity-breadcrumb-right">
+                <span className="page-count-pill tabular">{filteredTimeline.length}</span>
+                {selectedNode && (
+                  <Link href={selectedNode.href} className="activity-crumb-open mono">
+                    <span>{A.openDestination}</span>
+                    <ExternalLink size={12} />
+                  </Link>
+                )}
               </div>
+            </div>
 
-              {data.participants.length === 0 ? (
-                <p className="activity-panel-empty">
-                  <Users size={15} />
-                  <span>{A.participantEmpty}</span>
-                </p>
-              ) : (
-                <ul className="activity-participant-list">
-                  {data.participants.slice(0, 12).map((p) => {
-                    const isSelected = filters.actorId === p.actorId;
-                    const breakdown = nonZeroBreakdown(p.byKind, A.kindShort).slice(0, 3);
-                    const sitesText =
-                      p.siteCount === 1
-                        ? A.participantSitesOne
-                        : A.participantSitesMany.replace("{count}", String(p.siteCount));
-                    return (
-                      <li key={p.actorId}>
-                        <Link
-                          href={activityHref({
-                            windowDays: data.windowDays,
-                            projectId: filters.projectId,
-                            actorId: isSelected ? undefined : p.actorId,
-                            kind: filters.kind,
-                            onlyUnread: filters.onlyUnread,
-                            hash: "cronologia",
-                          })}
-                          className={`activity-participant-row${isSelected ? " is-selected" : ""}`}
-                          aria-current={isSelected ? "true" : undefined}
+            <h2 id="activity-timeline-heading" className="sr-only">
+              {A.sectionTimeline}
+            </h2>
+
+            {(scopedParticipants.length > 0 || hasSecondaryFilters) && (
+              <div className="activity-chips-bar" role="group" aria-label={A.participantsLabel}>
+                {scopedParticipants.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className={`activity-chip${!actorId ? " is-active" : ""}`}
+                      aria-pressed={!actorId}
+                      onClick={() => handleToggleActor(null)}
+                    >
+                      <span>{A.participantsAll}</span>
+                    </button>
+                    {scopedParticipants.slice(0, 10).map((p) => {
+                      const active = actorId === p.actorId;
+                      return (
+                        <button
+                          key={p.actorId}
+                          type="button"
+                          className={`activity-chip${active ? " is-active" : ""}`}
+                          aria-pressed={active}
+                          onClick={() => handleToggleActor(p.actorId)}
                         >
                           <span
-                            className={`avatar is-sm ${roleAvatarClass(p.role)}`}
+                            className={`activity-chip-dot ${roleAvatarClass(p.role)}`}
                             aria-hidden="true"
                           >
                             {initialsOf(p.name)}
                           </span>
-                          <div className="activity-participant-main">
-                            <div className="activity-participant-head">
-                              <span className="activity-participant-name">{p.name}</span>
-                              {p.role && (
-                                <span className="activity-participant-role mono">
-                                  {roleLabel(p.role, lang)}
-                                </span>
-                              )}
-                              <span className="activity-participant-count mono tabular">
-                                {p.totalCount}
-                              </span>
-                            </div>
-                            <span className="activity-participant-track" aria-hidden="true">
-                              <i style={{ width: `${(p.totalCount / maxParticipantCount) * 100}%` }} />
-                            </span>
-                            <div className="activity-participant-meta mono">
-                              <span>{sitesText}</span>
-                              {breakdown.length > 0 && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span>{breakdown.join(" · ")}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          </div>
-
-          {/* 3. Chronological Timeline */}
-          <section
-            id="cronologia"
-            className="activity-timeline-section"
-            aria-labelledby="activity-timeline-heading"
-          >
-            <div className="activity-panel-head">
-              <div>
-                <h2 id="activity-timeline-heading" className="h-md m-0">
-                  {A.sectionTimeline}
-                </h2>
-                <p className="activity-panel-hint">{A.sectionTimelineHint}</p>
-              </div>
-              <span className="page-count-pill">{data.filteredTotal}</span>
-            </div>
-
-            <FiltersSheet title={A.filterSheetTitle}>
-              <form action="/app" className="filter-bar">
-                {data.windowDays !== DEFAULT_ACTIVITY_WINDOW && (
-                  <input type="hidden" name="window" value={`${data.windowDays}d`} />
+                          <span className="activity-chip-name">{p.name}</span>
+                          <span className="activity-chip-count mono tabular">{p.count}</span>
+                        </button>
+                      );
+                    })}
+                  </>
                 )}
 
-                <div className="filter-field">
-                  <span className="form-label">{A.filterSiteLabel}</span>
-                  <AutoSubmitSelect
-                    key={`site-${filters.projectId ?? ""}`}
-                    name="projectId"
-                    defaultValue={filters.projectId ?? ""}
-                    ariaLabel={A.filterSiteLabel}
-                    searchable={data.accessibleProjects.length > 6}
-                    searchPlaceholder={t.dash.search}
-                    emptyText={t.ui.noResults}
-                    options={[
-                      { value: "", label: A.filterSiteAll },
-                      ...data.accessibleProjects.map((p) => ({ value: p.id, label: p.name })),
-                    ]}
-                  />
-                </div>
-
-                <div className="filter-field">
-                  <span className="form-label">{A.filterActorLabel}</span>
-                  <AutoSubmitSelect
-                    key={`actor-${filters.actorId ?? ""}`}
-                    name="actorId"
-                    defaultValue={filters.actorId ?? ""}
-                    ariaLabel={A.filterActorLabel}
-                    searchable={data.actors.length > 6}
-                    searchPlaceholder={t.ui.searchTeamPlaceholder}
-                    emptyText={t.ui.noResults}
-                    options={[
-                      { value: "", label: A.filterActorAll },
-                      ...data.actors.map((a) => ({ value: a.id, label: a.name })),
-                    ]}
-                  />
-                </div>
-
-                <div className="filter-field">
-                  <span className="form-label">{A.filterKindLabel}</span>
-                  <AutoSubmitSelect
-                    key={`kind-${filters.kind ?? ""}`}
-                    name="kind"
-                    defaultValue={filters.kind ?? ""}
-                    ariaLabel={A.filterKindLabel}
-                    options={[
-                      { value: "", label: A.filterKindAll },
-                      ...ACTIVITY_KINDS.map((k) => ({ value: k, label: A.kinds[k] })),
-                    ]}
-                  />
-                </div>
-
-                <div className="filter-field">
-                  <span className="form-label">{A.filterStatusLabel}</span>
-                  <AutoSubmitSelect
-                    key={`status-${filters.onlyUnread ? "unread" : ""}`}
-                    name="status"
-                    defaultValue={filters.onlyUnread ? "unread" : ""}
-                    ariaLabel={A.filterStatusLabel}
-                    options={[
-                      { value: "", label: A.filterStatusAll },
-                      { value: "unread", label: A.filterStatusUnread },
-                    ]}
-                  />
-                </div>
-
-                <div className="filter-actions">
-                  <button type="submit" className="btn btn-ink btn-sm">
-                    <Filter size={13} />
-                    <span>{t.pendingWork.apply}</span>
+                {kindFilter && (
+                  <button
+                    type="button"
+                    className="activity-chip is-filter-pill"
+                    onClick={() => {
+                      setKindFilter(null);
+                      replaceUrl({ kind: null });
+                    }}
+                  >
+                    <span>{A.kinds[kindFilter]}</span>
+                    <X size={11} />
                   </button>
-                  {hasFilters && (
-                    <Link
-                      href={activityHref({ windowDays: data.windowDays, hash: "cronologia" })}
-                      className="btn btn-ghost btn-sm"
-                    >
-                      {A.filterClear}
-                    </Link>
-                  )}
-                </div>
-              </form>
-            </FiltersSheet>
+                )}
 
-            {data.filteredTotal === 0 ? (
-              hasFilters ? (
+                {onlyUnreadFilter && (
+                  <button
+                    type="button"
+                    className="activity-chip is-filter-pill"
+                    onClick={() => {
+                      setOnlyUnreadFilter(false);
+                      replaceUrl({ onlyUnread: false });
+                    }}
+                  >
+                    <span>{A.filterStatusUnread}</span>
+                    <X size={11} />
+                  </button>
+                )}
+
+                {hasSecondaryFilters && (
+                  <button
+                    type="button"
+                    className="activity-chip-clear mono"
+                    onClick={handleClearFilters}
+                  >
+                    {A.filterClear}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {filteredTimeline.length === 0 ? (
+              hasSecondaryFilters ? (
                 <EmptyState
                   icon={<Filter size={18} />}
                   title={A.emptyFilteredTitle}
                   hint={A.emptyFilteredHint}
-                  action={{
-                    href: activityHref({ windowDays: data.windowDays, hash: "cronologia" }),
-                    label: A.filterClear,
-                  }}
+                  action={
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={handleClearFilters}
+                    >
+                      {A.filterClear}
+                    </button>
+                  }
+                />
+              ) : selectedNode ? (
+                <EmptyState
+                  icon={<Activity size={18} />}
+                  title={A.siteNoMovement}
+                  hint={A.emptyWindowHint}
+                  action={{ href: selectedNode.href, label: A.openDestination }}
                 />
               ) : (
                 <EmptyState
@@ -665,7 +687,10 @@ export function ActivityDashboard({
                   hint={A.emptyWindowHint}
                   action={
                     data.windowDays < 30
-                      ? { href: activityHref({ windowDays: 30 }), label: A.emptyWindowWiden }
+                      ? {
+                          href: buildActivityUrl({ windowDays: 30 }),
+                          label: A.emptyWindowWiden,
+                        }
                       : { href: "/app/obras", label: A.viewAllSites }
                   }
                 />
@@ -681,10 +706,12 @@ export function ActivityDashboard({
                       <div className="inbox-list">
                         {group.entries.map((entry) => {
                           if (entry.type === "group") {
+                            const samplePath = movementTreePath(entry.items[0], A);
                             return (
                               <article
                                 key={entry.id}
-                                className={`activity-row is-grouped${entry.unread ? " is-unread" : ""}`}
+                                className={`activity-row is-grouped is-interactive${entry.unread ? " is-unread" : ""}`}
+                                onClick={() => handleOpenEntrySheet(entry)}
                               >
                                 <span
                                   className={`activity-row-icon is-${entry.kind}`}
@@ -703,51 +730,38 @@ export function ActivityDashboard({
                                     {entry.unread && (
                                       <span className="activity-unread-tag">{A.unreadBadge}</span>
                                     )}
+                                    <Link
+                                      href={entry.href}
+                                      className="activity-row-open mono"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <span>{A.openDestination}</span>
+                                      <ExternalLink size={11} />
+                                    </Link>
                                   </div>
 
                                   <div className="activity-row-title-line">
-                                    <Link href={entry.href} className="activity-row-link">
+                                    <button
+                                      type="button"
+                                      className="activity-row-trigger"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenEntrySheet(entry);
+                                      }}
+                                    >
                                       {groupedSummaryText(entry, A)}
-                                    </Link>
+                                    </button>
                                   </div>
 
+                                  <div className="activity-row-path mono">{samplePath}</div>
+
                                   <div className="activity-row-meta mono">
-                                    <Link
-                                      href={`/app/projects/${entry.projectId}`}
-                                      className="activity-row-site"
-                                    >
-                                      {entry.projectName}
-                                    </Link>
                                     <span className="nowrap">
                                       {formatTimestamp(entry.occurredAt, lang, data.now)}
                                     </span>
+                                    <span>·</span>
+                                    <span>{A.groupExpand.replace("{count}", String(entry.count))}</span>
                                   </div>
-
-                                  <details className="activity-group-details">
-                                    <summary className="activity-group-summary mono">
-                                      <ChevronRight size={12} className="activity-group-chevron" />
-                                      <span>
-                                        {A.groupExpand.replace("{count}", String(entry.count))}
-                                      </span>
-                                    </summary>
-                                    <ul className="activity-group-items">
-                                      {entry.items.map((item) => (
-                                        <li key={item.id} className="activity-group-item">
-                                          <Link href={item.href} className="activity-group-item-link">
-                                            {movementTitleText(item, A)}
-                                          </Link>
-                                          {item.subtitle && (
-                                            <span className="activity-row-subtitle mono">
-                                              {item.subtitle}
-                                            </span>
-                                          )}
-                                          <span className="activity-group-item-time mono nowrap">
-                                            {formatTimestamp(item.occurredAt, lang, data.now)}
-                                          </span>
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </details>
                                 </div>
                               </article>
                             );
@@ -767,10 +781,13 @@ export function ActivityDashboard({
                               : attCount > 1
                                 ? t.ui.attachmentsCount.replace("{n}", String(attCount))
                                 : null;
+                          const treePath = movementTreePath(m, A);
+
                           return (
                             <article
                               key={m.id}
-                              className={`activity-row${m.unread ? " is-unread" : ""}`}
+                              className={`activity-row is-interactive${m.unread ? " is-unread" : ""}`}
+                              onClick={() => handleOpenEntrySheet(entry)}
                             >
                               <span
                                 className={`activity-row-icon is-${m.kind}`}
@@ -798,18 +815,35 @@ export function ActivityDashboard({
                                   {m.unread && (
                                     <span className="activity-unread-tag">{A.unreadBadge}</span>
                                   )}
+                                  <Link
+                                    href={m.href}
+                                    className="activity-row-open mono"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <span>{A.openDestination}</span>
+                                    <ExternalLink size={11} />
+                                  </Link>
                                 </div>
 
                                 <div className="activity-row-title-line">
-                                  <Link href={m.href} className="activity-row-link">
+                                  <button
+                                    type="button"
+                                    className="activity-row-trigger"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenEntrySheet(entry);
+                                    }}
+                                  >
                                     {movementTitleText(m, A)}
-                                  </Link>
+                                  </button>
                                   {m.subtitle && (
                                     <span className="activity-row-subtitle mono">
                                       {m.subtitle}
                                     </span>
                                   )}
                                 </div>
+
+                                <div className="activity-row-path mono">{treePath}</div>
 
                                 <div className="activity-row-meta mono">
                                   {m.actorName && (
@@ -818,12 +852,6 @@ export function ActivityDashboard({
                                       {m.actorRole ? ` (${roleLabel(m.actorRole, lang)})` : ""}
                                     </span>
                                   )}
-                                  <Link
-                                    href={`/app/projects/${m.projectId}`}
-                                    className="activity-row-site"
-                                  >
-                                    {m.projectName}
-                                  </Link>
                                   {attLabel && <span>{attLabel}</span>}
                                   <span className="nowrap">
                                     {formatTimestamp(m.occurredAt, lang, data.now)}
@@ -845,20 +873,13 @@ export function ActivityDashboard({
                         .replace("{shown}", String(visibleEntries.length))
                         .replace("{total}", String(collapsedTimeline.length))}
                     </span>
-                    <Link
-                      href={activityHref({
-                        windowDays: data.windowDays,
-                        projectId: filters.projectId,
-                        actorId: filters.actorId,
-                        kind: filters.kind,
-                        onlyUnread: filters.onlyUnread,
-                        limit: nextLimit,
-                      })}
-                      scroll={false}
+                    <button
+                      type="button"
+                      onClick={handleLoadMore}
                       className="btn btn-ghost btn-sm"
                     >
                       {A.loadMore}
-                    </Link>
+                    </button>
                   </div>
                 )}
               </>
@@ -866,6 +887,164 @@ export function ActivityDashboard({
           </section>
         </div>
       )}
+
+      {/* Side Sheet: header stat figures OR timeline entry detail */}
+      <Sheet
+        open={sheetOpen}
+        title={sheetTitle}
+        subtitle={sheetSubtitle}
+        size="md"
+        wrapTitle
+        onClose={handleCloseSheet}
+        closeLabel={t.sheet.close}
+      >
+        {activeSheet ? (
+          statSheetGroups.groups.length === 0 ? (
+            <p className="activity-sheet-empty">{A.sheetEmpty}</p>
+          ) : (
+            <div className="activity-sheet-groups">
+              {statSheetGroups.groups.map((grp) => (
+                <section key={grp.projectId} className="activity-sheet-group">
+                  <header className="activity-sheet-group-head">
+                    <Link
+                      href={`/app/projects/${grp.projectId}`}
+                      className="activity-sheet-obra-link"
+                    >
+                      {grp.projectName}
+                    </Link>
+                    <span className="page-count-pill tabular">{grp.items.length}</span>
+                  </header>
+                  <ul className="activity-sheet-list">
+                    {grp.items.map((m) => (
+                      <li key={m.id} className={`activity-sheet-item${m.unread ? " is-unread" : ""}`}>
+                        <Link href={m.href} className="activity-sheet-item-link">
+                          <span className="activity-sheet-item-top">
+                            <span className={`activity-event-tag is-${m.kind}`}>
+                              {A.events[m.eventType]}
+                            </span>
+                            {m.unread && (
+                              <span className="activity-unread-tag">{A.unreadBadge}</span>
+                            )}
+                            <span className="activity-sheet-item-time mono nowrap">
+                              {formatTimestamp(m.occurredAt, lang, data.now)}
+                            </span>
+                          </span>
+                          <span className="activity-sheet-item-title">
+                            {movementTitleText(m, A)}
+                          </span>
+                          <span className="activity-sheet-item-path mono">
+                            {movementTreePath(m, A)}
+                          </span>
+                          {m.actorName && (
+                            <span className="activity-sheet-item-actor mono">
+                              {m.actorName}
+                              {m.actorRole ? ` (${roleLabel(m.actorRole, lang)})` : ""}
+                            </span>
+                          )}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )
+        ) : selectedEntry ? (
+          selectedEntry.type === "single" ? (
+            <div className="activity-detail-sheet">
+              <div className="activity-detail-badges">
+                <span className={`activity-event-tag is-${selectedEntry.movement.kind}`}>
+                  {A.events[selectedEntry.movement.eventType]}
+                </span>
+                {selectedEntry.movement.unread && (
+                  <span className="activity-unread-tag">{A.unreadBadge}</span>
+                )}
+                {selectedEntry.movement.meta?.category && (
+                  <span className="activity-meta-chip mono">
+                    {t.composer.categories[selectedEntry.movement.meta.category]}
+                  </span>
+                )}
+                {selectedEntry.movement.meta?.documentKind && (
+                  <span className="activity-meta-chip mono">
+                    {A.docKinds[selectedEntry.movement.meta.documentKind]}
+                  </span>
+                )}
+                {selectedEntry.movement.meta?.severity &&
+                  selectedEntry.movement.eventType.endsWith(".opened") && (
+                    <SeverityMarker
+                      severity={selectedEntry.movement.meta.severity}
+                      t={t.severity}
+                    />
+                  )}
+              </div>
+
+              {selectedEntry.movement.subtitle && (
+                <p className="activity-detail-subtitle mono">{selectedEntry.movement.subtitle}</p>
+              )}
+
+              <dl className="activity-detail-dl">
+                <div className="activity-detail-row">
+                  <dt className="mono">{A.sheetLocationLabel}</dt>
+                  <dd className="mono">{movementTreePath(selectedEntry.movement, A)}</dd>
+                </div>
+                <div className="activity-detail-row">
+                  <dt className="mono">{A.sheetActorLabel}</dt>
+                  <dd>
+                    {selectedEntry.movement.actorName
+                      ? `${selectedEntry.movement.actorName}${selectedEntry.movement.actorRole ? ` (${roleLabel(selectedEntry.movement.actorRole, lang)})` : ""}`
+                      : A.sheetSystemActor}
+                  </dd>
+                </div>
+                <div className="activity-detail-row">
+                  <dt className="mono">{A.sheetWhenLabel}</dt>
+                  <dd className="mono">
+                    {formatTimestamp(selectedEntry.movement.occurredAt, lang, data.now)} ·{" "}
+                    {formatRecordTime(selectedEntry.movement.occurredAt, lang)}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="activity-detail-actions">
+                <Link href={selectedEntry.movement.href} className="btn btn-ink">
+                  <span>{A.sheetOpenTarget}</span>
+                  <ExternalLink size={14} />
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="activity-detail-sheet">
+              <div className="activity-detail-actions">
+                <Link href={selectedEntry.href} className="btn btn-ink">
+                  <span>{A.sheetOpenTarget}</span>
+                  <ExternalLink size={14} />
+                </Link>
+              </div>
+              <ul className="activity-sheet-list">
+                {selectedEntry.items.map((item) => (
+                  <li key={item.id} className={`activity-sheet-item${item.unread ? " is-unread" : ""}`}>
+                    <Link href={item.href} className="activity-sheet-item-link">
+                      <span className="activity-sheet-item-top">
+                        <span className="activity-sheet-item-title">
+                          {movementTitleText(item, A)}
+                        </span>
+                        <span className="activity-sheet-item-time mono nowrap">
+                          {formatTimestamp(item.occurredAt, lang, data.now)}
+                        </span>
+                      </span>
+                      <span className="activity-sheet-item-path mono">
+                        {movementTreePath(item, A)}
+                      </span>
+                      {item.subtitle && (
+                        <span className="activity-sheet-item-actor mono">{item.subtitle}</span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        ) : null}
+      </Sheet>
     </div>
   );
 }

@@ -2037,418 +2037,617 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-.raphel-app .activity-stack {
+/* ==========================================================================
+   ACTIVITY EXPLORER (/app) — Compressed Header, Obsidian Tree, Timeline, Sheet
+   ========================================================================== */
+.raphel-app .activity-compact-head {
   display: flex;
-  flex-direction: column;
-  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+.raphel-app .activity-compact-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.raphel-app .activity-compact-title {
+  margin: 0;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: clamp(1.2rem, 1.8vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.raphel-app .activity-compact-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
+}
+
+.raphel-app .activity-stat-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  min-width: 0;
+}
+.raphel-app .activity-stat-sep {
+  color: var(--line-strong);
+  user-select: none;
+}
+.raphel-app .activity-stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 5px;
+  margin: 0 -2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.raphel-app .activity-stat-item.is-zero {
+  color: var(--steel);
+  cursor: default;
+}
+.raphel-app .activity-stat-item.is-clickable {
+  cursor: pointer;
+  transition: background 130ms var(--ease), color 130ms var(--ease);
+}
+.raphel-app .activity-stat-item.is-clickable:hover,
+.raphel-app .activity-stat-item.is-clickable:focus-visible {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+.raphel-app .activity-stat-item.is-accent {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.raphel-app .activity-stat-item.is-active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent-text);
+}
+.raphel-app .activity-unread-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--accent);
+  flex: none;
+  display: inline-block;
+}
+
+.raphel-app .activity-explorer-grid {
+  display: grid;
+  grid-template-columns: minmax(340px, 42%) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
   margin-top: 16px;
   min-width: 0;
 }
-
-.raphel-app .activity-summary-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
-  gap: 10px;
-}
-.raphel-app .activity-stat-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 11px 14px;
-  border-radius: var(--radius);
-  background: var(--paper-2);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-soft);
-  color: inherit;
-  text-decoration: none;
-  min-width: 0;
-  transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease);
-}
-.raphel-app a.activity-stat-card:hover {
-  border-color: var(--line-strong);
-  box-shadow: var(--shadow-card);
-  transform: translateY(-1px);
-}
-.raphel-app .activity-stat-card.is-accent {
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
-  box-shadow: inset 3px 0 0 var(--accent), var(--shadow-soft);
-}
-.raphel-app .activity-stat-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.raphel-app .activity-stat-label {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--steel);
-  overflow-wrap: anywhere;
-}
-.raphel-app .activity-stat-icon {
-  display: inline-flex;
-  color: var(--steel);
-  flex: none;
-}
-.raphel-app .activity-stat-card.is-accent .activity-stat-icon {
-  color: var(--accent-text);
-}
-.raphel-app .activity-stat-value {
-  font-family: var(--font-archivo), system-ui, sans-serif;
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--ink);
-}
-.raphel-app .activity-stat-card.is-accent .activity-stat-value {
-  color: var(--accent-text);
-}
-.raphel-app .activity-stat-sub {
-  font-size: 0.75rem;
-  color: var(--steel);
-}
-
-.raphel-app .activity-overview-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-@media (max-width: 980px) {
-  .raphel-app .activity-overview-grid {
+@media (max-width: 1023px) {
+  .raphel-app .activity-explorer-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 }
 
-.raphel-app .activity-panel {
+/* --- Activity Tree (Hero) --- */
+.raphel-app .activity-tree-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
   min-width: 0;
-  padding: 18px;
   background: var(--paper-2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   box-shadow: var(--shadow-soft);
+  overflow: hidden;
 }
-.raphel-app .activity-panel-head {
+@media (min-width: 1024px) {
+  .raphel-app .activity-tree-panel {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 108px);
+  }
+}
+.raphel-app .activity-tree-toolbar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px 14px;
   flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 9px 12px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
 }
-.raphel-app .activity-panel-hint {
-  margin: 3px 0 0;
-  font-size: 0.84rem;
+.raphel-app .activity-tree-toolbar-left,
+.raphel-app .activity-tree-toolbar-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.raphel-app .activity-tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 130ms var(--ease), border-color 130ms var(--ease), color 130ms var(--ease);
+}
+.raphel-app .activity-tree-toggle:hover {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+.raphel-app .activity-tree-toggle.is-on {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper-2));
+  color: var(--accent-text);
+}
+.raphel-app .activity-tree-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--steel);
-  line-height: 1.4;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 130ms var(--ease), color 130ms var(--ease);
 }
-.raphel-app .activity-panel-empty {
+.raphel-app .activity-tree-action:hover,
+.raphel-app .activity-tree-action:focus-visible {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+.raphel-app .activity-tree-action.is-accent {
+  color: var(--accent-text);
+}
+.raphel-app .activity-tree-action.is-accent:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.raphel-app .activity-tree-drill-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 4px 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-3);
+  min-width: 0;
+}
+.raphel-app .activity-tree-drill-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+}
+.raphel-app .activity-tree-drill-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.raphel-app .activity-tree-drill-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+}
+
+.raphel-app .activity-tree-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 14px;
+}
+.raphel-app .activity-tree-empty-text {
+  margin: 0;
   font-size: 0.86rem;
   color: var(--steel);
 }
 
-.raphel-app .activity-sites-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-  gap: 10px;
-}
-.raphel-app .activity-site-card {
+.raphel-app .activity-tree-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 13px;
-  border-radius: var(--radius);
-  background: var(--paper);
-  border: 1px solid var(--line);
+  padding: 6px 0;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
   min-width: 0;
-  transition: border-color 150ms var(--ease), background 150ms var(--ease);
 }
-.raphel-app .activity-site-card:hover {
-  border-color: var(--line-strong);
+.raphel-app .activity-tree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px 0 8px;
+  cursor: pointer;
+  user-select: none;
+  min-width: 0;
+  color: var(--ink);
+  transition: background 120ms var(--ease);
 }
-.raphel-app .activity-site-card.is-unread {
+.raphel-app .activity-tree-row:hover {
+  background: var(--paper-3);
+}
+.raphel-app .activity-tree-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--paper-3);
+}
+.raphel-app .activity-tree-row.is-selected {
+  background: color-mix(in srgb, var(--accent) 11%, var(--paper-2));
   box-shadow: inset 3px 0 0 var(--accent);
 }
-.raphel-app .activity-site-card.is-selected {
-  border-color: var(--accent);
-}
-.raphel-app .activity-site-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-.raphel-app .activity-site-name {
-  font-weight: 700;
-  font-size: 0.96rem;
-  line-height: 1.3;
-  color: var(--ink);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.raphel-app .activity-site-name:hover {
-  color: var(--accent-text);
-}
-.raphel-app .activity-unread-pill {
-  flex: none;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 9999px;
-  background: var(--paper-3);
-  color: var(--steel);
-  border: 1px solid var(--line);
-  white-space: nowrap;
-}
-.raphel-app .activity-unread-pill.is-unread {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent-text);
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-}
-.raphel-app .activity-site-seen {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.75rem;
-  color: var(--steel);
-}
-.raphel-app .activity-site-breakdown {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.raphel-app .activity-mini-chip {
-  font-size: 0.75rem;
-  padding: 2px 7px;
-  border-radius: var(--radius-sm);
-  background: var(--paper-2);
-  border: 1px solid var(--line);
-  color: var(--ink-soft);
-}
-.raphel-app .activity-site-empty {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--steel);
-}
-.raphel-app .activity-site-last {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-  font-size: 0.82rem;
-  color: var(--ink-soft);
-}
-.raphel-app .activity-site-last-event {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.raphel-app .activity-site-last-time {
-  flex: none;
-  font-size: 0.75rem;
-  color: var(--steel);
-  white-space: nowrap;
-}
-.raphel-app .activity-site-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 6px;
-  flex-wrap: wrap;
-}
-.raphel-app .activity-inline-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--steel);
-  text-decoration: none;
-  padding: 4px 0;
-}
-.raphel-app .activity-inline-link:hover {
-  color: var(--ink);
-}
-.raphel-app .activity-inline-link.is-primary {
-  color: var(--accent-text);
+.raphel-app .activity-tree-row.is-quiet-group {
+  margin-top: 6px;
+  border-top: 1px dashed var(--line-strong);
 }
 
-.raphel-app .activity-quiet-sites {
-  border-radius: var(--radius-sm);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  min-width: 0;
-}
-.raphel-app .activity-quiet-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
-  cursor: pointer;
-  list-style: none;
-  font-size: 0.84rem;
-  color: var(--steel);
-  user-select: none;
-}
-.raphel-app .activity-quiet-summary::-webkit-details-marker {
-  display: none;
-}
-.raphel-app .activity-quiet-summary:hover {
-  color: var(--ink);
-}
-.raphel-app .activity-quiet-summary-main {
+.raphel-app .activity-tree-guides {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.raphel-app .activity-quiet-chevron {
+  align-self: stretch;
   flex: none;
-  transition: transform 150ms var(--ease);
 }
-.raphel-app .activity-quiet-sites[open] .activity-quiet-chevron {
-  transform: rotate(90deg);
-}
-.raphel-app .activity-quiet-toggle {
+.raphel-app .activity-tree-guide {
+  position: relative;
+  width: 18px;
   flex: none;
-  font-size: 0.75rem;
-  color: var(--steel);
 }
-.raphel-app .activity-quiet-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--line);
+.raphel-app .activity-tree-guide::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: 1px;
+  background: var(--line-strong);
+  transition: background 120ms var(--ease);
 }
-.raphel-app .activity-quiet-link {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  background: var(--paper-2);
-  border: 1px solid var(--line);
-  font-size: 0.78rem;
-  color: var(--ink-soft);
-  text-decoration: none;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  transition: border-color 140ms var(--ease), color 140ms var(--ease), background 140ms var(--ease);
-}
-.raphel-app .activity-quiet-link:hover {
-  border-color: var(--line-strong);
-  color: var(--accent-text);
-  background: var(--paper-3);
-}
-
-.raphel-app .activity-participant-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.raphel-app .activity-participant-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 9px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  background: var(--paper);
-  color: inherit;
-  text-decoration: none;
-  transition: background 140ms var(--ease), border-color 140ms var(--ease);
-}
-.raphel-app .activity-participant-row:hover {
-  background: var(--paper-3);
-  border-color: var(--line);
-}
-.raphel-app .activity-participant-row.is-selected {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
-}
-.raphel-app .activity-participant-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.raphel-app .activity-participant-head {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-.raphel-app .activity-participant-name {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.raphel-app .activity-participant-role {
-  font-size: 0.75rem;
-  color: var(--steel);
-  white-space: nowrap;
-}
-.raphel-app .activity-participant-count {
-  margin-left: auto;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-.raphel-app .activity-participant-track {
-  display: block;
-  height: 5px;
-  border-radius: 9999px;
-  background: var(--paper-3);
-  overflow: hidden;
-}
-.raphel-app .activity-participant-track i {
-  display: block;
-  height: 100%;
-  border-radius: 9999px;
+.raphel-app .activity-tree-guide.is-active::before {
+  width: 2px;
+  left: 7.5px;
   background: var(--accent);
 }
-.raphel-app .activity-participant-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  font-size: 0.75rem;
+
+.raphel-app .activity-tree-chevron,
+.raphel-app .activity-tree-chevron-spacer {
+  width: 18px;
+  height: 24px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--steel);
+}
+.raphel-app .activity-tree-chevron svg {
+  transition: transform 140ms var(--ease);
+}
+.raphel-app .activity-tree-chevron.is-open svg {
+  transform: rotate(90deg);
+}
+.raphel-app .activity-tree-chevron.is-open {
+  color: var(--ink);
+}
+
+.raphel-app .activity-tree-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--steel);
+}
+.raphel-app .activity-tree-row.has-unread .activity-tree-icon,
+.raphel-app .activity-tree-row.is-selected .activity-tree-icon {
+  color: var(--ink-soft);
+}
+.raphel-app .activity-tree-row.is-kind-obra.has-unread .activity-tree-icon {
+  color: var(--accent-text);
+}
+
+.raphel-app .activity-tree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.87rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.raphel-app .activity-tree-row.is-kind-obra .activity-tree-name {
+  font-size: 0.9rem;
+}
+.raphel-app .activity-tree-row.has-unread .activity-tree-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+.raphel-app .activity-tree-row.is-quiet .activity-tree-name {
+  font-weight: 400;
+  color: var(--steel);
+}
+.raphel-app .activity-tree-row.is-selected .activity-tree-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.raphel-app .activity-tree-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: 4px;
+}
+.raphel-app .activity-tree-time {
+  font-size: 0.72rem;
+  color: var(--steel);
+}
+.raphel-app .activity-tree-initials {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--paper-3);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  line-height: 1.25;
+}
+.raphel-app .activity-tree-unread {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.raphel-app .activity-tree-total {
+  font-size: 0.74rem;
+  color: var(--steel);
+  min-width: 1.3em;
+  text-align: right;
+}
+
+.raphel-app .activity-tree-open {
+  display: none;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: var(--paper-2);
+  color: var(--accent-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.raphel-app .activity-tree-open:hover {
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper-2));
+}
+.raphel-app .activity-tree-row:hover .activity-tree-open,
+.raphel-app .activity-tree-row:focus-visible .activity-tree-open,
+.raphel-app .activity-tree-row.is-selected .activity-tree-open {
+  display: inline-flex;
+}
+.raphel-app .activity-tree-row:hover .activity-tree-time,
+.raphel-app .activity-tree-row:hover .activity-tree-initials,
+.raphel-app .activity-tree-row:focus-visible .activity-tree-time,
+.raphel-app .activity-tree-row:focus-visible .activity-tree-initials {
+  display: none;
+}
+
+.raphel-app .activity-tree-row.is-more {
+  min-height: 32px;
+  color: var(--steel);
+}
+.raphel-app .activity-tree-more-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.76rem;
   color: var(--steel);
 }
 
-.raphel-app .activity-timeline-section {
+/* --- Scoped Timeline Column --- */
+.raphel-app .activity-timeline-column {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
   scroll-margin-top: 80px;
 }
+
+.raphel-app .activity-breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.raphel-app .activity-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+  min-width: 0;
+}
+.raphel-app .activity-crumb {
+  border: 0;
+  background: transparent;
+  padding: 3px 5px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  color: var(--steel);
+  cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+  transition: background 120ms var(--ease), color 120ms var(--ease);
+}
+.raphel-app .activity-crumb:hover,
+.raphel-app .activity-crumb:focus-visible {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+.raphel-app .activity-crumb.is-current {
+  color: var(--ink);
+  font-weight: 700;
+}
+.raphel-app .activity-crumb-sep {
+  color: var(--line-strong);
+  font-size: 0.8rem;
+  user-select: none;
+}
+.raphel-app .activity-breadcrumb-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.raphel-app .activity-crumb-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  background: var(--paper);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.raphel-app .activity-crumb-open:hover {
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+}
+
+.raphel-app .activity-chips-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.raphel-app .activity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  max-width: 100%;
+  transition: background 120ms var(--ease), border-color 120ms var(--ease), color 120ms var(--ease);
+}
+.raphel-app .activity-chip:hover {
+  background: var(--paper-3);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.raphel-app .activity-chip.is-active,
+.raphel-app .activity-chip.is-filter-pill {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent) 11%, var(--paper-2));
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.raphel-app .activity-chip-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  flex: none;
+}
+.raphel-app .activity-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 150px;
+}
+.raphel-app .activity-chip-count {
+  font-size: 0.72rem;
+  color: var(--steel);
+}
+.raphel-app .activity-chip.is-active .activity-chip-count {
+  color: var(--accent-text);
+}
+.raphel-app .activity-chip-clear {
+  border: 0;
+  background: transparent;
+  padding: 3px 6px;
+  font-size: 0.75rem;
+  color: var(--steel);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.raphel-app .activity-chip-clear:hover {
+  color: var(--ink);
+}
+
 .raphel-app .activity-day-groups {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 .raphel-app .activity-day-group {
   display: flex;
@@ -2471,6 +2670,9 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   border-bottom: 1px solid var(--line);
   transition: background 140ms var(--ease);
 }
+.raphel-app .activity-row.is-interactive {
+  cursor: pointer;
+}
 .raphel-app .activity-row:last-child {
   border-bottom: none;
 }
@@ -2481,8 +2683,8 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   box-shadow: inset 3px 0 0 var(--accent);
 }
 .raphel-app .activity-row-icon {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -2509,7 +2711,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 .raphel-app .activity-row-head {
   display: flex;
@@ -2519,7 +2721,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 }
 .raphel-app .activity-event-tag {
   font-family: var(--font-mono), monospace;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
   color: var(--ink-soft);
   background: var(--paper-3);
@@ -2538,7 +2740,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   border-color: color-mix(in srgb, var(--state-merged) 35%, transparent);
 }
 .raphel-app .activity-meta-chip {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--steel);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
@@ -2547,13 +2749,29 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 }
 .raphel-app .activity-unread-tag {
   font-family: var(--font-mono), monospace;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   padding: 1px 7px;
   border-radius: 9999px;
+}
+.raphel-app .activity-row-open {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--accent-text);
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.raphel-app .activity-row-open:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 .raphel-app .activity-row-title-line {
   display: flex;
@@ -2562,14 +2780,19 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   gap: 4px 10px;
   min-width: 0;
 }
-.raphel-app .activity-row-link {
-  font-size: 0.94rem;
+.raphel-app .activity-row-trigger {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--ink);
-  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
   overflow-wrap: anywhere;
 }
-.raphel-app .activity-row-link:hover {
+.raphel-app .activity-row-trigger:hover {
   color: var(--accent-text);
 }
 .raphel-app .activity-row-subtitle {
@@ -2577,11 +2800,16 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   color: var(--steel);
   overflow-wrap: anywhere;
 }
+.raphel-app .activity-row-path {
+  font-size: 0.74rem;
+  color: var(--steel);
+  overflow-wrap: anywhere;
+}
 .raphel-app .activity-row-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 8px;
   font-size: 0.75rem;
   color: var(--steel);
 }
@@ -2589,83 +2817,14 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   color: var(--ink-soft);
   font-weight: 500;
 }
-.raphel-app .activity-row-site {
-  color: var(--accent-text);
-  text-decoration: none;
-  font-weight: 600;
-}
-.raphel-app .activity-row-site:hover {
-  text-decoration: underline;
-}
 .raphel-app .activity-group-count {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   color: var(--ink);
   background: var(--paper-2);
   border: 1px solid var(--line-strong);
   padding: 1px 7px;
   border-radius: 9999px;
-}
-.raphel-app .activity-group-details {
-  margin-top: 2px;
-  min-width: 0;
-}
-.raphel-app .activity-group-summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  list-style: none;
-  font-size: 0.75rem;
-  color: var(--steel);
-  padding: 2px 0;
-  user-select: none;
-}
-.raphel-app .activity-group-summary::-webkit-details-marker {
-  display: none;
-}
-.raphel-app .activity-group-summary:hover {
-  color: var(--ink);
-}
-.raphel-app .activity-group-chevron {
-  flex: none;
-  transition: transform 150ms var(--ease);
-}
-.raphel-app .activity-group-details[open] .activity-group-chevron {
-  transform: rotate(90deg);
-}
-.raphel-app .activity-group-items {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 6px 0 0 10px;
-  border-left: 2px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-.raphel-app .activity-group-item {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-width: 0;
-  font-size: 0.82rem;
-}
-.raphel-app .activity-group-item-link {
-  color: var(--ink-soft);
-  text-decoration: none;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-.raphel-app .activity-group-item-link:hover {
-  color: var(--accent-text);
-  text-decoration: underline;
-}
-.raphel-app .activity-group-item-time {
-  margin-left: auto;
-  font-size: 0.75rem;
-  color: var(--steel);
 }
 .raphel-app .activity-load-more {
   display: flex;
@@ -2675,44 +2834,161 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   gap: 10px;
   padding: 10px 4px 2px;
 }
+
+/* --- Side Sheet Content (Header Stat List & Entry Detail) --- */
+.raphel-app .activity-sheet-empty {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--steel);
+}
+.raphel-app .activity-sheet-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.raphel-app .activity-sheet-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.raphel-app .activity-sheet-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.raphel-app .activity-sheet-obra-link {
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.raphel-app .activity-sheet-obra-link:hover {
+  color: var(--accent-text);
+}
+.raphel-app .activity-sheet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.raphel-app .activity-sheet-item {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  overflow: hidden;
+}
+.raphel-app .activity-sheet-item.is-unread {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.raphel-app .activity-sheet-item-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  text-decoration: none;
+  color: inherit;
+  transition: background 120ms var(--ease);
+}
+.raphel-app .activity-sheet-item-link:hover {
+  background: var(--paper-3);
+}
+.raphel-app .activity-sheet-item-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.raphel-app .activity-sheet-item-time {
+  margin-left: auto;
+  font-size: 0.74rem;
+  color: var(--steel);
+}
+.raphel-app .activity-sheet-item-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.raphel-app .activity-sheet-item-path {
+  font-size: 0.74rem;
+  color: var(--steel);
+  overflow-wrap: anywhere;
+}
+.raphel-app .activity-sheet-item-actor {
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+
+.raphel-app .activity-detail-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.raphel-app .activity-detail-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.raphel-app .activity-detail-subtitle {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--steel);
+  overflow-wrap: anywhere;
+}
+.raphel-app .activity-detail-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+}
+.raphel-app .activity-detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.raphel-app .activity-detail-row dt {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--steel);
+}
+.raphel-app .activity-detail-row dd {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.raphel-app .activity-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 @media (max-width: 639px) {
-  .raphel-app .activity-summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .raphel-app .activity-compact-head {
     gap: 8px;
   }
-  .raphel-app .activity-stat-card {
-    padding: 9px 11px;
-    gap: 3px;
+  .raphel-app .activity-compact-title {
+    white-space: normal;
   }
-  .raphel-app .activity-stat-card:first-child {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 10px;
+  .raphel-app .activity-tree-time,
+  .raphel-app .activity-tree-initials {
+    display: none;
   }
-  .raphel-app .activity-stat-card:first-child .activity-stat-head {
-    order: 1;
-    justify-content: flex-start;
-    gap: 6px;
-  }
-  .raphel-app .activity-stat-card:first-child .activity-stat-icon {
-    order: -1;
-  }
-  .raphel-app .activity-stat-card:first-child .activity-stat-sub {
-    order: 2;
-    margin-left: auto;
-  }
-  .raphel-app .activity-stat-card:first-child .activity-stat-value {
-    order: 3;
-    font-size: 1.4rem;
-  }
-  .raphel-app .activity-stat-value {
-    font-size: 1.35rem;
-  }
-  .raphel-app .activity-panel {
-    padding: 13px;
+  .raphel-app .activity-tree-row {
+    min-height: 44px;
+    padding: 0 10px;
   }
   .raphel-app .activity-row {
     padding: 10px 12px;
@@ -2744,7 +3020,14 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   .raphel-app .ui-select-search input,
   .raphel-app .toast-undo,
   .raphel-app .rail-recent-link,
-  .raphel-app .activity-quiet-summary { min-height: 44px; }
+  .raphel-app .activity-tree-row,
+  .raphel-app .activity-tree-toggle,
+  .raphel-app .activity-tree-action,
+  .raphel-app .activity-tree-drill-back,
+  .raphel-app .activity-tree-drill-open,
+  .raphel-app .activity-crumb,
+  .raphel-app .activity-chip,
+  .raphel-app .activity-stat-item.is-clickable { min-height: 44px; }
   .raphel-app .toast-close,
   .raphel-app .search-clear,
   .raphel-app .ui-select-chip-remove,
