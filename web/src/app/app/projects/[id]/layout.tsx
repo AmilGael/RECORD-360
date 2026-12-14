@@ -6,7 +6,7 @@ import { getDict } from "@/i18n/server";
 import { hasCompanyWideAccess } from "@/lib/authz/projects";
 import { coverModel } from "@/lib/project/cover";
 import { loadProject } from "@/lib/project/load";
-import { touchProjectSeen } from "@/lib/activity/seen";
+import { MarkSiteSeen } from "@/components/mark-site-seen";
 import { projectProgress } from "@/lib/project/progress";
 import { projectTabHref } from "@/lib/project/tabs";
 import { restoreProjectForm } from "@/app/actions/admin";
@@ -45,7 +45,9 @@ export default async function ProjectLayout({
 
   const project = await loadProject(id, sessionUser.id, sessionUser.companyId, sessionUser.role);
   if (!project) notFound();
-  await touchProjectSeen(sessionUser, project.id, { skipAccessCheck: true });
+  // Never call touchProjectSeen during server render: Next.js prefetches
+  // visible `<Link>` targets from /app and the sidebar, which would mark
+  // unvisited sites as seen. `<MarkSiteSeen />` records the visit on mount.
 
   const allPartidas = [...project.segments.flatMap((s) => s.partidas), ...project.partidas];
   const avg = projectProgress(allPartidas);
@@ -60,6 +62,7 @@ export default async function ProjectLayout({
 
   return (
     <div className="reveal">
+      {!project.archivedAt && <MarkSiteSeen projectId={project.id} />}
       <Suspense fallback={null}>
         <ProjectBackButton projectId={project.id} labels={{ label: t.nav.back, aria: t.nav.backAria }} />
       </Suspense>

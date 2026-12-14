@@ -1,30 +1,37 @@
 import { prisma } from "@/lib/db";
-import { canAccessProject, projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
+import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
 
 /**
- * Record that `userId` has visited `projectId` right now.
- * Callers on already-authorized layouts (`loadProject`, `loadPartida`) pass
- * `skipAccessCheck: true` to avoid a redundant round trip; untrusted callers
- * verify `canAccessProject` first so a user cannot probe or pollute rows for
- * inaccessible sites.
+ * Record that `user.id` has visited an active accessible `projectId` right now.
  *
- * Best-effort: swallows unexpected DB errors during page renders so a seen
- * marker can never break viewing a site.
+ * Security & correctness:
+ * - Always re-verifies access via `projectAccessWhere(user)` AND requires
+ *   `archivedAt: null` so archived or inaccessible sites are always a no-op
+ *   (even for ADMIN/MANAGER).
+ * - NEVER call this during Server Component render (layouts or pages): Next.js
+ *   `<Link>` prefetching renders target layouts in the background and would
+ *   silently mark unvisited sites as seen. Record visits only from a browser
+ *   mount effect via `<MarkSiteSeen />` -> `recordSiteVisit`.
+ * - Best-effort: swallows unexpected DB errors so a seen marker can never
+ *   disrupt reading a site.
  */
 export async function touchProjectSeen(
   user: SessionUser,
   projectId: string,
-  options?: { skipAccessCheck?: boolean; now?: Date },
+  options?: { now?: Date },
 ): Promise<boolean> {
+  const id = projectId.trim();
+  if (!id) return false;
   try {
-    if (!options?.skipAccessCheck) {
-      const allowed = await canAccessProject(user, projectId);
-      if (!allowed) return false;
-    }
+    const project = await prisma.project.findFirst({
+      where: { id, ...projectAccessWhere(user), archivedAt: null },
+      select: { id: true },
+    });
+    if (!project) return false;
     const seenAt = options?.now ?? new Date();
     await prisma.projectSeen.upsert({
-      where: { userId_projectId: { userId: user.id, projectId } },
-      create: { userId: user.id, projectId, seenAt },
+      where: { userId_projectId: { userId: user.id, projectId: project.id } },
+      create: { userId: user.id, projectId: project.id, seenAt },
       update: { seenAt },
     });
     return true;

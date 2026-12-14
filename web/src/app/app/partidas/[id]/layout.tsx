@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { loadPartida } from "@/lib/partida/load";
-import { touchProjectSeen } from "@/lib/activity/seen";
+import { MarkSiteSeen } from "@/components/mark-site-seen";
 import type { Role } from "@prisma/client";
 
 /**
@@ -24,6 +24,13 @@ export default async function PartidaLayout({
   const user = session!.user as { id: string; companyId: string; role: Role };
   const partida = await loadPartida(id, user.id, user.companyId, user.role);
   if (!partida) notFound();
-  await touchProjectSeen(user, partida.projectId, { skipAccessCheck: true });
-  return children;
+  // Never call touchProjectSeen during server render: Next.js prefetches
+  // visible `<Link>` targets from /app and the sidebar, which would mark
+  // unvisited sites as seen. `<MarkSiteSeen />` records the visit on mount.
+  return (
+    <>
+      {!partida.project.archivedAt && <MarkSiteSeen projectId={partida.projectId} />}
+      {children}
+    </>
+  );
 }

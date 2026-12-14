@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Role } from "@prisma/client";
 
@@ -15,8 +17,14 @@ const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
 }));
 
-vi.mock("@/lib/db", () => ({ prisma: prismaMock }));
+const requireFreshSessionMock = vi.hoisted(() => vi.fn());
+const revalidatePathMock = vi.hoisted(() => vi.fn());
 
+vi.mock("@/lib/db", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/auth/session", () => ({ requireFreshSession: requireFreshSessionMock }));
+vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
+
+import { recordSiteVisit } from "@/app/actions/activity";
 import { loadActivityDashboard } from "@/lib/activity/load";
 import { markAllAccessibleProjectsSeen, touchProjectSeen } from "@/lib/activity/seen";
 
@@ -174,11 +182,39 @@ describe("ProjectSeen access checks", () => {
       { now: NOW },
     );
     expect(ok).toBe(true);
+    expect(prismaMock.project.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "p-allowed",
+        companyId: "co-1",
+        archivedAt: null,
+        assignments: { some: { userId: "u-res" } },
+      },
+      select: { id: true },
+    });
     expect(prismaMock.projectSeen.upsert).toHaveBeenCalledWith({
       where: { userId_projectId: { userId: "u-res", projectId: "p-allowed" } },
       create: { userId: "u-res", projectId: "p-allowed", seenAt: NOW },
       update: { seenAt: NOW },
     });
+  });
+
+  it("ignores archived projects even for ADMIN users", async () => {
+    prismaMock.project.findFirst.mockResolvedValue(null);
+    const ok = await touchProjectSeen(
+      { id: "u-admin", companyId: "co-1", role: Role.ADMIN },
+      "p-archived",
+      { now: NOW },
+    );
+    expect(ok).toBe(false);
+    expect(prismaMock.project.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "p-archived",
+        companyId: "co-1",
+        archivedAt: null,
+      },
+      select: { id: true },
+    });
+    expect(prismaMock.projectSeen.upsert).not.toHaveBeenCalled();
   });
 
   it("markAllAccessibleProjectsSeen updates only active accessible projects", async () => {
@@ -197,5 +233,82 @@ describe("ProjectSeen access checks", () => {
       select: { id: true },
     });
     expect(prismaMock.projectSeen.upsert).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("recordSiteVisit server action & prefetch safety", () => {
+  it("is a no-op for blank projectId without querying the database", async () => {
+    requireFreshSessionMock.mockResolvedValue({
+      id: "u-res",
+      companyId: "co-1",
+      role: Role.RESIDENT,
+    });
+    const ok = await recordSiteVisit("   ");
+    expect(ok).toBe(false);
+    expect(prismaMock.project.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.projectSeen.upsert).not.toHaveBeenCalled();
+    expect(revalidatePathMock).not.toHaveBeenCalled();
+  });
+
+  it("re-verifies access server-side and refuses inaccessible or archived projects", async () => {
+    requireFreshSessionMock.mockResolvedValue({
+      id: "u-admin",
+      companyId: "co-1",
+      role: Role.ADMIN,
+    });
+    prismaMock.project.findFirst.mockResolvedValue(null);
+
+    const ok = await recordSiteVisit("p-archived-or-other-tenant");
+    expect(ok).toBe(false);
+    expect(prismaMock.project.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "p-archived-or-other-tenant",
+        companyId: "co-1",
+        archivedAt: null,
+      },
+      select: { id: true },
+    });
+    expect(prismaMock.projectSeen.upsert).not.toHaveBeenCalled();
+    expect(revalidatePathMock).not.toHaveBeenCalled();
+  });
+
+  it("scopes RESIDENT visits via projectAccessWhere and revalidates /app on success", async () => {
+    requireFreshSessionMock.mockResolvedValue({
+      id: "u-res",
+      companyId: "co-1",
+      role: Role.RESIDENT,
+    });
+    prismaMock.project.findFirst.mockResolvedValue({ id: "p-assigned" });
+
+    const ok = await recordSiteVisit(" p-assigned ");
+    expect(ok).toBe(true);
+    expect(prismaMock.project.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "p-assigned",
+        companyId: "co-1",
+        archivedAt: null,
+        assignments: { some: { userId: "u-res" } },
+      },
+      select: { id: true },
+    });
+    expect(prismaMock.projectSeen.upsert).toHaveBeenCalledTimes(1);
+    expect(revalidatePathMock).toHaveBeenCalledWith("/app", "page");
+  });
+
+  it("never calls touchProjectSeen during server render of project or partida layouts", () => {
+    // Regression guard: Next.js prefetches visible <Link> targets on /app and
+    // the sidebar, executing target layout server renders in the background.
+    // Recording ProjectSeen during server render marks every site as seen on
+    // dashboard load without the user opening any site.
+    const layouts = [
+      path.resolve(__dirname, "../src/app/app/projects/[id]/layout.tsx"),
+      path.resolve(__dirname, "../src/app/app/partidas/[id]/layout.tsx"),
+    ];
+    for (const file of layouts) {
+      const source = readFileSync(file, "utf8");
+      expect(source).not.toMatch(/\btouchProjectSeen\s*\(/);
+      expect(source).not.toMatch(/from\s+["']@\/lib\/activity\/seen["']/);
+      expect(source).toContain("<MarkSiteSeen");
+    }
   });
 });
