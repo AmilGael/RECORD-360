@@ -269,4 +269,33 @@ describe("progressive disclosure helpers", () => {
     const next = nextDiagramExpandedOnSelect(sampleTree, prev, "s:1a", "s:1a");
     expect([...next]).toEqual(["p:1"]);
   });
+
+  it("expands the first active obra on all-read trees and stays collapsed on all-quiet trees", () => {
+    const allReadTree: ActivityTreeNode[] = [
+      makeNode("p:read-1", "obra", 0, [makeNode("s:r1", "bloque", 0)]),
+      makeNode("p:read-2", "obra", 0, [makeNode("s:r2", "bloque", 0)]),
+    ];
+    expect([...initialDiagramExpanded(allReadTree, null)]).toEqual(["p:read-1"]);
+
+    const allQuietTree: ActivityTreeNode[] = [
+      makeNode("quiet", "quiet-group", 0, [makeNode("p:q1", "obra", 0)]),
+    ];
+    expect([...initialDiagramExpanded(allQuietTree, null)]).toEqual([]);
+  });
+
+  it("toggles quiet-group, preserves bloodline on leaf re-click, and re-expands collapsed selected parent", () => {
+    // Quiet toggle open -> collapses siblings, shows only quiet; second click -> empty
+    const openQuiet = nextDiagramExpandedOnSelect(sampleTree, new Set(["p:1"]), "p:1", "quiet");
+    expect([...openQuiet]).toEqual(["quiet"]);
+    const closeQuiet = nextDiagramExpandedOnSelect(sampleTree, openQuiet, "p:1", "quiet");
+    expect([...closeQuiet]).toEqual([]);
+
+    // Re-clicking an already-selected leaf keeps its ancestor bloodline open without adding the leaf
+    const leafReclick = nextDiagramExpandedOnSelect(sampleTree, new Set(["p:1", "s:1a"]), "pt:1", "pt:1");
+    expect([...leafReclick]).toEqual(["p:1", "s:1a"]);
+
+    // Clicking an already-selected collapsed parent re-expands it
+    const reexpand = nextDiagramExpandedOnSelect(sampleTree, new Set(["p:1"]), "s:1a", "s:1a");
+    expect([...reexpand]).toEqual(["p:1", "s:1a"]);
+  });
 });

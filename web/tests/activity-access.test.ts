@@ -350,6 +350,64 @@ describe("loadActivityDashboard access scoping and query bounds", () => {
     expect(res.tree.some((n) => n.id === "quiet")).toBe(false);
     expect(res.tree.some((n) => n.id === "p:p-2")).toBe(true);
   });
+
+  it("retains today's completions/closures even when >200 newer created partidas/segments exist and flags estructura/solicitud truncation", async () => {
+    const admin = { id: "u-admin", companyId: "co-1", role: Role.ADMIN };
+    prismaMock.project.findMany.mockResolvedValue([
+      { id: "p-1", name: "Obra Uno", coverImageKey: null },
+    ]);
+
+    const newerCreatedPartidas = Array.from({ length: 201 }, (_, i) => ({
+      id: `pt-new-${i}`,
+      projectId: "p-1",
+      segmentId: null,
+      segment: null,
+      name: `Partida Nueva ${i}`,
+      createdAt: new Date(NOW.getTime() - i * 1_000),
+    }));
+    const oldCompletedPartida = {
+      id: "pt-old-done",
+      projectId: "p-1",
+      segmentId: null,
+      segment: null,
+      name: "Partida Antigua Concluida",
+      completedAt: new Date(NOW.getTime() - 500),
+      completedById: "u-sup",
+    };
+
+    prismaMock.partida.findMany.mockImplementation(async (args?: { where?: { completedAt?: unknown; createdAt?: unknown } }) => {
+      if (args?.where?.createdAt) return newerCreatedPartidas;
+      if (args?.where?.completedAt) return [oldCompletedPartida];
+      return [];
+    });
+    prismaMock.changeRequest.findMany.mockImplementation(async (args?: { where?: { resolvedAt?: unknown } }) => {
+      if (args?.where?.resolvedAt) {
+        return Array.from({ length: 201 }, (_, i) => ({
+          id: `cr-res-${i}`,
+          projectId: "p-1",
+          code: `SC-${i}`,
+          kind: "CHANGE",
+          severity: "IMPORTANT",
+          status: "INTEGRATED",
+          title: `Solicitud ${i}`,
+          resolvedById: "u-sup",
+          resolvedAt: new Date(NOW.getTime() - i * 1_000),
+          segments: [],
+          partidas: [],
+        }));
+      }
+      return [];
+    });
+
+    const res = await loadActivityDashboard(admin, { windowDays: 7, now: NOW });
+
+    expect(res.movements.some((m) => m.id === "par-done:pt-old-done")).toBe(true);
+    expect(res.truncated.any).toBe(true);
+    expect(res.truncated.byKind.estructura).toBe(true);
+    expect(res.truncated.byKind.solicitud).toBe(true);
+    expect(res.truncated.byKind.registro).toBe(false);
+    expect(res.summary.byKind.solicitud).toBe(200);
+  });
 });
 
 describe("ProjectSeen access checks", () => {

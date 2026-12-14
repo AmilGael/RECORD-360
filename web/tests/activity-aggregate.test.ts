@@ -736,6 +736,184 @@ describe("header stat counts and side sheet parity", () => {
   });
 });
 
+describe("buildActivityDashboard edge cases and window boundaries", () => {
+  it("handles zero projects cleanly", () => {
+    const data = buildActivityDashboard({
+      projects: [],
+      rawMovements: [
+        mv({ id: "reg:1", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: NOW }),
+      ],
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+    expect(data.totalSites).toBe(0);
+    expect(data.tree).toEqual([]);
+    expect(data.sites).toEqual([]);
+    expect(data.movements).toEqual([]);
+    expect(data.timeline).toEqual([]);
+    expect(data.activeNodeId).toBeNull();
+  });
+
+  it("handles all-quiet sites, nodeId 'quiet', nodeId of a quiet obra, and nodeId of a capped hidden child", () => {
+    const allQuiet = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements: [],
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+    expect(allQuiet.summary.total).toBe(0);
+    expect(allQuiet.tree).toHaveLength(1);
+    expect(allQuiet.tree[0].id).toBe("quiet");
+    expect(allQuiet.tree[0].children).toHaveLength(3);
+
+    // nodeId "quiet" is rejected and falls back to whole dashboard
+    const quietParam = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements: [
+        mv({ id: "reg:1", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: NOW }),
+      ],
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+      filters: { nodeId: "quiet" },
+    });
+    expect(quietParam.activeNodeId).toBeNull();
+    expect(quietParam.timeline).toHaveLength(1);
+
+    // nodeId of a quiet obra (inside the quiet-group) is accepted and scopes timeline to empty
+    const quietObraParam = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements: [
+        mv({ id: "reg:1", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: NOW }),
+      ],
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+      filters: { nodeId: "p:p-quiet" },
+    });
+    expect(quietObraParam.activeNodeId).toBe("p:p-quiet");
+    expect(quietObraParam.timeline).toEqual([]);
+
+    // nodeId of a capped hidden child (>12 partidas under one bloque) is rejected -> whole-dashboard scope
+    const manyPartidas: RawActivityMovement[] = Array.from({ length: 15 }, (_, i) =>
+      mv({
+        id: `reg:cap-${i}`,
+        kind: "registro",
+        eventType: "registro.created",
+        projectId: "p-alpha",
+        actorId: "u-res",
+        occurredAt: new Date(NOW.getTime() - i * 60_000),
+        location: {
+          segmentId: "seg-1",
+          segmentName: "Bloque 1",
+          partidaId: `pt-${i}`,
+          partidaName: `Partida ${i}`,
+        },
+      }),
+    );
+    const hiddenChildParam = buildActivityDashboard({
+      projects: [PROJECTS[0]],
+      rawMovements: manyPartidas,
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+      filters: { nodeId: "pt:pt-14" },
+    });
+    expect(hiddenChildParam.activeNodeId).toBeNull();
+    expect(hiddenChildParam.timeline).toHaveLength(15);
+  });
+
+  it("enforces exact inclusive 7, 14, and 30 day UTC window boundaries", () => {
+    for (const days of [7, 14, 30] as const) {
+      const since = windowStartDate(NOW, days);
+      expect(NOW.getTime() - since.getTime()).toBe(days * 86_400_000);
+
+      const data = buildActivityDashboard({
+        projects: [PROJECTS[0]],
+        rawMovements: [
+          mv({ id: "at-boundary", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date(since.getTime()) }),
+          mv({ id: "just-outside", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date(since.getTime() - 1) }),
+        ],
+        seenByProject: new Map(),
+        actorsById: ACTORS,
+        viewerId: "u-me",
+        windowDays: days,
+        since,
+        now: NOW,
+      });
+      expect(data.movements.map((m) => m.id)).toEqual(["at-boundary"]);
+    }
+  });
+
+  it("splits collapseConsecutiveMovements past 60m max span and separates null-actor distinct fallback names", () => {
+    // 8 consecutive entries spaced 10m apart (gap <= 15m, total span 70m > 60m):
+    // entries 0..6 span 60m (15:00 down to 14:00) -> group of 7; entry 7 at 13:50 exceeds 60m -> splits to single.
+    const rawSpan = Array.from({ length: 8 }, (_, i) =>
+      mv({
+        id: `span-${i}`,
+        kind: "registro",
+        eventType: "registro.created",
+        projectId: "p-alpha",
+        actorId: "u-res",
+        occurredAt: new Date(Date.UTC(2026, 11, 14, 15, 0, 0) - i * 10 * 60_000),
+      }),
+    );
+    const dataSpan = buildActivityDashboard({
+      projects: [PROJECTS[0]],
+      rawMovements: rawSpan,
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+    const collapsedSpan = collapseConsecutiveMovements(dataSpan.timeline);
+    expect(collapsedSpan).toHaveLength(2);
+    expect(collapsedSpan[0].type === "group" && collapsedSpan[0].count).toBe(7);
+    expect(collapsedSpan[1].type).toBe("single");
+
+    // Null-actor rows with different fallback names must NOT merge; same fallback name DOES merge.
+    const rawNullActors: RawActivityMovement[] = [
+      mv({ id: "sig-a1", kind: "firma", eventType: "signature.signed", projectId: "p-alpha", actorId: null, actorNameFallback: "Ing. Alicia", occurredAt: new Date("2026-12-14T15:05:00.000Z") }),
+      mv({ id: "sig-a2", kind: "firma", eventType: "signature.signed", projectId: "p-alpha", actorId: null, actorNameFallback: "Ing. Alicia", occurredAt: new Date("2026-12-14T15:03:00.000Z") }),
+      mv({ id: "sig-b1", kind: "firma", eventType: "signature.signed", projectId: "p-alpha", actorId: null, actorNameFallback: "Ing. Bruno", occurredAt: new Date("2026-12-14T15:01:00.000Z") }),
+    ];
+    const dataNull = buildActivityDashboard({
+      projects: [PROJECTS[0]],
+      rawMovements: rawNullActors,
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+    const collapsedNull = collapseConsecutiveMovements(dataNull.timeline);
+    expect(collapsedNull).toHaveLength(2);
+    expect(collapsedNull[0].type === "group" && collapsedNull[0].count).toBe(2);
+    expect(collapsedNull[0].type === "group" && collapsedNull[0].actorName).toBe("Ing. Alicia");
+    expect(collapsedNull[1].type === "single" && collapsedNull[1].movement.actorName).toBe("Ing. Bruno");
+  });
+});
+
 describe("activity dictionary parity and vocabulary", () => {
   function keyPaths(obj: Record<string, unknown>, prefix = ""): string[] {
     return Object.entries(obj)

@@ -535,4 +535,67 @@ describe("buildActivityTree", () => {
     expect(bloque.hiddenChildren).toBe(3);
     expect(bloque.hiddenUnreadChildren).toBe(1);
   });
+
+  it("places ps:<seg> planos under their bloque, rolls up obra-level informes, links ungrouped solicitudes, and rejects malformed nodeMatches ids", () => {
+    const docBloque = mv({
+      id: "doc:seg",
+      kind: "documento",
+      eventType: "document.uploaded",
+      projectId: "p-1",
+      occurredAt: new Date("2026-12-14T15:30:00.000Z"),
+      location: { segmentId: "seg-x", segmentName: "Bloque X", partidaId: null, partidaName: null },
+    });
+    const infObra = mv({
+      id: "inf:obra",
+      kind: "informe",
+      eventType: "informe.generated",
+      projectId: "p-1",
+      occurredAt: new Date("2026-12-14T15:20:00.000Z"),
+      location: undefined,
+    });
+    const solUngrouped = mv({
+      id: "sol:loose",
+      kind: "solicitud",
+      eventType: "request.opened",
+      projectId: "p-1",
+      occurredAt: new Date("2026-12-14T15:10:00.000Z"),
+      links: {
+        segmentIds: [],
+        partidaIds: ["pt-loose"],
+        partidas: [{ id: "pt-loose", name: "Partida Suelta", segmentId: null, segmentName: null }],
+      },
+    });
+
+    const tree = buildActivityTree([docBloque, infObra, solUngrouped], [PROJECTS[0]]);
+    const obra = tree[0];
+    expect(obra.total).toBe(3);
+
+    // ps:seg-x placed under s:seg-x
+    const psPath = findNodePath(tree, "ps:seg-x");
+    expect(psPath?.map((n) => n.id)).toEqual(["p:p-1", "s:seg-x", "ps:seg-x"]);
+    expect(nodeMatches(docBloque, "ps:seg-x")).toBe(true);
+    expect(nodeMatches(docBloque, "s:seg-x")).toBe(true);
+    expect(nodeMatches(docBloque, "pl:p-1")).toBe(false);
+
+    // Obra-level informe rolls up to obra only without creating extra child nodes
+    expect(nodeMatches(infObra, "p:p-1")).toBe(true);
+    expect(nodeMatches(infObra, "s:seg-x")).toBe(false);
+    expect(nodeMatches(infObra, "pl:p-1")).toBe(false);
+    expect(nodeMatches(infObra, "sol:p-1")).toBe(false);
+    expect(nodeMatches(infObra, "nb:p-1")).toBe(false);
+
+    // Solicitud linked to ungrouped partida lives under both sol:p-1 and nb:p-1 -> pt:pt-loose
+    expect(findNodePath(tree, "sol:p-1")?.map((n) => n.id)).toEqual(["p:p-1", "sol:p-1"]);
+    expect(findNodePath(tree, "pt:pt-loose")?.map((n) => n.id)).toEqual(["p:p-1", "nb:p-1", "pt:pt-loose"]);
+    expect(nodeMatches(solUngrouped, "sol:p-1")).toBe(true);
+    expect(nodeMatches(solUngrouped, "nb:p-1")).toBe(true);
+    expect(nodeMatches(solUngrouped, "pt:pt-loose")).toBe(true);
+
+    // Malformed / reserved node IDs always return false
+    for (const bad of ["", "quiet", "p:", ":x", "bad:1"]) {
+      expect(nodeMatches(docBloque, bad)).toBe(false);
+      expect(nodeMatches(infObra, bad)).toBe(false);
+      expect(nodeMatches(solUngrouped, bad)).toBe(false);
+    }
+  });
 });
