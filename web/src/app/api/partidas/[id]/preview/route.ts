@@ -15,9 +15,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Not found";
+    const message = e instanceof Error ? e.message : "";
     if (message === "Unauthorized") return Response.json({ error: message }, { status: 401 });
     if (message === "Forbidden") return Response.json({ error: message }, { status: 403 });
-    return Response.json({ error: "Not found" }, { status: 404 });
+    console.error("[partida preview]", e);
+    return new Response(null, { status: 404 });
   }
 }
