@@ -330,6 +330,25 @@ One entry per quest PR. Audience: Gamaliel and the next AI agent working in this
   - JavaScript strips every combining mark. The SQL `translate` covers only ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇ and the same letters in lower case. The parity fixture is that set. A character outside it can match in the browser and miss in Postgres, or the reverse.
   - Stacked on #30. Review only the commits after `54fb00f`.
 
+## Q7b: Progress history and pace (feat/progress-history, 2026-12-14)
+
+- **What users will notice:** Saving a percent writes a sealed entry. The stored sentence stays Spanish. English renders "Progress updated: 14% → 60%" only when the text matches that pattern exactly; a near miss stays as stored. The partida chart shows the steps, the pace, and the last change. A span under 7 days reads per day ("Ritmo: +23 pts/día"); from 7 days it reads per week. Analítica draws a line on each bloque and on the obra from the first sealed change, and lists the fastest, the slowest, and partidas with no change in 14 days.
+- **What changed in code:**
+  - `commitPartidaProgress` locks the partida, writes nothing when the percent is unchanged, and appends the Spanish sentence in the same transaction as the guarded update. Concluir and Reabrir still write audits, not registros.
+  - Pace uses the real elapsed span. The unit is day under 7 days and week from exactly 7 days. Ranking sorts the unrounded points per day, puts a partida in fastest first, and leaves the rest for slowest.
+  - Bloque and obra days start at the obra's first sealed change, omit earlier days, and average every non-deleted partida. Before a partida's first entry the value is that entry's from-number. A partida with no entry keeps its current percent. A concluded partida is 100 from `completedAt` until a reopen.
+  - The chart is HTML labels plus one SVG path, in `details.analitica-data`, not `section.analitica-chart-card`.
+- **Migrations:** none.
+- **Rules for future work:**
+  - Do not translate the stored sentence. Localize only `/^Avance actualizado: (\d{1,2})% → (\d{1,2})%$/` when category is null and progressPct is set.
+  - Do not edit the ledger files for this. The append writes the same percent again and caps an open partida at 99.
+  - A registro progressPct of 100 is not Concluir. 100 comes from the conclude audit, or from `completedAt` when no audit covers it.
+- **How to verify:** lint, `tsc --noEmit`, `npm test` (1376), `npm run build`. A 300-partida pace query on localhost took 45 ms and the rows were deleted. `E2E_PROD=1 npx playwright test e2e/progress-history.spec.ts --workers=1`: 2 passed (phone and desktop, es and en, night and day). Screenshots in `web/e2e/artifacts/q7b/`. "Pruebas automáticas" was left at 8%.
+- **Known limits:**
+  - PDF and obra search still print the stored Spanish sentence.
+  - A single day of history draws the line and says there is no pace yet, because the daily series needs two days. The partida's own pace still appears under Ritmo when two entries exist.
+  - `authorId` is not a foreign key. The rollback test throws after the real append, inside the same transaction.
+
 ## E2E in CI (ci/e2e-in-ci, 2026-11-20)
 
 - **What users will notice:** nothing. No app code changed.
