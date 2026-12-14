@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requireFreshSession } from "@/lib/auth/session";
 import { UserError } from "@/lib/errors/user-error";
 import { formResult, type FormError } from "@/lib/errors/form-result";
+import { commitPartidaProgress } from "@/lib/progress/apply";
 
 export async function updatePartidaProgress(formData: FormData) {
   const user = await requireFreshSession();
@@ -30,16 +31,12 @@ export async function updatePartidaProgress(formData: FormData) {
   }
   await requireProjectStructureAccess({ id: user.id, companyId: user.companyId, role: user.role }, partida.projectId);
 
-  // Atomic guarded update: the pre-check above already rejected a concluded
-  // partida, but that read is not authoritative against a concurrent Conclude
-  // racing this write. The WHERE re-checks completedAt under the row lock, so
-  // if a concurrent conclude wins, this update matches 0 rows and must not
-  // silently overwrite progressPct with a stale 100.
-  const res = await prisma.partida.updateMany({ where: { id: partida.id, completedAt: null }, data: { progressPct } });
-  if (res.count === 0) {
-    throw new UserError("progressConcluded");
-  }
+  // The lock, the guarded percent, and the sealed registro commit together.
+  // Saving the value the partida already has writes no row.
+  const committed = await commitPartidaProgress(partida.id, user.id, progressPct);
+  if (!committed.changed) return;
   revalidatePath(`/app/projects/${partida.projectId}`);
+  revalidatePath(`/app/projects/${partida.projectId}/analitica`);
   revalidatePath(`/app/partidas/${partida.id}`);
   revalidatePath("/app");
 }
