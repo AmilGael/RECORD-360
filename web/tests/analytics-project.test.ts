@@ -4,11 +4,15 @@ import {
   bloqueLastActivity,
   entriesByAuthor,
   getProjectAnalytics,
+  OPEN_ALERTS_LIMIT,
+  OTHERS_AUTHOR_ID,
   partidaStatusByBloque,
   photoCoverage,
   requestStats,
   weeklyActivity,
 } from "@/lib/analytics/project";
+import { formatPhotoCoverage } from "@/components/analitica-tab";
+import { dictionaries } from "@/i18n/dictionaries";
 import { calendarDaysOpen, formatWeekLabel, oldestWeekStartUtc, weekStartKeys } from "@/lib/analytics/weeks";
 import type { SessionUser } from "@/lib/authz/projects";
 import { prisma } from "@/lib/db";
@@ -161,13 +165,16 @@ describe("formatWeekLabel", () => {
 });
 
 describe("calendarDaysOpen", () => {
-  it("counts whole local days, not instant subtraction", () => {
+  it("counts whole local days, not instant subtraction, and never returns negative days", () => {
     const zone = APP_TIME_ZONE;
     const now = zonedWallTimeToUtc("2026-10-20T00:30:00", zone);
     const created = zonedWallTimeToUtc("2026-10-19T23:30:00", zone);
     // 1 hour apart, different local days → 1. Instant diff would be ~0 days.
     expect(calendarDaysOpen(created, now, zone)).toBe(1);
     expect(calendarDaysOpen(now, now, zone)).toBe(0);
+    // Clock skew or concurrent insert across local midnight must clamp to 0, never -1.
+    const nextDay = zonedWallTimeToUtc("2026-10-21T00:05:00", zone);
+    expect(calendarDaysOpen(nextDay, now, zone)).toBe(0);
   });
 });
 
@@ -270,6 +277,13 @@ describe("photoCoverage", () => {
     expect(overall).toEqual({ total: 0, withPhoto: 0, pct: 0 });
     expect(byBloque).toEqual([]);
   });
+
+  it("distinguishes no recent entries from 0% photo coverage when formatting", () => {
+    expect(formatPhotoCoverage(undefined, "Sin registros")).toBe("Sin registros");
+    expect(formatPhotoCoverage({ total: 0, pct: 0 }, "Sin registros")).toBe("Sin registros");
+    expect(formatPhotoCoverage({ total: 3, pct: 0 }, "Sin registros")).toBe("0%");
+    expect(formatPhotoCoverage({ total: 3, pct: 67 }, "Sin registros")).toBe("67%");
+  });
 });
 
 describe("partidaStatusByBloque", () => {
@@ -305,17 +319,35 @@ describe("partidaStatusByBloque", () => {
 describe("requestStats", () => {
   const now = zonedWallTimeToUtc("2026-10-20T12:00:00", APP_TIME_ZONE);
 
-  it("counts OPEN by kind and severity, whole days open on alerts, ignores integrated and other tenants", async () => {
+  it("lists open alerts with whole days open, ignores integrated and other tenants", async () => {
     const stats = await requestStats(projectId, { now, zone: APP_TIME_ZONE });
-    expect(stats.open).toBe(2);
-    expect(stats.criticalAlerts).toBe(1);
-    expect(stats.byKindSeverity).toEqual(expect.arrayContaining([
-      { kind: "CHANGE", severity: "IMPORTANT", n: 1 },
-      { kind: "ALERT", severity: "CRITICAL", n: 1 },
-    ]));
     expect(stats.openAlerts).toHaveLength(1);
     expect(stats.openAlerts[0].code).toBe("AL-AN1");
     expect(stats.openAlerts[0].daysOpen).toBe(3);
+  });
+
+  it("caps openAlerts at OPEN_ALERTS_LIMIT, keeping critical and oldest first", async () => {
+    const total = OPEN_ALERTS_LIMIT + 3;
+    const codes = Array.from({ length: total }, (_, i) => `AL-CAP-${i}`);
+    await prisma.changeRequest.createMany({
+      data: codes.map((code, i) => ({
+        projectId: emptyId,
+        code,
+        title: `Alert ${i}`,
+        authorId: managerId,
+        kind: "ALERT" as const,
+        severity: i === total - 1 ? ("CRITICAL" as const) : ("IMPORTANT" as const),
+        status: "OPEN" as const,
+        createdAt: new Date(now.getTime() - (total - i) * HOUR),
+      })),
+    });
+    try {
+      const stats = await requestStats(emptyId, { now, zone: APP_TIME_ZONE });
+      expect(stats.openAlerts).toHaveLength(OPEN_ALERTS_LIMIT);
+      expect(stats.openAlerts[0].code).toBe(`AL-CAP-${total - 1}`);
+    } finally {
+      await prisma.changeRequest.deleteMany({ where: { projectId: emptyId, code: { in: codes } } });
+    }
   });
 });
 
@@ -351,6 +383,41 @@ describe("entriesByAuthor", () => {
   it("is empty on an empty project", async () => {
     expect(await entriesByAuthor(emptyId, manager(), { now })).toEqual([]);
   });
+
+  it("folds authors beyond the top 8 into an Otros bucket so the 30-day total is complete", async () => {
+    const extraUsers: string[] = [];
+    const bucketPartida = await prisma.partida.create({ data: { projectId: emptyId, name: "P Bucket" } });
+    try {
+      for (let i = 0; i < 10; i++) {
+        const u = await prisma.user.create({
+          data: { email: `an-top-${i}-${s}@x.do`, name: `Autor ${i}`, role: "RESIDENT", companyId, passwordHash: "x" },
+        });
+        extraUsers.push(u.id);
+        const count = i < 8 ? 2 : 1;
+        for (let j = 0; j < count; j++) {
+          await insertRegistro({
+            partidaId: bucketPartida.id,
+            authorId: u.id,
+            at: new Date(now.getTime() - (i * 10 + j + 1) * 60_000),
+            text: `b-${i}-${j}`,
+          });
+        }
+      }
+      const rows = await entriesByAuthor(emptyId, manager(), { now });
+      expect(rows).toHaveLength(9);
+      const others = rows[8];
+      expect(others).toEqual({ authorId: OTHERS_AUTHOR_ID, name: null, n: 2, isOthers: true });
+      expect(rows.reduce((acc, r) => acc + r.n, 0)).toBe(18);
+      expect(dictionaries.es.project.analitica.authorsSummary).toContain("30");
+      expect(dictionaries.en.project.analitica.authorsSummary).toContain("30");
+      expect(dictionaries.es.project.analitica.others).toBe("Otros");
+      expect(dictionaries.en.project.analitica.others).toBe("Others");
+    } finally {
+      await prisma.registro.deleteMany({ where: { partidaId: bucketPartida.id } });
+      await prisma.partida.delete({ where: { id: bucketPartida.id } });
+      await prisma.user.deleteMany({ where: { id: { in: extraUsers } } });
+    }
+  });
 });
 
 describe("getProjectAnalytics", () => {
@@ -367,7 +434,6 @@ describe("getProjectAnalytics", () => {
     expect(data!.weekly.last7Days).toBe(0);
     expect(data!.photo.overall.pct).toBe(0);
     expect(data!.status).toEqual([]);
-    expect(data!.requests.open).toBe(0);
     expect(data!.requests.openAlerts).toEqual([]);
     expect(data!.lastActivity).toEqual([]);
     expect(data!.authors).toEqual([]);

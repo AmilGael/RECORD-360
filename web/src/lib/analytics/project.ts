@@ -1,4 +1,4 @@
-import { Prisma, type RequestKind, type RequestSeverity } from "@prisma/client";
+import { Prisma, type RequestSeverity } from "@prisma/client";
 import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
 import { prisma } from "@/lib/db";
 import { APP_TIME_ZONE, resolveTimeZone } from "@/lib/time/zone";
@@ -6,6 +6,7 @@ import { calendarDaysOpen, oldestWeekStartUtc, weekStartKeys } from "./weeks";
 
 const DAY = 86_400_000;
 const AUTHOR_LIMIT = 8;
+export const OPEN_ALERTS_LIMIT = 50;
 
 export type AnalyticsClock = { now?: Date; zone?: string };
 
@@ -174,38 +175,17 @@ export async function requestStats(
   projectId: string,
   opts: AnalyticsClock = {},
 ): Promise<{
-  open: number;
-  byKindSeverity: { kind: RequestKind; severity: RequestSeverity; n: number }[];
-  criticalAlerts: number;
   openAlerts: OpenAlert[];
 }> {
   const { now, zone } = clock(opts);
-  const [counts, alerts] = await Promise.all([
-    prisma.changeRequest.groupBy({
-      by: ["kind", "severity"],
-      where: { projectId, status: "OPEN" },
-      _count: { _all: true },
-    }),
-    prisma.changeRequest.findMany({
-      where: { projectId, status: "OPEN", kind: "ALERT" },
-      select: { id: true, code: true, title: true, severity: true, createdAt: true },
-      // Enum declaration is IMPORTANT, CRITICAL, so desc puts CRITICAL first.
-      orderBy: [{ severity: "desc" }, { createdAt: "asc" }],
-    }),
-  ]);
-  const byKindSeverity = counts.map((c) => ({
-    kind: c.kind,
-    severity: c.severity,
-    n: c._count._all,
-  }));
-  const open = byKindSeverity.reduce((s, r) => s + r.n, 0);
-  const criticalAlerts = byKindSeverity
-    .filter((r) => r.kind === "ALERT" && r.severity === "CRITICAL")
-    .reduce((s, r) => s + r.n, 0);
+  const alerts = await prisma.changeRequest.findMany({
+    where: { projectId, status: "OPEN", kind: "ALERT" },
+    select: { id: true, code: true, title: true, severity: true, createdAt: true },
+    // Enum declaration is IMPORTANT, CRITICAL, so desc puts CRITICAL first.
+    orderBy: [{ severity: "desc" }, { createdAt: "asc" }],
+    take: OPEN_ALERTS_LIMIT,
+  });
   return {
-    open,
-    byKindSeverity,
-    criticalAlerts,
     openAlerts: alerts.map((a) => ({
       ...a,
       daysOpen: calendarDaysOpen(a.createdAt, now, zone),
@@ -216,12 +196,20 @@ export async function requestStats(
 export async function bloqueLastActivity(
   projectId: string,
 ): Promise<{ segmentId: string | null; lastAt: Date | null }[]> {
+  // Per-partida LATERAL seek uses Registro(partidaId, serverCreatedAt) backwards
+  // (1 index entry per partida) instead of scanning the project's full history.
   const rows = await prisma.$queryRaw<Array<{ segmentId: string | null; last_at: string | null }>>(Prisma.sql`
     SELECT
       p."segmentId" AS "segmentId",
-      to_char(max(r."serverCreatedAt"), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS last_at
-    FROM "Registro" r
-    JOIN "Partida" p ON p.id = r."partidaId"
+      to_char(max(latest."serverCreatedAt"), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS last_at
+    FROM "Partida" p
+    CROSS JOIN LATERAL (
+      SELECT r."serverCreatedAt"
+      FROM "Registro" r
+      WHERE r."partidaId" = p.id
+      ORDER BY r."serverCreatedAt" DESC
+      LIMIT 1
+    ) latest
     WHERE p."projectId" = ${projectId}
       AND p."deletedAt" IS NULL
     GROUP BY p."segmentId"
@@ -229,7 +217,9 @@ export async function bloqueLastActivity(
   return rows.map((r) => ({ segmentId: r.segmentId, lastAt: parseStoredUtc(r.last_at) }));
 }
 
-export type AuthorCount = { authorId: string; name: string | null; n: number };
+export const OTHERS_AUTHOR_ID = "__others__";
+
+export type AuthorCount = { authorId: string; name: string | null; n: number; isOthers?: boolean };
 
 export async function entriesByAuthor(
   projectId: string,
@@ -241,18 +231,34 @@ export async function entriesByAuthor(
   // Raw SQL so the 30-day window uses the ISO cast (Prisma Date would follow
   // session TimeZone). ORDER BY matches groupBy orderBy
   // [{ _count: { authorId: "desc" } }, { authorId: "asc" }].
-  const rows = await prisma.$queryRaw<Array<{ authorId: string; n: unknown }>>(Prisma.sql`
-    SELECT r."authorId" AS "authorId", count(*)::int AS n
-    FROM "Registro" r
-    JOIN "Partida" p ON p.id = r."partidaId"
-    WHERE p."projectId" = ${projectId}
-      AND p."deletedAt" IS NULL
-      AND r."serverCreatedAt" >= ${utcTimestampSql(since30)}
-    GROUP BY r."authorId"
-    ORDER BY count(*) DESC, r."authorId" ASC
-    LIMIT ${AUTHOR_LIMIT}
+  // Authors beyond AUTHOR_LIMIT fold into a single "Otros" bucket so the chart
+  // total covers the full 30-day window.
+  const rows = await prisma.$queryRaw<
+    Array<{ authorId: string | null; n: unknown; isOthers: boolean }>
+  >(Prisma.sql`
+    WITH ranked AS (
+      SELECT
+        r."authorId" AS "authorId",
+        count(*)::int AS n,
+        row_number() OVER (ORDER BY count(*) DESC, r."authorId" ASC) AS rn
+      FROM "Registro" r
+      JOIN "Partida" p ON p.id = r."partidaId"
+      WHERE p."projectId" = ${projectId}
+        AND p."deletedAt" IS NULL
+        AND r."serverCreatedAt" >= ${utcTimestampSql(since30)}
+      GROUP BY r."authorId"
+    )
+    SELECT "authorId", n, false AS "isOthers", rn AS sort_ord
+    FROM ranked
+    WHERE rn <= ${AUTHOR_LIMIT}
+    UNION ALL
+    SELECT NULL AS "authorId", sum(n)::int AS n, true AS "isOthers", ${AUTHOR_LIMIT + 1} AS sort_ord
+    FROM ranked
+    WHERE rn > ${AUTHOR_LIMIT}
+    HAVING count(*) > 0
+    ORDER BY sort_ord ASC
   `);
-  const ids = rows.map((r) => r.authorId);
+  const ids = rows.flatMap((r) => (!r.isOthers && r.authorId ? [r.authorId] : []));
   const users = ids.length
     ? await prisma.user.findMany({
       where: { id: { in: ids }, companyId: viewer.companyId },
@@ -260,11 +266,11 @@ export async function entriesByAuthor(
     })
     : [];
   const names = new Map(users.map((u) => [u.id, u.name]));
-  return rows.map((r) => ({
-    authorId: r.authorId,
-    name: names.get(r.authorId) ?? null,
-    n: asInt(r.n),
-  }));
+  return rows.map((r) =>
+    r.isOthers
+      ? { authorId: OTHERS_AUTHOR_ID, name: null, n: asInt(r.n), isOthers: true }
+      : { authorId: r.authorId!, name: names.get(r.authorId!) ?? null, n: asInt(r.n) },
+  );
 }
 
 export type ProjectAnalytics = {
@@ -272,9 +278,6 @@ export type ProjectAnalytics = {
   photo: { overall: { total: number; withPhoto: number; pct: number }; byBloque: PhotoShare[] };
   status: BloqueStatus[];
   requests: {
-    open: number;
-    byKindSeverity: { kind: RequestKind; severity: RequestSeverity; n: number }[];
-    criticalAlerts: number;
     openAlerts: OpenAlert[];
   };
   lastActivity: { segmentId: string | null; lastAt: Date | null }[];
