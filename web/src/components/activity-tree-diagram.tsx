@@ -30,8 +30,13 @@ import {
 } from "@/components/icons";
 import { localizedNodeName } from "@/components/activity-tree";
 import {
+  armClickSuppressionWindow,
+  clearClickSuppressionWindow,
+  consumeSuppressedClick,
+  INITIAL_CLICK_SUPPRESSION,
   INITIAL_DIAGRAM_GESTURE_STATE,
   reduceDiagramGesture,
+  type ClickSuppressionState,
   type DiagramGestureAction,
   type DiagramGestureState,
 } from "@/lib/activity/diagram-gesture";
@@ -206,8 +211,7 @@ export function ActivityTreeDiagram({
   const prevSelectedRef = useRef<string | null>(selectedNodeId);
   const transformRef = useRef<ViewportTransform>(transform);
   const hasInitializedViewportRef = useRef(false);
-  const suppressNextClickRef = useRef(false);
-  const suppressClickTokenRef = useRef(0);
+  const clickSuppressionRef = useRef<ClickSuppressionState>(INITIAL_CLICK_SUPPRESSION);
   const gestureRef = useRef<DiagramGestureState>(INITIAL_DIAGRAM_GESTURE_STATE);
 
   const selectedPath = useMemo(
@@ -472,9 +476,15 @@ export function ActivityTreeDiagram({
       const viewport = { width: canvas.clientWidth, height: canvas.clientHeight };
       const fullRect: Rect = { x: 0, y: 0, width: stageWidth, height: stageHeight };
 
-      // When quiet-group was explicitly expanded, frame it and its revealed obras.
+      // When quiet-group was explicitly expanded and nothing inside it is
+      // selected, frame it and its revealed obras; once a quiet obra is
+      // selected, frame that selected obra directly.
       const framingId =
-        expandedIds.has("quiet") && posById.has("quiet") ? "quiet" : activeNodeId;
+        activeNodeId === DIAGRAM_ROOT_ID &&
+        expandedIds.has("quiet") &&
+        posById.has("quiet")
+          ? "quiet"
+          : activeNodeId;
 
       if (framingId === DIAGRAM_ROOT_ID) {
         const focusRect = getFocusRect(DIAGRAM_ROOT_ID);
@@ -634,19 +644,11 @@ export function ActivityTreeDiagram({
   }, []);
 
   const clearClickSuppression = useCallback(() => {
-    suppressClickTokenRef.current += 1;
-    suppressNextClickRef.current = false;
+    clickSuppressionRef.current = clearClickSuppressionWindow();
   }, []);
 
   const armClickSuppression = useCallback(() => {
-    const token = suppressClickTokenRef.current + 1;
-    suppressClickTokenRef.current = token;
-    suppressNextClickRef.current = true;
-    requestAnimationFrame(() => {
-      if (suppressClickTokenRef.current === token) {
-        suppressNextClickRef.current = false;
-      }
-    });
+    clickSuppressionRef.current = armClickSuppressionWindow(performance.now());
   }, []);
 
   const applyGestureAction = useCallback(
@@ -832,13 +834,17 @@ export function ActivityTreeDiagram({
 
   const handleCanvasClickCapture = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
-      if (suppressNextClickRef.current) {
-        clearClickSuppression();
+      const { suppressed, next } = consumeSuppressedClick(
+        clickSuppressionRef.current,
+        performance.now(),
+      );
+      clickSuppressionRef.current = next;
+      if (suppressed) {
         event.stopPropagation();
         event.preventDefault();
       }
     },
-    [clearClickSuppression],
+    [],
   );
 
   const handleNextUnread = useCallback(() => {
@@ -859,6 +865,7 @@ export function ActivityTreeDiagram({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>, id: string) => {
+      if (event.target !== event.currentTarget) return;
       const meta = metaById.get(id);
       const pos = posById.get(id);
       if (!meta || !pos) return;
@@ -948,6 +955,11 @@ export function ActivityTreeDiagram({
   }, [layout.edges, posById, layoutOpts, bloodlineIds]);
 
   const zoomPercent = Math.round(transform.scale * 100);
+  const activeMeta = metaById.get(activeNodeId) ?? null;
+  const openableSelected =
+    activeMeta && activeMeta.kind !== "quiet-group" && activeMeta.kind !== "more"
+      ? activeMeta
+      : null;
 
   return (
     <section className="activity-diagram-panel" aria-label={t.diagramLabel}>
@@ -973,6 +985,18 @@ export function ActivityTreeDiagram({
               <ChevronRight size={13} />
             </button>
           )}
+
+          {openableSelected && (
+            <Link
+              href={openableSelected.href}
+              className="activity-tree-action activity-diagram-open-link"
+              aria-label={`${t.treeOpen}: ${openableSelected.name}`}
+              title={`${t.treeOpen}: ${openableSelected.name}`}
+            >
+              <span>{t.treeOpen}</span>
+              <ExternalLink size={12} />
+            </Link>
+          )}
         </div>
 
         <div className="activity-tree-toolbar-right">
@@ -991,7 +1015,12 @@ export function ActivityTreeDiagram({
             >
               <ZoomOut size={13} />
             </button>
-            <span className="activity-diagram-zoom-pct mono tabular" aria-hidden="true">
+            <span
+              className="activity-diagram-zoom-pct mono tabular"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               {zoomPercent}%
             </span>
             <button
@@ -1090,7 +1119,15 @@ export function ActivityTreeDiagram({
               meta.kind !== "more" &&
               meta.unread === 0 &&
               !isSelected;
-            const showOpen = isSelected && meta.kind !== "quiet-group" && meta.kind !== "more";
+
+            const siblings =
+              pos.id === DIAGRAM_ROOT_ID
+                ? [DIAGRAM_ROOT_ID]
+                : (meta.parentId ? metaById.get(meta.parentId)?.visibleChildIds : undefined) ?? [
+                    pos.id,
+                  ];
+            const posInSet = Math.max(1, siblings.indexOf(pos.id) + 1);
+            const setSize = Math.max(1, siblings.length);
 
             const ariaParts = [meta.name];
             if (meta.unread > 0) {
@@ -1114,6 +1151,8 @@ export function ActivityTreeDiagram({
                 }}
                 role="treeitem"
                 aria-level={pos.depth + 1}
+                aria-posinset={posInSet}
+                aria-setsize={setSize}
                 aria-selected={isSelected}
                 aria-expanded={meta.hasChildren ? meta.isExpanded : undefined}
                 aria-label={ariaParts.join(", ")}
@@ -1169,17 +1208,6 @@ export function ActivityTreeDiagram({
                       <span className="activity-diagram-node-total">0</span>
                     )}
                   </span>
-
-                  {showOpen && (
-                    <Link
-                      href={meta.href}
-                      className="activity-diagram-node-open mono"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <span>{t.treeOpen}</span>
-                      <ExternalLink size={11} />
-                    </Link>
-                  )}
                 </div>
               </div>
             );

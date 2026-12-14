@@ -42,6 +42,43 @@ export type DiagramGestureState =
 
 export const INITIAL_DIAGRAM_GESTURE_STATE: DiagramGestureState = { phase: "idle" };
 
+/**
+ * Duration (ms) after pointerup during which trailing browser-synthesized
+ * clicks (common on mobile touchscreens 50-300ms after touchend/pointerup)
+ * are suppressed so a single tap never triggers a duplicate activation.
+ */
+export const CLICK_SUPPRESSION_WINDOW_MS = 400;
+
+export type ClickSuppressionState = {
+  untilMs: number | null;
+};
+
+export const INITIAL_CLICK_SUPPRESSION: ClickSuppressionState = { untilMs: null };
+
+export function armClickSuppressionWindow(
+  nowMs: number,
+  windowMs: number = CLICK_SUPPRESSION_WINDOW_MS,
+): ClickSuppressionState {
+  return { untilMs: nowMs + windowMs };
+}
+
+export function clearClickSuppressionWindow(): ClickSuppressionState {
+  return INITIAL_CLICK_SUPPRESSION;
+}
+
+export function consumeSuppressedClick(
+  state: ClickSuppressionState,
+  nowMs: number,
+): { suppressed: boolean; next: ClickSuppressionState } {
+  if (state.untilMs === null) {
+    return { suppressed: false, next: state };
+  }
+  if (nowMs <= state.untilMs) {
+    return { suppressed: true, next: INITIAL_CLICK_SUPPRESSION };
+  }
+  return { suppressed: false, next: INITIAL_CLICK_SUPPRESSION };
+}
+
 export type DiagramGestureAction =
   | {
       type: "pointerdown";

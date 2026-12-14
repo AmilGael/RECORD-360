@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  armClickSuppressionWindow,
+  clearClickSuppressionWindow,
+  CLICK_SUPPRESSION_WINDOW_MS,
+  consumeSuppressedClick,
+  INITIAL_CLICK_SUPPRESSION,
   INITIAL_DIAGRAM_GESTURE_STATE,
   isGestureDragging,
   reduceDiagramGesture,
@@ -330,5 +335,35 @@ describe("reduceDiagramGesture", () => {
     });
     expect(otherUp.state).toBe(down.state);
     expect(otherUp.selectNodeId).toBeNull();
+  });
+});
+
+describe("diagram click suppression timestamp window", () => {
+  it("suppresses delayed synthetic touch clicks within the 400ms window and consumes once", () => {
+    expect(CLICK_SUPPRESSION_WINDOW_MS).toBe(400);
+    const armed = armClickSuppressionWindow(1000);
+
+    // Delayed touch click 250ms after pointerup is suppressed and clears the window.
+    const first = consumeSuppressedClick(armed, 1250);
+    expect(first.suppressed).toBe(true);
+    expect(first.next).toEqual(INITIAL_CLICK_SUPPRESSION);
+
+    // A subsequent click is not suppressed once consumed.
+    const second = consumeSuppressedClick(first.next, 1260);
+    expect(second.suppressed).toBe(false);
+  });
+
+  it("allows clicks after the window expires or after a new pointerdown clears it", () => {
+    const armed = armClickSuppressionWindow(1000);
+
+    // Exact boundary is still suppressed; strictly past expiry is allowed.
+    expect(consumeSuppressedClick(armed, 1400).suppressed).toBe(true);
+    const expired = consumeSuppressedClick(armed, 1401);
+    expect(expired.suppressed).toBe(false);
+    expect(expired.next).toEqual(INITIAL_CLICK_SUPPRESSION);
+
+    // Clearing on next pointerdown allows rapid deliberate second taps.
+    const cleared = clearClickSuppressionWindow();
+    expect(consumeSuppressedClick(cleared, 1050).suppressed).toBe(false);
   });
 });

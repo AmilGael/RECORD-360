@@ -763,13 +763,14 @@ export function ActivityDashboard({
                   <button
                     type="button"
                     className="activity-chip is-filter-pill"
+                    aria-label={t.ui.removeItem.replace("{name}", A.kinds[kindFilter])}
                     onClick={() => {
                       hasInteractedRef.current = true;
                       setKindFilter(null);
                     }}
                   >
                     <span>{A.kinds[kindFilter]}</span>
-                    <X size={11} />
+                    <X size={11} aria-hidden="true" />
                   </button>
                 )}
 
@@ -777,13 +778,14 @@ export function ActivityDashboard({
                   <button
                     type="button"
                     className="activity-chip is-filter-pill"
+                    aria-label={t.ui.removeItem.replace("{name}", A.filterStatusUnread)}
                     onClick={() => {
                       hasInteractedRef.current = true;
                       setOnlyUnreadFilter(false);
                     }}
                   >
                     <span>{A.filterStatusUnread}</span>
-                    <X size={11} />
+                    <X size={11} aria-hidden="true" />
                   </button>
                 )}
 

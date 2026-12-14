@@ -35,7 +35,7 @@ test.describe("activity tree diagram & folder explorer", () => {
     await expect(treeRadio).toHaveAttribute("aria-checked", "true");
 
     // Diagram renders root "Todas las obras" + SVG connector lines.
-    const diagramShell = page.locator(".activity-diagram-shell");
+    const diagramPanel = page.locator(".activity-diagram-panel");
     const diagram = page.getByRole("tree", { name: A.diagramLabel });
     await expect(diagram).toBeVisible();
     const rootNode = diagram.locator('[role="treeitem"][data-node-id="root"]');
@@ -50,7 +50,7 @@ test.describe("activity tree diagram & folder explorer", () => {
     await obraNode.click();
     await expect(page).toHaveURL(/[?&]node=/);
     await expect(obraNode).toHaveAttribute("aria-selected", "true");
-    await expect(diagramShell.getByRole("link", { name: A.treeOpen })).toBeVisible();
+    await expect(diagramPanel.locator("a.activity-diagram-open-link")).toBeVisible();
 
     const breadcrumb = page.getByRole("navigation", { name: A.breadcrumbLabel });
     await expect(breadcrumb).toBeVisible();

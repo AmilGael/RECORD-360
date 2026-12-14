@@ -36,6 +36,8 @@ type VisibleRow =
       ancestorIds: string[];
       hasChildren: boolean;
       isExpanded: boolean;
+      posInSet: number;
+      setSize: number;
     }
   | {
       rowKind: "more";
@@ -45,6 +47,8 @@ type VisibleRow =
       parentId: string;
       ancestorIds: string[];
       hiddenCount: number;
+      posInSet: number;
+      setSize: number;
     };
 
 function initialsOf(name: string): string {
@@ -235,7 +239,13 @@ export function ActivityTree({
       const list = phoneDrillNode
         ? filterVisible(phoneDrillNode.children)
         : filterVisible(tree);
-      for (const node of list) {
+      const drillHiddenCount = phoneDrillNode
+        ? onlyUnread
+          ? phoneDrillNode.hiddenUnreadChildren
+          : phoneDrillNode.hiddenChildren
+        : 0;
+      const setSize = list.length + (phoneDrillNode && drillHiddenCount > 0 ? 1 : 0);
+      list.forEach((node, i) => {
         const visibleKids = filterVisible(node.children);
         rows.push({
           rowKind: "node",
@@ -246,13 +256,10 @@ export function ActivityTree({
           ancestorIds: [],
           hasChildren: visibleKids.length > 0 || (node.kind === "quiet-group" && node.children.length > 0),
           isExpanded: false,
+          posInSet: i + 1,
+          setSize,
         });
-      }
-      const drillHiddenCount = phoneDrillNode
-        ? onlyUnread
-          ? phoneDrillNode.hiddenUnreadChildren
-          : phoneDrillNode.hiddenChildren
-        : 0;
+      });
       if (phoneDrillNode && drillHiddenCount > 0) {
         rows.push({
           rowKind: "more",
@@ -262,6 +269,8 @@ export function ActivityTree({
           parentId: phoneDrillNode.id,
           ancestorIds: [],
           hiddenCount: drillHiddenCount,
+          posInSet: list.length + 1,
+          setSize,
         });
       }
       return rows;
@@ -272,9 +281,11 @@ export function ActivityTree({
       depth: number,
       parentId: string | null,
       ancestorIds: string[],
+      extraSiblingCount: number,
     ): void {
       const shown = filterVisible(nodes);
-      for (const node of shown) {
+      const setSize = shown.length + extraSiblingCount;
+      shown.forEach((node, i) => {
         const visibleKids = filterVisible(node.children);
         const hiddenCount = onlyUnread ? node.hiddenUnreadChildren : node.hiddenChildren;
         const hasChildren = visibleKids.length > 0 || hiddenCount > 0;
@@ -288,11 +299,15 @@ export function ActivityTree({
           ancestorIds,
           hasChildren,
           isExpanded,
+          posInSet: i + 1,
+          setSize,
         });
         if (isExpanded) {
           const nextAncestors = [...ancestorIds, node.id];
-          walk(node.children, depth + 1, node.id, nextAncestors);
+          const childMoreCount = hiddenCount > 0 ? 1 : 0;
+          walk(node.children, depth + 1, node.id, nextAncestors, childMoreCount);
           if (hiddenCount > 0) {
+            const childSetSize = visibleKids.length + 1;
             rows.push({
               rowKind: "more",
               id: `more:${node.id}`,
@@ -301,13 +316,15 @@ export function ActivityTree({
               parentId: node.id,
               ancestorIds: nextAncestors,
               hiddenCount,
+              posInSet: childSetSize,
+              setSize: childSetSize,
             });
           }
         }
-      }
+      });
     }
 
-    walk(tree, 0, null, []);
+    walk(tree, 0, null, [], 0);
     return rows;
   }, [isPhone, phoneDrillNode, tree, filterVisible, expandedIds, onlyUnread]);
 
@@ -397,6 +414,7 @@ export function ActivityTree({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>, rowIndex: number) => {
+      if (event.target !== event.currentTarget) return;
       const row = visibleRows[rowIndex];
       if (!row) return;
 
@@ -602,6 +620,7 @@ export function ActivityTree({
             const isFocused = row.id === effectiveFocusedId;
 
             if (row.rowKind === "more") {
+              const moreLabel = t.treeMoreHidden.replace("{count}", String(row.hiddenCount));
               return (
                 <div
                   key={row.id}
@@ -611,7 +630,10 @@ export function ActivityTree({
                   }}
                   role="treeitem"
                   aria-level={row.depth + 1}
+                  aria-posinset={row.posInSet}
+                  aria-setsize={row.setSize}
                   aria-selected={false}
+                  aria-label={moreLabel}
                   tabIndex={isFocused ? 0 : -1}
                   className="activity-tree-row is-more"
                   onClick={() => router.push(row.parent.href)}
@@ -629,7 +651,7 @@ export function ActivityTree({
                   )}
                   <span className="activity-tree-chevron-spacer" aria-hidden="true" />
                   <span className="activity-tree-more-label mono">
-                    {t.treeMoreHidden.replace("{count}", String(row.hiddenCount))}
+                    {moreLabel}
                   </span>
                   <span className="activity-tree-open mono" aria-hidden="true">
                     <span>{t.treeOpen}</span>
@@ -646,6 +668,16 @@ export function ActivityTree({
             const isQuietGroup = node.kind === "quiet-group";
             const initials = node.lastActorName ? initialsOf(node.lastActorName) : "";
 
+            const ariaParts = [displayName];
+            if (node.unread > 0) {
+              ariaParts.push(t.statUnread.replace("{count}", String(node.unread)));
+            } else if (!isQuietGroup) {
+              ariaParts.push(t.diagramQuietMuted);
+            }
+            if (node.total > 0) {
+              ariaParts.push(t.diagramTotalCount.replace("{count}", String(node.total)));
+            }
+
             return (
               <div
                 key={node.id}
@@ -655,8 +687,11 @@ export function ActivityTree({
                 }}
                 role="treeitem"
                 aria-level={depth + 1}
+                aria-posinset={row.posInSet}
+                aria-setsize={row.setSize}
                 aria-expanded={hasChildren ? isExpanded : undefined}
                 aria-selected={isSelected}
+                aria-label={ariaParts.join(", ")}
                 tabIndex={isFocused ? 0 : -1}
                 className={[
                   "activity-tree-row",
@@ -738,6 +773,7 @@ export function ActivityTree({
 
                 <span
                   className="activity-tree-open mono"
+                  aria-hidden="true"
                   onClick={(e) => {
                     e.stopPropagation();
                     router.push(node.href);
