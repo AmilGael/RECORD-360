@@ -1,7 +1,8 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDict } from "@/i18n/server";
-import { ActivityDashboard } from "@/components/activity-dashboard";
+import { ActivityDashboard, type ActivityTreeViewMode } from "@/components/activity-dashboard";
 import {
   parseActivityKind,
   parseSheetKind,
@@ -44,7 +45,10 @@ export default async function ActivityHomePage({
 
   const session = await auth();
   const u = session!.user as { id: string; companyId: string; role: Role };
-  const { lang, t } = await getDict();
+  const [{ lang, t }, cookieStore] = await Promise.all([getDict(), cookies()]);
+  const rawView = cookieStore.get("r360_activity_view")?.value;
+  const initialViewMode: ActivityTreeViewMode | undefined =
+    rawView === "tree" || rawView === "folders" ? rawView : undefined;
 
   const windowDays = parseWindowDays(sp.window);
   const nodeId = sp.node?.trim() || undefined;
@@ -63,6 +67,7 @@ export default async function ActivityHomePage({
       data={data}
       filters={filters}
       initialSheet={sheet}
+      initialViewMode={initialViewMode}
       timelineLimit={timelineLimit}
       lang={lang}
       t={t}

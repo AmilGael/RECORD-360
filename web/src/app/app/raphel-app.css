@@ -2189,7 +2189,12 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 .raphel-app .activity-diagram-stage {
   position: relative;
   flex: none;
-  margin: auto;
+}
+.raphel-app .activity-diagram-stage.is-vertical {
+  margin: 0 auto;
+}
+.raphel-app .activity-diagram-stage.is-horizontal {
+  margin: auto 0;
 }
 .raphel-app .activity-diagram-edges {
   position: absolute;

@@ -7,6 +7,7 @@ import type { Dict, Lang } from "@/i18n/dictionaries";
 import { markAllSitesSeen } from "@/app/actions/activity";
 import { ActivityStatLine } from "@/components/activity-stat-line";
 import { ActivityTree, localizedNodeName } from "@/components/activity-tree";
+import { ActivityTreeDiagram } from "@/components/activity-tree-diagram";
 import { EmptyState } from "@/components/empty-state";
 import { HomeTabs } from "@/components/home-tabs";
 import {
@@ -20,6 +21,7 @@ import {
   Layers,
   Pencil,
   ShieldCheck,
+  TreeDiagram,
   X,
 } from "@/components/icons";
 import { SeverityMarker } from "@/components/severity-marker";
@@ -52,6 +54,9 @@ import { roleLabel } from "@/lib/format/role";
 import { zonedDate } from "@/lib/time/zone";
 
 const DAY_MS = 86_400_000;
+const VIEW_MODE_STORAGE_KEY = "r360_activity_view";
+
+export type ActivityTreeViewMode = "tree" | "folders";
 
 function roleAvatarClass(role: Role | null): string {
   if (role === "ADMIN" || role === "SUPERADMIN") return "role-admin";
@@ -193,6 +198,7 @@ export function ActivityDashboard({
   data,
   filters,
   initialSheet,
+  initialViewMode,
   timelineLimit,
   lang,
   t,
@@ -200,12 +206,16 @@ export function ActivityDashboard({
   data: ActivityDashboardData;
   filters: ActivityFilters;
   initialSheet?: ActivitySheetKind;
+  initialViewMode?: ActivityTreeViewMode;
   timelineLimit: number;
   lang: Lang;
   t: Dict;
 }) {
   const A = t.activity;
 
+  const [viewMode, setViewMode] = useState<ActivityTreeViewMode>(
+    () => initialViewMode ?? "tree",
+  );
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(data.activeNodeId);
   const [activeSheet, setActiveSheet] = useState<ActivitySheetKind | null>(initialSheet ?? null);
   const [selectedEntry, setSelectedEntry] = useState<ActivityTimelineEntry | null>(null);
@@ -215,6 +225,37 @@ export function ActivityDashboard({
   const [visibleLimit, setVisibleLimit] = useState<number>(timelineLimit);
   const hasInteractedRef = useRef(false);
   const prevSheetRef = useRef<ActivitySheetKind | null>(initialSheet ?? null);
+
+  // Resolve initial view mode when no cookie was set: honor localStorage if
+  // saved, otherwise default to Carpetas on phones (< 640px) and Árbol on wider screens.
+  useEffect(() => {
+    if (initialViewMode) return;
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      if (saved === "tree" || saved === "folders") {
+        setViewMode(saved);
+        return;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    if (window.matchMedia?.("(max-width: 639px)")?.matches) {
+      setViewMode("folders");
+    }
+  }, [initialViewMode]);
+
+  const handleChangeViewMode = useCallback((next: ActivityTreeViewMode) => {
+    setViewMode(next);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      document.cookie = `${VIEW_MODE_STORAGE_KEY}=${next}; path=/; max-age=31536000; samesite=lax`;
+    }
+  }, []);
 
   // Sync client state if server props change (e.g. window switch or browser back/forward).
   useEffect(() => {
@@ -500,24 +541,68 @@ export function ActivityDashboard({
           />
         </div>
       ) : (
-        <div className="activity-explorer-grid">
-          {/* Hero: Obsidian-style Activity Tree */}
-          <ActivityTree
-            tree={data.tree}
-            selectedNodeId={selectedNodeId}
-            onSelectNode={handleSelectNode}
-            totalUnread={statCounts.unread}
-            now={data.now}
-            lang={lang}
-            t={A}
-          />
+        <>
+          <div className="activity-view-bar">
+            <SegmentedControl<ActivityTreeViewMode>
+              ariaLabel={A.viewModeLabel}
+              value={viewMode}
+              onChange={handleChangeViewMode}
+              items={[
+                {
+                  value: "tree",
+                  label: (
+                    <span className="activity-view-switch-item">
+                      <TreeDiagram size={14} />
+                      <span>{A.viewModeTree}</span>
+                    </span>
+                  ),
+                },
+                {
+                  value: "folders",
+                  label: (
+                    <span className="activity-view-switch-item">
+                      <Folder size={14} />
+                      <span>{A.viewModeFolders}</span>
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </div>
 
-          {/* Secondary: Scoped Chronological Timeline */}
-          <section
-            id="cronologia"
-            className="activity-timeline-column"
-            aria-labelledby="activity-timeline-heading"
+          <div
+            className={
+              viewMode === "tree" ? "activity-diagram-stack" : "activity-explorer-grid"
+            }
           >
+            {viewMode === "tree" ? (
+              <ActivityTreeDiagram
+                key={data.windowDays}
+                tree={data.tree}
+                selectedNodeId={selectedNodeId}
+                onSelectNode={handleSelectNode}
+                totalUnread={statCounts.unread}
+                totalMovements={data.movements.length}
+                t={A}
+              />
+            ) : (
+              <ActivityTree
+                tree={data.tree}
+                selectedNodeId={selectedNodeId}
+                onSelectNode={handleSelectNode}
+                totalUnread={statCounts.unread}
+                now={data.now}
+                lang={lang}
+                t={A}
+              />
+            )}
+
+            {/* Secondary: Scoped Chronological Timeline */}
+            <section
+              id="cronologia"
+              className="activity-timeline-column"
+              aria-labelledby="activity-timeline-heading"
+            >
             <div className="activity-breadcrumb-bar">
               <nav aria-label={A.breadcrumbLabel} className="activity-breadcrumb">
                 <button
@@ -868,7 +953,8 @@ export function ActivityDashboard({
               </>
             )}
           </section>
-        </div>
+          </div>
+        </>
       )}
 
       {/* Side Sheet: header stat figures OR timeline entry detail */}
