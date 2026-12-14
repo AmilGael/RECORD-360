@@ -7,6 +7,7 @@ import {
   groupTimelineEntriesByDay,
   isMovementUnread,
   parseActivityKind,
+  parseSheetKind,
   parseTimelineLimit,
   parseWindowDays,
   partitionSitesByActivity,
@@ -79,6 +80,17 @@ describe("activity query parsers & home tabs", () => {
     expect(parseTimelineLimit("50")).toBe(50);
     expect(parseTimelineLimit("100")).toBe(100);
     expect(parseTimelineLimit("9999")).toBe(TIMELINE_MAX_LIMIT);
+  });
+
+  it("parses sheet kind strictly", () => {
+    expect(parseSheetKind("unread")).toBe("unread");
+    expect(parseSheetKind("registro")).toBe("registro");
+    expect(parseSheetKind("solicitud")).toBe("solicitud");
+    expect(parseSheetKind("documento")).toBe("documento");
+    expect(parseSheetKind("firma")).toBe("firma");
+    expect(parseSheetKind("informe")).toBeUndefined();
+    expect(parseSheetKind("unknown")).toBeUndefined();
+    expect(parseSheetKind(undefined)).toBeUndefined();
   });
 });
 
@@ -371,6 +383,100 @@ describe("buildActivityDashboard", () => {
     });
     expect(probed.timeline).toEqual([]);
     expect(probed.filteredTotal).toBe(0);
+  });
+
+  it("filters timeline by nodeId", () => {
+    const locatedMovements: RawActivityMovement[] = [
+      mv({
+        id: "reg:seg-a",
+        kind: "registro",
+        eventType: "registro.created",
+        projectId: "p-alpha",
+        actorId: "u-res",
+        occurredAt: new Date("2026-12-14T15:00:00.000Z"),
+        location: {
+          segmentId: "seg-a",
+          segmentName: "Bloque A",
+          partidaId: "pt-1",
+          partidaName: "Losa N1",
+        },
+      }),
+      mv({
+        id: "reg:seg-b",
+        kind: "registro",
+        eventType: "registro.created",
+        projectId: "p-alpha",
+        actorId: "u-sup",
+        occurredAt: new Date("2026-12-14T14:00:00.000Z"),
+        location: {
+          segmentId: "seg-b",
+          segmentName: "Bloque B",
+          partidaId: "pt-2",
+          partidaName: "Muros N1",
+        },
+      }),
+      mv({
+        id: "doc:alpha",
+        kind: "documento",
+        eventType: "document.uploaded",
+        projectId: "p-alpha",
+        actorId: "u-sup",
+        occurredAt: new Date("2026-12-14T13:00:00.000Z"),
+        location: { segmentId: null, segmentName: null, partidaId: null, partidaName: null },
+      }),
+    ];
+
+    const byBloque = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements: locatedMovements,
+      seenByProject: seen,
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+      filters: { nodeId: "s:seg-a" },
+    });
+
+    expect(byBloque.activeNodeId).toBe("s:seg-a");
+    expect(byBloque.timeline.map((m) => m.id)).toEqual(["reg:seg-a"]);
+    expect(byBloque.filteredTotal).toBe(1);
+    // Global summary and all movements remain unaffected by node scope.
+    expect(byBloque.summary.total).toBe(3);
+    expect(byBloque.movements).toHaveLength(3);
+  });
+
+  it("ignores unknown or inaccessible nodeId and keeps whole-dashboard scope", () => {
+    const res = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements,
+      seenByProject: seen,
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+      filters: { nodeId: "p:p-other-tenant" },
+    });
+
+    expect(res.activeNodeId).toBeNull();
+    expect(res.timeline).toHaveLength(6);
+    expect(res.filteredTotal).toBe(6);
+
+    const ghost = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements,
+      seenByProject: seen,
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+      filters: { nodeId: "pt:deleted-partida" },
+    });
+
+    expect(ghost.activeNodeId).toBeNull();
+    expect(ghost.timeline).toHaveLength(6);
   });
 });
 

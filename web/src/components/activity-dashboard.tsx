@@ -38,6 +38,7 @@ import {
   type ActivityFilters,
   type ActivityKind,
   type ActivityMovement,
+  type ActivitySheetKind,
   type ActivityTimelineGroup,
   type ActivityWindowDays,
   type KindCountMap,
@@ -139,16 +140,19 @@ function dayHeading(dayKey: string, now: Date, lang: Lang, A: Dict["activity"]):
 export function ActivityDashboard({
   data,
   filters,
+  initialSheet,
   timelineLimit,
   lang,
   t,
 }: {
   data: ActivityDashboardData;
   filters: ActivityFilters;
+  initialSheet?: ActivitySheetKind;
   timelineLimit: number;
   lang: Lang;
   t: Dict;
 }) {
+  void initialSheet;
   const A = t.activity;
   const hasFilters = Boolean(filters.projectId || filters.actorId || filters.kind || filters.onlyUnread);
 

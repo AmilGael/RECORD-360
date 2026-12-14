@@ -1,8 +1,9 @@
 import { projectTabHref } from "@/lib/project/tabs";
 import { zonedDate } from "@/lib/time/zone";
-import { buildActivityTree } from "./tree";
+import { buildActivityTree, findNodePath, nodeMatches } from "./tree";
 import {
   ACTIVITY_KINDS,
+  ACTIVITY_SHEET_KINDS,
   DEFAULT_ACTIVITY_WINDOW,
   type AccessibleProjectRef,
   type ActivityDashboardData,
@@ -10,6 +11,7 @@ import {
   type ActivityFilters,
   type ActivityKind,
   type ActivityMovement,
+  type ActivitySheetKind,
   type ActivitySummaryCounts,
   type ActivityTimelineDayGroup,
   type ActivityTimelineEntry,
@@ -52,6 +54,13 @@ export function parseWindowDays(raw: string | undefined): ActivityWindowDays {
 export function parseActivityKind(raw: string | undefined): ActivityKind | undefined {
   if (!raw) return undefined;
   return (ACTIVITY_KINDS as readonly string[]).includes(raw) ? (raw as ActivityKind) : undefined;
+}
+
+export function parseSheetKind(raw: string | undefined): ActivitySheetKind | undefined {
+  if (!raw) return undefined;
+  return (ACTIVITY_SHEET_KINDS as readonly string[]).includes(raw)
+    ? (raw as ActivitySheetKind)
+    : undefined;
 }
 
 export function parseTimelineLimit(raw: string | undefined): number {
@@ -240,9 +249,19 @@ export function buildActivityDashboard(input: BuildDashboardInput): ActivityDash
 
   const tree = buildActivityTree(enriched, projects);
 
+  // Validate `?node=` strictly against the user's accessible tree; unknown or
+  // inaccessible node IDs are silently ignored (whole-dashboard scope).
+  const rawNodeId = filters.nodeId?.trim();
+  const validNodePath =
+    rawNodeId && rawNodeId !== "quiet" ? findNodePath(tree, rawNodeId) : null;
+  const activeNodeId = validNodePath ? rawNodeId! : null;
+
   // Apply timeline filters (projectId is validated against accessible projects;
   // an inaccessible projectId yields an empty list without leaking existence).
   let timeline = enriched;
+  if (activeNodeId) {
+    timeline = timeline.filter((m) => nodeMatches(m, activeNodeId));
+  }
   if (filters.projectId) {
     timeline = projectMap.has(filters.projectId)
       ? timeline.filter((m) => m.projectId === filters.projectId)
@@ -273,6 +292,8 @@ export function buildActivityDashboard(input: BuildDashboardInput): ActivityDash
     sites,
     participants,
     tree,
+    activeNodeId,
+    movements: enriched,
     timeline,
     filteredTotal: timeline.length,
     accessibleProjects,

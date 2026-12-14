@@ -31,6 +31,16 @@ export const ACTIVITY_WINDOWS = [7, 14, 30] as const;
 export type ActivityWindowDays = (typeof ACTIVITY_WINDOWS)[number];
 export const DEFAULT_ACTIVITY_WINDOW: ActivityWindowDays = 14;
 
+export const ACTIVITY_SHEET_KINDS = [
+  "unread",
+  "registro",
+  "solicitud",
+  "documento",
+  "firma",
+] as const;
+
+export type ActivitySheetKind = (typeof ACTIVITY_SHEET_KINDS)[number];
+
 export type AccessibleProjectRef = {
   id: string;
   name: string;
@@ -198,6 +208,7 @@ export type ActivityTimelineDayGroup = {
 };
 
 export type ActivityFilters = {
+  nodeId?: string;
   projectId?: string;
   actorId?: string;
   kind?: ActivityKind;
@@ -213,6 +224,8 @@ export type ActivityDashboardData = {
   sites: SiteActivitySummary[];
   participants: ParticipantActivitySummary[];
   tree: ActivityTreeNode[];
+  activeNodeId: string | null;
+  movements: ActivityMovement[];
   timeline: ActivityMovement[];
   filteredTotal: number;
   accessibleProjects: { id: string; name: string }[];

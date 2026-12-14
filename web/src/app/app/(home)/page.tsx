@@ -2,7 +2,12 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDict } from "@/i18n/server";
 import { ActivityDashboard } from "@/components/activity-dashboard";
-import { parseActivityKind, parseTimelineLimit, parseWindowDays } from "@/lib/activity/aggregate";
+import {
+  parseActivityKind,
+  parseSheetKind,
+  parseTimelineLimit,
+  parseWindowDays,
+} from "@/lib/activity/aggregate";
 import { loadActivityDashboard } from "@/lib/activity/load";
 import type { Role } from "@prisma/client";
 
@@ -11,6 +16,8 @@ type SearchParams = {
   sort?: string;
   dir?: string;
   window?: string;
+  node?: string;
+  sheet?: string;
   projectId?: string;
   actorId?: string;
   kind?: string;
@@ -40,19 +47,22 @@ export default async function ActivityHomePage({
   const { lang, t } = await getDict();
 
   const windowDays = parseWindowDays(sp.window);
+  const nodeId = sp.node?.trim() || undefined;
+  const sheet = parseSheetKind(sp.sheet);
   const projectId = sp.projectId?.trim() || undefined;
   const actorId = sp.actorId?.trim() || undefined;
   const kind = parseActivityKind(sp.kind);
   const onlyUnread = sp.status === "unread";
   const timelineLimit = parseTimelineLimit(sp.limit);
 
-  const filters = { projectId, actorId, kind, onlyUnread };
+  const filters = { nodeId, projectId, actorId, kind, onlyUnread };
   const data = await loadActivityDashboard(u, { windowDays, filters });
 
   return (
     <ActivityDashboard
       data={data}
       filters={filters}
+      initialSheet={sheet}
       timelineLimit={timelineLimit}
       lang={lang}
       t={t}
