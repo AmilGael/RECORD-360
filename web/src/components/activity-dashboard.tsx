@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Role } from "@prisma/client";
 import type { Dict, Lang } from "@/i18n/dictionaries";
 import { markAllSitesSeen } from "@/app/actions/activity";
@@ -28,7 +27,9 @@ import { Sheet } from "@/components/sheet";
 import { SubmitButton } from "@/components/submit-button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
+  buildStatSheetGroups,
   collapseConsecutiveMovements,
+  computeStatCounts,
   groupTimelineEntriesByDay,
   TIMELINE_INITIAL_LIMIT,
   TIMELINE_LIMIT_STEP,
@@ -203,7 +204,6 @@ export function ActivityDashboard({
   lang: Lang;
   t: Dict;
 }) {
-  const router = useRouter();
   const A = t.activity;
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(data.activeNodeId);
@@ -213,6 +213,8 @@ export function ActivityDashboard({
   const [kindFilter, setKindFilter] = useState<ActivityKind | null>(filters.kind ?? null);
   const [onlyUnreadFilter, setOnlyUnreadFilter] = useState<boolean>(Boolean(filters.onlyUnread));
   const [visibleLimit, setVisibleLimit] = useState<number>(timelineLimit);
+  const hasInteractedRef = useRef(false);
+  const prevSheetRef = useRef<ActivitySheetKind | null>(initialSheet ?? null);
 
   // Sync client state if server props change (e.g. window switch or browser back/forward).
   useEffect(() => {
@@ -233,105 +235,96 @@ export function ActivityDashboard({
     setVisibleLimit(timelineLimit);
   }, [timelineLimit]);
 
-  const replaceUrl = useCallback(
-    (overrides: {
-      nodeId?: string | null;
-      sheet?: ActivitySheetKind | null;
-      actorId?: string | null;
-      kind?: ActivityKind | null;
-      onlyUnread?: boolean;
-      limit?: number;
-    }) => {
-      const nextUrl = buildActivityUrl({
-        windowDays: data.windowDays,
-        nodeId: overrides.nodeId !== undefined ? overrides.nodeId : selectedNodeId,
-        sheet: overrides.sheet !== undefined ? overrides.sheet : activeSheet,
-        projectId: filters.projectId,
-        actorId: overrides.actorId !== undefined ? overrides.actorId : actorId,
-        kind: overrides.kind !== undefined ? overrides.kind : kindFilter,
-        onlyUnread: overrides.onlyUnread !== undefined ? overrides.onlyUnread : onlyUnreadFilter,
-        limit: overrides.limit !== undefined ? overrides.limit : visibleLimit,
-      });
-      router.replace(nextUrl, { scroll: false });
-    },
-    [
-      data.windowDays,
-      selectedNodeId,
-      activeSheet,
-      filters.projectId,
+  // Keep the URL in sync shallowly (without triggering an RSC re-fetch that
+  // would advance `now` and drift header vs side-sheet counts mid-interaction).
+  // Runs in a parent effect, strictly after child `<Sheet>` pushes its history
+  // entry, so opening/closing the sheet preserves clean back-button URLs.
+  useEffect(() => {
+    if (!hasInteractedRef.current) return;
+    if (typeof window === "undefined") return;
+    const nextUrl = buildActivityUrl({
+      windowDays: data.windowDays,
+      nodeId: selectedNodeId,
+      sheet: activeSheet,
+      projectId: filters.projectId,
       actorId,
-      kindFilter,
-      onlyUnreadFilter,
-      visibleLimit,
-      router,
-    ],
-  );
+      kind: kindFilter,
+      onlyUnread: onlyUnreadFilter,
+      limit: visibleLimit,
+    });
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (current !== nextUrl) {
+      window.history.replaceState(window.history.state, "", nextUrl);
+    }
 
-  const handleSelectNode = useCallback(
-    (nextNodeId: string | null) => {
-      setSelectedNodeId(nextNodeId);
-      setVisibleLimit(TIMELINE_INITIAL_LIMIT);
-      replaceUrl({ nodeId: nextNodeId, limit: TIMELINE_INITIAL_LIMIT });
-    },
-    [replaceUrl],
-  );
+    const wasSheetOpen = prevSheetRef.current !== null;
+    prevSheetRef.current = activeSheet;
+    if (wasSheetOpen && activeSheet === null) {
+      const timer = window.setTimeout(() => {
+        const afterBack = `${window.location.pathname}${window.location.search}`;
+        if (afterBack !== nextUrl) {
+          window.history.replaceState(window.history.state, "", nextUrl);
+        }
+      }, 20);
+      return () => window.clearTimeout(timer);
+    }
+  }, [
+    data.windowDays,
+    selectedNodeId,
+    activeSheet,
+    filters.projectId,
+    actorId,
+    kindFilter,
+    onlyUnreadFilter,
+    visibleLimit,
+  ]);
 
-  const handleOpenStatSheet = useCallback(
-    (sheet: ActivitySheetKind) => {
-      setSelectedEntry(null);
-      setActiveSheet(sheet);
-      replaceUrl({ sheet });
-    },
-    [replaceUrl],
-  );
+  const handleSelectNode = useCallback((nextNodeId: string | null) => {
+    hasInteractedRef.current = true;
+    setSelectedNodeId(nextNodeId);
+    setVisibleLimit(TIMELINE_INITIAL_LIMIT);
+  }, []);
+
+  const handleOpenStatSheet = useCallback((sheet: ActivitySheetKind) => {
+    hasInteractedRef.current = true;
+    setSelectedEntry(null);
+    setActiveSheet(sheet);
+  }, []);
 
   const handleCloseSheet = useCallback(() => {
-    if (activeSheet) {
-      setActiveSheet(null);
-      replaceUrl({ sheet: null });
-    }
+    hasInteractedRef.current = true;
+    setActiveSheet(null);
     setSelectedEntry(null);
-  }, [activeSheet, replaceUrl]);
+  }, []);
 
-  const handleOpenEntrySheet = useCallback(
-    (entry: ActivityTimelineEntry) => {
-      if (activeSheet) {
-        setActiveSheet(null);
-        replaceUrl({ sheet: null });
-      }
-      setSelectedEntry(entry);
-    },
-    [activeSheet, replaceUrl],
-  );
+  const handleOpenEntrySheet = useCallback((entry: ActivityTimelineEntry) => {
+    hasInteractedRef.current = true;
+    setActiveSheet(null);
+    setSelectedEntry(entry);
+  }, []);
 
   const handleToggleActor = useCallback(
     (nextActorId: string | null) => {
+      hasInteractedRef.current = true;
       const resolved = actorId === nextActorId ? null : nextActorId;
       setActorId(resolved);
       setVisibleLimit(TIMELINE_INITIAL_LIMIT);
-      replaceUrl({ actorId: resolved, limit: TIMELINE_INITIAL_LIMIT });
     },
-    [actorId, replaceUrl],
+    [actorId],
   );
 
   const handleClearFilters = useCallback(() => {
+    hasInteractedRef.current = true;
     setActorId(null);
     setKindFilter(null);
     setOnlyUnreadFilter(false);
     setVisibleLimit(TIMELINE_INITIAL_LIMIT);
-    replaceUrl({
-      actorId: null,
-      kind: null,
-      onlyUnread: false,
-      limit: TIMELINE_INITIAL_LIMIT,
-    });
-  }, [replaceUrl]);
+  }, []);
 
   const handleLoadMore = useCallback(() => {
-    const next = visibleLimit + TIMELINE_LIMIT_STEP;
-    setVisibleLimit(next);
-    replaceUrl({ limit: next });
-  }, [visibleLimit, replaceUrl]);
+    hasInteractedRef.current = true;
+    setVisibleLimit((prev) => prev + TIMELINE_LIMIT_STEP);
+  }, []);
 
   // Breadcrumb trail for the currently selected node.
   const selectedPath = useMemo(
@@ -413,29 +406,19 @@ export function ActivityDashboard({
 
   const hasSecondaryFilters = Boolean(actorId || kindFilter || onlyUnreadFilter);
 
-  // Side sheet movements grouped by obra for header stat figures.
-  const statSheetGroups = useMemo(() => {
-    if (!activeSheet) return { total: 0, groups: [] as { projectId: string; projectName: string; items: ActivityMovement[] }[] };
-    const matching = data.movements.filter((m) =>
-      activeSheet === "unread" ? m.unread : m.kind === activeSheet,
-    );
-    const byProject = new Map<
-      string,
-      { projectId: string; projectName: string; items: ActivityMovement[] }
-    >();
-    for (const m of matching) {
-      let grp = byProject.get(m.projectId);
-      if (!grp) {
-        grp = { projectId: m.projectId, projectName: m.projectName, items: [] };
-        byProject.set(m.projectId, grp);
-      }
-      grp.items.push(m);
-    }
-    return {
-      total: matching.length,
-      groups: [...byProject.values()],
-    };
-  }, [activeSheet, data.movements]);
+  // Single source of truth for header stat figures and side sheet items.
+  const statCounts = useMemo(
+    () => computeStatCounts(data.movements),
+    [data.movements],
+  );
+
+  const statSheetGroups = useMemo(
+    () =>
+      activeSheet
+        ? buildStatSheetGroups(data.movements, activeSheet)
+        : { total: 0, groups: [] },
+    [activeSheet, data.movements],
+  );
 
   const windowSegments = ACTIVITY_WINDOWS.map((days) => ({
     value: String(days),
@@ -475,7 +458,7 @@ export function ActivityDashboard({
           <h1 className="activity-compact-title">{A.title}</h1>
           {data.totalSites > 0 && (
             <ActivityStatLine
-              summary={data.summary}
+              counts={statCounts}
               activeSheet={activeSheet}
               onOpenSheet={handleOpenStatSheet}
               t={A}
@@ -489,7 +472,7 @@ export function ActivityDashboard({
             value={String(data.windowDays)}
             ariaLabel={A.windowLabel}
           />
-          {data.summary.unread > 0 && (
+          {statCounts.unread > 0 && (
             <form action={markAllSitesSeen}>
               <SubmitButton className="btn btn-ghost btn-sm">
                 <Check size={14} />
@@ -503,7 +486,7 @@ export function ActivityDashboard({
       <HomeTabs
         ariaLabel={A.tabsLabel}
         labels={{ activity: A.tabActivity, sites: A.tabSites }}
-        unreadCount={data.summary.unread}
+        unreadCount={statCounts.unread}
         sitesCount={data.totalSites}
       />
 
@@ -523,7 +506,7 @@ export function ActivityDashboard({
             tree={data.tree}
             selectedNodeId={selectedNodeId}
             onSelectNode={handleSelectNode}
-            totalUnread={data.summary.unread}
+            totalUnread={statCounts.unread}
             now={data.now}
             lang={lang}
             t={A}
@@ -622,8 +605,8 @@ export function ActivityDashboard({
                     type="button"
                     className="activity-chip is-filter-pill"
                     onClick={() => {
+                      hasInteractedRef.current = true;
                       setKindFilter(null);
-                      replaceUrl({ kind: null });
                     }}
                   >
                     <span>{A.kinds[kindFilter]}</span>
@@ -636,8 +619,8 @@ export function ActivityDashboard({
                     type="button"
                     className="activity-chip is-filter-pill"
                     onClick={() => {
+                      hasInteractedRef.current = true;
                       setOnlyUnreadFilter(false);
-                      replaceUrl({ onlyUnread: false });
                     }}
                   >
                     <span>{A.filterStatusUnread}</span>

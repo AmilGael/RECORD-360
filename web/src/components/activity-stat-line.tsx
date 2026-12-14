@@ -2,7 +2,8 @@
 
 import { Fragment } from "react";
 import type { Dict } from "@/i18n/dictionaries";
-import type { ActivitySheetKind, ActivitySummaryCounts } from "@/lib/activity/types";
+import type { ActivityStatCounts } from "@/lib/activity/aggregate";
+import type { ActivitySheetKind } from "@/lib/activity/types";
 
 type StatEntry = {
   kind: ActivitySheetKind;
@@ -16,12 +17,12 @@ function formatCountLabel(count: number, one: string, many: string): string {
 }
 
 export function ActivityStatLine({
-  summary,
+  counts,
   activeSheet,
   onOpenSheet,
   t,
 }: {
-  summary: ActivitySummaryCounts;
+  counts: ActivityStatCounts;
   activeSheet: ActivitySheetKind | null;
   onOpenSheet: (kind: ActivitySheetKind) => void;
   t: Dict["activity"];
@@ -29,29 +30,29 @@ export function ActivityStatLine({
   const items: StatEntry[] = [
     {
       kind: "unread",
-      count: summary.unread,
-      label: t.statUnread.replace("{count}", String(summary.unread)),
-      accent: summary.unread > 0,
+      count: counts.unread,
+      label: t.statUnread.replace("{count}", String(counts.unread)),
+      accent: counts.unread > 0,
     },
     {
       kind: "registro",
-      count: summary.byKind.registro,
-      label: formatCountLabel(summary.byKind.registro, t.statEntriesOne, t.statEntries),
+      count: counts.registro,
+      label: formatCountLabel(counts.registro, t.statEntriesOne, t.statEntries),
     },
     {
       kind: "solicitud",
-      count: summary.byKind.solicitud,
-      label: formatCountLabel(summary.byKind.solicitud, t.statRequestsOne, t.statRequests),
+      count: counts.solicitud,
+      label: formatCountLabel(counts.solicitud, t.statRequestsOne, t.statRequests),
     },
     {
       kind: "documento",
-      count: summary.byKind.documento,
-      label: formatCountLabel(summary.byKind.documento, t.statPlansOne, t.statPlans),
+      count: counts.documento,
+      label: formatCountLabel(counts.documento, t.statPlansOne, t.statPlans),
     },
     {
       kind: "firma",
-      count: summary.byKind.firma,
-      label: formatCountLabel(summary.byKind.firma, t.statSignaturesOne, t.statSignatures),
+      count: counts.firma,
+      label: formatCountLabel(counts.firma, t.statSignaturesOne, t.statSignatures),
     },
   ];
 

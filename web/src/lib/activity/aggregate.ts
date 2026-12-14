@@ -462,3 +462,67 @@ export function partitionSitesByActivity(sites: SiteActivitySummary[]): {
   }
   return { active, quiet };
 }
+
+export type ActivityStatCounts = Record<ActivitySheetKind, number>;
+
+export type ActivitySheetProjectGroup = {
+  projectId: string;
+  projectName: string;
+  items: ActivityMovement[];
+};
+
+export type ActivitySheetData = {
+  total: number;
+  groups: ActivitySheetProjectGroup[];
+};
+
+/**
+ * Single source of truth for selecting movements that belong to a header stat
+ * figure and its corresponding side sheet.
+ */
+export function selectSheetMovements(
+  movements: readonly ActivityMovement[],
+  kind: ActivitySheetKind,
+): ActivityMovement[] {
+  return movements.filter((m) => (kind === "unread" ? m.unread : m.kind === kind));
+}
+
+/**
+ * Compute all header stat counts from the exact same `selectSheetMovements`
+ * predicate used by the side sheet so header counts and sheet counts never diverge.
+ */
+export function computeStatCounts(
+  movements: readonly ActivityMovement[],
+): ActivityStatCounts {
+  return {
+    unread: selectSheetMovements(movements, "unread").length,
+    registro: selectSheetMovements(movements, "registro").length,
+    solicitud: selectSheetMovements(movements, "solicitud").length,
+    documento: selectSheetMovements(movements, "documento").length,
+    firma: selectSheetMovements(movements, "firma").length,
+  };
+}
+
+/**
+ * Group movements for a header stat side sheet by obra using the same
+ * `selectSheetMovements` source as the header stat line.
+ */
+export function buildStatSheetGroups(
+  movements: readonly ActivityMovement[],
+  kind: ActivitySheetKind,
+): ActivitySheetData {
+  const matching = selectSheetMovements(movements, kind);
+  const byProject = new Map<string, ActivitySheetProjectGroup>();
+  for (const m of matching) {
+    let grp = byProject.get(m.projectId);
+    if (!grp) {
+      grp = { projectId: m.projectId, projectName: m.projectName, items: [] };
+      byProject.set(m.projectId, grp);
+    }
+    grp.items.push(m);
+  }
+  return {
+    total: matching.length,
+    groups: [...byProject.values()],
+  };
+}

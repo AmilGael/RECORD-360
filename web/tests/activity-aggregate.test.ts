@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { dictionaries } from "@/i18n/dictionaries";
 import {
   buildActivityDashboard,
+  buildStatSheetGroups,
   collapseConsecutiveMovements,
+  computeStatCounts,
   groupMovementsByDay,
   groupTimelineEntriesByDay,
   isMovementUnread,
@@ -11,10 +13,12 @@ import {
   parseTimelineLimit,
   parseWindowDays,
   partitionSitesByActivity,
+  selectSheetMovements,
   TIMELINE_INITIAL_LIMIT,
   TIMELINE_MAX_LIMIT,
   windowStartDate,
 } from "@/lib/activity/aggregate";
+import { ACTIVITY_SHEET_KINDS } from "@/lib/activity/types";
 import { activeHomeTab, HOME_TABS } from "@/lib/home/tabs";
 import type { AccessibleProjectRef, ActorInfo, RawActivityMovement } from "@/lib/activity/types";
 
@@ -641,6 +645,51 @@ describe("collapseConsecutiveMovements & groupTimelineEntriesByDay", () => {
     expect(entries).toHaveLength(2);
     expect(entries[0].type === "group" && entries[0].href).toBe("/app/projects/p-alpha");
     expect(entries[1].type === "group" && entries[1].href).toBe("/app/projects/p-alpha/solicitudes");
+  });
+});
+
+describe("header stat counts and side sheet parity", () => {
+  it("derives header unread & kind counts from the exact same source as side sheet groups", () => {
+    const seen = new Map<string, Date>([
+      ["p-alpha", new Date("2026-12-13T12:00:00.000Z")],
+    ]);
+    const rawMovements: RawActivityMovement[] = [
+      // Unread registro, solicitud, documento, firma, informe, estructura
+      mv({ id: "reg:1", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date("2026-12-14T15:00:00.000Z") }),
+      mv({ id: "reg:2", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-me", occurredAt: new Date("2026-12-14T14:50:00.000Z") }), // own -> read
+      mv({ id: "sol:1", kind: "solicitud", eventType: "request.opened", projectId: "p-beta", actorId: "u-sup", occurredAt: new Date("2026-12-14T14:40:00.000Z") }),
+      mv({ id: "doc:1", kind: "documento", eventType: "document.uploaded", projectId: "p-beta", actorId: "u-res", occurredAt: new Date("2026-12-14T14:30:00.000Z") }),
+      mv({ id: "sig:1", kind: "firma", eventType: "signature.signed", projectId: "p-alpha", actorId: "u-sup", occurredAt: new Date("2026-12-14T14:20:00.000Z") }),
+      mv({ id: "inf:1", kind: "informe", eventType: "informe.generated", projectId: "p-alpha", actorId: "u-sup", occurredAt: new Date("2026-12-14T14:10:00.000Z") }),
+      mv({ id: "est:1", kind: "estructura", eventType: "partida.created", projectId: "p-alpha", actorId: null, occurredAt: new Date("2026-12-14T14:00:00.000Z") }),
+      // Read movement before seenAt
+      mv({ id: "reg:old", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date("2026-12-12T10:00:00.000Z") }),
+    ];
+
+    const data = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements,
+      seenByProject: seen,
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+
+    const headerCounts = computeStatCounts(data.movements);
+    expect(headerCounts.unread).toBe(data.summary.unread);
+    expect(headerCounts.unread).toBe(6);
+
+    for (const sheetKind of ACTIVITY_SHEET_KINDS) {
+      const sheet = buildStatSheetGroups(data.movements, sheetKind);
+      const selected = selectSheetMovements(data.movements, sheetKind);
+      const groupedItemCount = sheet.groups.reduce((sum, g) => sum + g.items.length, 0);
+
+      expect(headerCounts[sheetKind]).toBe(sheet.total);
+      expect(sheet.total).toBe(selected.length);
+      expect(groupedItemCount).toBe(headerCounts[sheetKind]);
+    }
   });
 });
 
