@@ -487,25 +487,66 @@ export function ActivityTreeDiagram({
           : activeNodeId;
 
       if (framingId === DIAGRAM_ROOT_ID) {
-        const focusRect = getFocusRect(DIAGRAM_ROOT_ID);
-        const next = computeFocusOrFitTransform(fullRect, focusRect, viewport, {
-          padding: FIT_PADDING,
-          minScale: MIN_FIT_SCALE,
-          maxScale: MAX_FIT_SCALE,
-        });
+        const rootAndExpandedRect = getFocusRect(DIAGRAM_ROOT_ID);
+        // When many obras exist, root sits centered far from the first expanded
+        // obra, so their union overflows at MIN_FIT_SCALE. Fall back from
+        // fullRect -> root+expanded -> expanded branch -> primary node so the
+        // initially expanded obra and its children stay completely in view.
+        const expandedBranchRects: Rect[] = [];
+        let primaryExpandedId: string | null = null;
+        for (const expandedId of expandedIds) {
+          if (!posById.has(expandedId)) continue;
+          if (!primaryExpandedId) primaryExpandedId = expandedId;
+          const expandedRect = getNodeRect(expandedId);
+          if (expandedRect) expandedBranchRects.push(expandedRect);
+          const meta = metaById.get(expandedId);
+          if (meta) {
+            for (const childId of meta.visibleChildIds) {
+              const childRect = getNodeRect(childId);
+              if (childRect) expandedBranchRects.push(childRect);
+            }
+          }
+        }
+        const expandedBranchRect = computeBoundingRect(expandedBranchRects);
+        const primaryNodeRect = getNodeRect(primaryExpandedId ?? DIAGRAM_ROOT_ID);
+
+        const next = computeFocusOrFitTransform(
+          fullRect,
+          [rootAndExpandedRect, expandedBranchRect, primaryNodeRect],
+          viewport,
+          {
+            padding: FIT_PADDING,
+            minScale: MIN_FIT_SCALE,
+            maxScale: MAX_FIT_SCALE,
+          },
+        );
         applyTransform(next, animated);
         return;
       }
 
       const focusRect = getFocusRect(framingId) ?? fullRect;
-      const next = computeFitTransform(focusRect, viewport, {
+      const nodeRect = getNodeRect(framingId);
+      const rawNext = computeFitTransform(focusRect, viewport, {
         padding: FOCUS_PADDING,
         minScale: MIN_FIT_SCALE,
         maxScale: MAX_FIT_SCALE,
       });
+      const next = nodeRect
+        ? ensureRectVisible(rawNext, nodeRect, viewport, FOCUS_PADDING)
+        : rawNext;
       applyTransform(next, animated);
     },
-    [stageWidth, stageHeight, expandedIds, posById, activeNodeId, getFocusRect, applyTransform],
+    [
+      stageWidth,
+      stageHeight,
+      expandedIds,
+      posById,
+      metaById,
+      activeNodeId,
+      getFocusRect,
+      getNodeRect,
+      applyTransform,
+    ],
   );
 
   const ensureNodeVisible = useCallback(

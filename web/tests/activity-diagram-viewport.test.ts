@@ -175,6 +175,60 @@ describe("computeFocusOrFitTransform", () => {
     expect(focusLeft).toBeGreaterThanOrEqual(23.5);
     expect(focusRight).toBeLessThanOrEqual(viewport.width - 23.5);
   });
+
+  it("falls back to the expanded branch when root + expanded obra still overflows at MIN_FIT_SCALE (desktop 20-obra tree)", () => {
+    const desktopViewport: ViewportSize = { width: 974, height: 420 };
+    const fullRect: Rect = { x: 0, y: 0, width: 4167, height: 420 };
+    const rootAndExpandedRect: Rect = { x: 18, y: 20, width: 2220, height: 380 };
+    const expandedBranchRect: Rect = { x: 18, y: 166, width: 394, height: 234 };
+    const primaryNodeRect: Rect = { x: 127, y: 166, width: 192, height: 88 };
+
+    const t = computeFocusOrFitTransform(
+      fullRect,
+      [rootAndExpandedRect, expandedBranchRect, primaryNodeRect],
+      desktopViewport,
+      { padding: 24, minScale: MIN_FIT_SCALE, maxScale: MAX_FIT_SCALE },
+    );
+
+    const branchLeft = expandedBranchRect.x * t.scale + t.x;
+    const branchRight = (expandedBranchRect.x + expandedBranchRect.width) * t.scale + t.x;
+    const nodeLeft = primaryNodeRect.x * t.scale + t.x;
+    const nodeRight = (primaryNodeRect.x + primaryNodeRect.width) * t.scale + t.x;
+
+    expect(t.scale).toBeGreaterThanOrEqual(MIN_FIT_SCALE);
+    expect(branchLeft).toBeGreaterThanOrEqual(23.5);
+    expect(branchRight).toBeLessThanOrEqual(desktopViewport.width - 23.5);
+    expect(nodeLeft).toBeGreaterThanOrEqual(23.5);
+    expect(nodeRight).toBeLessThanOrEqual(desktopViewport.width - 23.5);
+    // Avoids wasting blank space past the left edge of the full stage.
+    expect(fullRect.x * t.scale + t.x).toBeLessThanOrEqual(24.5);
+  });
+
+  it("falls back to the expanded branch on narrow phone viewports so the top obra is not clipped above the canvas", () => {
+    const phoneViewport: ViewportSize = { width: 356, height: 422 };
+    const fullRect: Rect = { x: 0, y: 0, width: 652, height: 2039 };
+    const rootAndExpandedRect: Rect = { x: 18, y: 20, width: 616, height: 1068 };
+    const expandedBranchRect: Rect = { x: 234, y: 20, width: 400, height: 186 };
+    const primaryNodeRect: Rect = { x: 234, y: 69, width: 184, height: 88 };
+
+    const t = computeFocusOrFitTransform(
+      fullRect,
+      [rootAndExpandedRect, expandedBranchRect, primaryNodeRect],
+      phoneViewport,
+      { padding: 24, minScale: MIN_FIT_SCALE, maxScale: MAX_FIT_SCALE },
+    );
+
+    const nodeTop = primaryNodeRect.y * t.scale + t.y;
+    const nodeBottom = (primaryNodeRect.y + primaryNodeRect.height) * t.scale + t.y;
+    const nodeLeft = primaryNodeRect.x * t.scale + t.x;
+    const nodeRight = (primaryNodeRect.x + primaryNodeRect.width) * t.scale + t.x;
+
+    expect(t.scale).toBeGreaterThanOrEqual(MIN_FIT_SCALE);
+    expect(nodeTop).toBeGreaterThanOrEqual(23.5);
+    expect(nodeBottom).toBeLessThanOrEqual(phoneViewport.height - 23.5);
+    expect(nodeLeft).toBeGreaterThanOrEqual(23.5);
+    expect(nodeRight).toBeLessThanOrEqual(phoneViewport.width - 23.5);
+  });
 });
 
 describe("zoomAroundPoint", () => {

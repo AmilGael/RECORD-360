@@ -132,15 +132,66 @@ export function computeFitTransform(
   };
 }
 
+function fitsInViewport(
+  rect: Rect,
+  scale: number,
+  viewport: ViewportSize,
+  padding: number,
+): boolean {
+  const availW = Math.max(1, viewport.width - padding * 2);
+  const availH = Math.max(1, viewport.height - padding * 2);
+  return rect.width * scale <= availW + 0.5 && rect.height * scale <= availH + 0.5;
+}
+
+/**
+ * When framing a sub-region `target` inside a larger `bounds`, shifts the
+ * transform away from unnecessary empty void outside `bounds` while keeping
+ * `target` completely inside the padded viewport.
+ */
+function pullTransformWithinBounds(
+  transform: ViewportTransform,
+  target: Rect,
+  bounds: Rect,
+  viewport: ViewportSize,
+  padding: number,
+): ViewportTransform {
+  const { scale } = transform;
+  let { x, y } = transform;
+  const availW = Math.max(1, viewport.width - padding * 2);
+  const availH = Math.max(1, viewport.height - padding * 2);
+
+  if (bounds.width * scale > availW + 0.5 && target.width * scale <= availW + 0.5) {
+    const boundsMinX = viewport.width - padding - (bounds.x + bounds.width) * scale;
+    const boundsMaxX = padding - bounds.x * scale;
+    const desiredX = Math.min(boundsMaxX, Math.max(boundsMinX, x));
+    const targetMinX = padding - target.x * scale;
+    const targetMaxX = viewport.width - padding - (target.x + target.width) * scale;
+    x = Math.min(targetMaxX, Math.max(targetMinX, desiredX));
+  }
+
+  if (bounds.height * scale > availH + 0.5 && target.height * scale <= availH + 0.5) {
+    const boundsMinY = viewport.height - padding - (bounds.y + bounds.height) * scale;
+    const boundsMaxY = padding - bounds.y * scale;
+    const desiredY = Math.min(boundsMaxY, Math.max(boundsMinY, y));
+    const targetMinY = padding - target.y * scale;
+    const targetMaxY = viewport.height - padding - (target.y + target.height) * scale;
+    y = Math.min(targetMaxY, Math.max(targetMinY, desiredY));
+  }
+
+  return { x: cleanZero(x), y: cleanZero(y), scale };
+}
+
 /**
  * Fits the full diagram when it fits inside the viewport at `>= minScale`.
- * If the full diagram would overflow at `minScale`, falls back to framing
- * `focusRect` (e.g., root + initially expanded obra and its visible children)
- * so the important region stays completely in view at a legible scale.
+ * If the full diagram overflows at `minScale`, tries the ordered fallback
+ * `focusRect` candidate(s) (broadest to tightest — e.g. root + expanded obra,
+ * then the expanded obra branch alone, then the primary node) and picks the
+ * broadest region that fits at `>= minScale` so active nodes never get clipped
+ * offscreen on large trees or narrow viewports.
  */
 export function computeFocusOrFitTransform(
   fullRect: Rect,
-  focusRect: Rect | null,
+  focusRect: Rect | readonly (Rect | null)[] | null,
   viewport: ViewportSize,
   options: FitOptions = {},
 ): ViewportTransform {
@@ -151,17 +202,26 @@ export function computeFocusOrFitTransform(
     return fullFit;
   }
 
-  const availW = Math.max(1, viewport.width - padding * 2);
-  const availH = Math.max(1, viewport.height - padding * 2);
-  const fitsFully =
-    fullRect.width * fullFit.scale <= availW + 0.5 &&
-    fullRect.height * fullFit.scale <= availH + 0.5;
-
-  if (fitsFully) {
+  if (fitsInViewport(fullRect, fullFit.scale, viewport, padding)) {
     return fullFit;
   }
 
-  return computeFitTransform(focusRect, viewport, options);
+  const candidates = (Array.isArray(focusRect) ? focusRect : [focusRect]).filter(
+    (rect): rect is Rect => rect !== null,
+  );
+  if (candidates.length === 0) {
+    return fullFit;
+  }
+
+  for (const candidate of candidates) {
+    const candidateFit = computeFitTransform(candidate, viewport, options);
+    if (fitsInViewport(candidate, candidateFit.scale, viewport, padding)) {
+      return pullTransformWithinBounds(candidateFit, candidate, fullRect, viewport, padding);
+    }
+  }
+
+  const tightest = candidates[candidates.length - 1];
+  return computeFitTransform(tightest, viewport, options);
 }
 
 /**
