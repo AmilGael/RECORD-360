@@ -202,7 +202,16 @@ export function buildActivityDashboard(input: BuildDashboardInput): ActivityDash
 
   // Sort participants: total desc, then most recent desc, then name asc.
   const participants: ParticipantActivitySummary[] = [...participantAccum.values()]
-    .map(({ siteIds: _unused, ...rest }) => rest)
+    .map((p) => ({
+      actorId: p.actorId,
+      name: p.name,
+      role: p.role,
+      totalCount: p.totalCount,
+      unreadCount: p.unreadCount,
+      siteCount: p.siteCount,
+      byKind: p.byKind,
+      lastActivityAt: p.lastActivityAt,
+    }))
     .sort((a, b) => {
       if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
       const diff = b.lastActivityAt.getTime() - a.lastActivityAt.getTime();

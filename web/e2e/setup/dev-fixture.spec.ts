@@ -45,7 +45,7 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
 
   await setLang(page, "es");
   await loginAs(page, "admin");
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
 
   // Scoped to the page content: the sidebar also lists recent obras.
@@ -138,7 +138,7 @@ test("creates the E2E Obra Demo fixture @setup", async ({ page }, testInfo) => {
     created.push(`plano ${IMAGE_PLANO}`);
   }
 
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
   const equipoLink = page.getByRole("main").getByRole("link", { name: startsWith(EQUIPO_OBRA) });
   if ((await equipoLink.count()) === 0) {

@@ -95,7 +95,7 @@ test("no screen shows the browser's own file input", async ({ page }) => {
   await loginAs(page, "admin");
   const base = await obraPath(page);
 
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await page.waitForLoadState("networkidle");
   await page.getByText(dictionaries.es.dash.panelTitle, { exact: true }).click();
   await assertNoNativeFileInput(page, "obras");
