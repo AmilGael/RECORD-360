@@ -23,7 +23,7 @@ export const DUMMY_HASH = "$2b$10$xI6QJ7b1FbvByLZ7ekxkyeVYHI6u3kPX/TaTcShf5qa60n
  * were normalized may carry mixed case; accept one only when it is the single
  * case-insensitive match, so two rows differing by case never pick a winner.
  */
-async function findLoginUser(email: string): Promise<User | null> {
+export async function findLoginUser(email: string): Promise<User | null> {
   const exact = await prisma.user.findUnique({ where: { email } });
   if (exact) return exact;
   const legacy = await prisma.user.findMany({

@@ -162,6 +162,10 @@ function EsDateTimeField({ name, id, defaultValue = "", ariaLabel, className, re
     setText("");
     setLocal("");
   });
+  useEffect(() => {
+    if (!text && !local) return;
+    visibleRef.current?.setCustomValidity(validity(text, local, TIME_PLACEHOLDER, min, futureMessage));
+  }, [text, local, min, futureMessage]);
   return (
     <>
       <input type="hidden" name={name} value={local} />

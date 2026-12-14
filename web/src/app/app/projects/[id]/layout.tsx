@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { notFound, redirect } from "next/navigation";
+import { requireFreshSession } from "@/lib/auth/session";
 import { getDict } from "@/i18n/server";
 import { hasCompanyWideAccess } from "@/lib/authz/projects";
 import { coverModel } from "@/lib/project/cover";
@@ -19,7 +19,6 @@ import { PurgeProjectButton } from "@/components/purge-project-button";
 import { NewRegistroPicker } from "@/components/new-registro-picker";
 import { OverflowMenu } from "@/components/overflow-menu";
 import { Archive, QrCode, Upload } from "@/components/icons";
-import type { Role } from "@prisma/client";
 
 /**
  * Shared frame for everything under /app/projects/<id>: one compact strip (name,
@@ -35,8 +34,7 @@ export default async function ProjectLayout({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const session = await auth();
-  const sessionUser = session!.user as { id: string; companyId: string; role: Role };
+  const sessionUser = await requireFreshSession().catch(() => redirect("/login"));
   const isAdmin = hasCompanyWideAccess(sessionUser.role);
   const isOwner = sessionUser.role === "ADMIN"; // delete/recycle is ADMIN-only
   const { t } = await getDict();

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { Role } from "@prisma/client";
@@ -10,7 +11,12 @@ export type FreshSessionUser = {
   email: string;
 };
 
-export async function requireFreshSession(): Promise<FreshSessionUser> {
+/**
+ * Verifies the JWT session against the database (active user, unchanged role
+ * and company). Wrapped in React `cache()` so layouts and pages in the same
+ * request share one lookup.
+ */
+export const requireFreshSession = cache(async (): Promise<FreshSessionUser> => {
   const session = await auth();
   const tokenUser = session?.user as { id?: string; companyId?: string; role?: Role } | undefined;
   if (!tokenUser?.id || !tokenUser.companyId || !tokenUser.role) throw new Error("Unauthorized");
@@ -23,4 +29,4 @@ export async function requireFreshSession(): Promise<FreshSessionUser> {
   if (current.disabledAt) throw new Error("Forbidden");
   if (current.companyId !== tokenUser.companyId || current.role !== tokenUser.role) throw new Error("Forbidden");
   return current;
-}
+});

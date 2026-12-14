@@ -26,6 +26,7 @@ export type DocResult = { ok: true } | { ok: false; error: string };
 const DOCUMENT_KINDS: DocumentKind[] = ["PLANO", "DOCUMENTO", "LEVANTAMIENTO", "IDEA", "MINUTA", "PLANO_ACTUALIZADO"];
 const ATTACHMENT_TYPES: AttachmentType[] = ["IMAGE", "PDF", "VIDEO", "AUDIO"];
 const THUMB_MAX_BYTES = 2 * 1024 * 1024;
+const THUMB_HEADER_BYTES = 64 * 1024;
 
 function parseDocumentKind(raw: unknown): DocumentKind {
   const v = String(raw ?? "PLANO");
@@ -61,6 +62,53 @@ async function verifyStoredMagicBytes(key: string, expectedType: string): Promis
     return matchesMagicBytes(head, expectedType);
   } catch {
     return false;
+  }
+}
+
+type ThumbCheckResult =
+  | { ok: true }
+  | { ok: false; errorKey: "fileType" | "fileTooBig" | "imageDimensionsTooBig" };
+
+/**
+ * Validate a direct-to-storage thumbnail with the same byte-size and
+ * pixel-dimension limits enforced by `storeFallbackThumb`.
+ */
+async function verifyStoredThumbnail(key: string, expectedType: string): Promise<ThumbCheckResult> {
+  if (attachmentKindForType(expectedType) !== "IMAGE") return { ok: false, errorKey: "fileType" };
+  try {
+    let head: Buffer;
+    let totalSize: number | null = null;
+    if (typeof storage.stat === "function") {
+      const meta = await storage.stat(key);
+      if (!meta || meta.size <= 0) return { ok: false, errorKey: "fileType" };
+      if (meta.size > THUMB_MAX_BYTES) return { ok: false, errorKey: "fileTooBig" };
+      totalSize = meta.size;
+      head = await readStorageHead(storage, key, Math.min(meta.size, THUMB_HEADER_BYTES));
+    } else {
+      head = await readStorageHead(storage, key, THUMB_MAX_BYTES + 1);
+      if (head.length === 0) return { ok: false, errorKey: "fileType" };
+      if (head.length > THUMB_MAX_BYTES) return { ok: false, errorKey: "fileTooBig" };
+    }
+
+    if (!matchesMagicBytes(head, expectedType)) return { ok: false, errorKey: "fileType" };
+
+    let dims = parseImageDimensions(head, expectedType);
+    // JPEGs with large EXIF/ICC profiles may place the SOF marker past 64 KB.
+    if (!dims && expectedType === "image/jpeg" && totalSize != null && totalSize > THUMB_HEADER_BYTES) {
+      const full = await readStorageHead(storage, key, totalSize);
+      dims = parseImageDimensions(full, expectedType);
+    }
+    if (!dims) return { ok: false, errorKey: "fileType" };
+    if (
+      dims.width > MAX_IMAGE_DIMENSION ||
+      dims.height > MAX_IMAGE_DIMENSION ||
+      dims.width * dims.height > MAX_IMAGE_PIXELS
+    ) {
+      return { ok: false, errorKey: "imageDimensionsTooBig" };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, errorKey: "fileType" };
   }
 }
 
@@ -158,14 +206,16 @@ export async function registerDocument(_prev: DocResult | null, formData: FormDa
       return { ok: false, error: await userText("fileType") };
     }
 
-    // A miniature that fails its grant or magic-byte check is dropped, never
-    // the main file: the main object is already verified in the bucket. An
-    // unverified key is never recorded, so /api/media never serves it.
+    // A miniature that fails its grant, size, magic-byte, or dimension check
+    // is deleted and dropped — never the main file, which is already verified
+    // in the bucket. An unverified key is never recorded, so /api/media never
+    // serves it.
     const thumb = readThumbGrant(formData);
     let thumbKey: string | null = null;
     if (thumb && verifyImageThumbGrant(user.id, projectId, thumb)) {
       const thumbType = contentTypeForKey(thumb.key);
-      if (thumbType && (await verifyStoredMagicBytes(thumb.key, thumbType))) {
+      const check = thumbType ? await verifyStoredThumbnail(thumb.key, thumbType) : { ok: false as const, errorKey: "fileType" as const };
+      if (check.ok) {
         thumbKey = thumb.key;
       } else {
         await storage.remove(thumb.key).catch(() => {});
@@ -205,9 +255,10 @@ export async function setDocumentThumbnail(_prev: DocResult | null, formData: Fo
     if (grant) {
       if (!verifyImageThumbGrant(user.id, doc.projectId, grant)) return { ok: false, error: await userText("unauthorized") };
       const thumbType = contentTypeForKey(grant.key);
-      if (!thumbType || !(await verifyStoredMagicBytes(grant.key, thumbType))) {
+      const check = thumbType ? await verifyStoredThumbnail(grant.key, thumbType) : { ok: false as const, errorKey: "fileType" as const };
+      if (!check.ok) {
         await storage.remove(grant.key).catch(() => {});
-        return { ok: false, error: await userText("fileType") };
+        return { ok: false, error: await userText(check.errorKey) };
       }
       thumbKey = grant.key;
     } else {
@@ -215,10 +266,13 @@ export async function setDocumentThumbnail(_prev: DocResult | null, formData: Fo
     }
     if (!thumbKey) return { ok: false, error: await userText("invalidRequest") };
 
-    await prisma.document.updateMany({
+    const updated = await prisma.document.updateMany({
       where: { id: doc.id, thumbKey: null },
       data: { thumbKey },
     });
+    if (updated.count === 0) {
+      await storage.remove(thumbKey).catch(() => {});
+    }
     return { ok: true };
   } catch (e) {
     const { t } = await getDict();

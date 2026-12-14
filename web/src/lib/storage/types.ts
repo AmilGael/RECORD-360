@@ -3,6 +3,8 @@ export interface Storage {
   get(key: string): Promise<NodeJS.ReadableStream>;
   /** Read an inclusive byte range `[start, end]` from a stored object. */
   getRange?(key: string, start: number, end: number): Promise<Buffer>;
+  /** Return a stored object's byte size if available, or null when missing. */
+  stat?(key: string): Promise<{ size: number } | null>;
   /** Best-effort delete of a stored object (cleanup on rollback/rejection). */
   remove?(key: string): Promise<void>;
   /** Presign a browser PUT directly to the backing store, bypassing the server

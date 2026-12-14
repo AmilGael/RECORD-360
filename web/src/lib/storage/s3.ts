@@ -1,4 +1,4 @@
-import { S3Client, DeleteObjectCommand, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Readable } from "node:stream";
 import { randomUUID } from "node:crypto";
@@ -93,6 +93,16 @@ export class S3Storage implements Storage {
     if (!res.Body) throw new Error(`Object not found: ${safe}`);
     // In the Node runtime the S3 SDK returns the body as a Readable stream.
     return res.Body as Readable;
+  }
+
+  async stat(key: string): Promise<{ size: number } | null> {
+    const safe = key.split("/").pop() ?? key;
+    try {
+      const res = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: safe }));
+      return typeof res.ContentLength === "number" ? { size: res.ContentLength } : null;
+    } catch {
+      return null;
+    }
   }
 
   async getRange(key: string, start: number, end: number): Promise<Buffer> {
