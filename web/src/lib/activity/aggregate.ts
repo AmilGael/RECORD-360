@@ -1,5 +1,6 @@
 import { projectTabHref } from "@/lib/project/tabs";
 import { zonedDate } from "@/lib/time/zone";
+import { buildActivityTree } from "./tree";
 import {
   ACTIVITY_KINDS,
   DEFAULT_ACTIVITY_WINDOW,
@@ -237,6 +238,8 @@ export function buildActivityDashboard(input: BuildDashboardInput): ActivityDash
       return a.name.localeCompare(b.name);
     });
 
+  const tree = buildActivityTree(enriched, projects);
+
   // Apply timeline filters (projectId is validated against accessible projects;
   // an inaccessible projectId yields an empty list without leaking existence).
   let timeline = enriched;
@@ -269,6 +272,7 @@ export function buildActivityDashboard(input: BuildDashboardInput): ActivityDash
     summary,
     sites,
     participants,
+    tree,
     timeline,
     filteredTotal: timeline.length,
     accessibleProjects,

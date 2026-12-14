@@ -43,6 +43,48 @@ export type ActorInfo = {
   role: Role;
 };
 
+export type ActivityMovementLocation = {
+  segmentId: string | null;
+  segmentName: string | null;
+  partidaId: string | null;
+  partidaName: string | null;
+};
+
+export type ActivityMovementLinks = {
+  segmentIds: string[];
+  partidaIds: string[];
+  segments?: { id: string; name: string }[];
+  partidas?: {
+    id: string;
+    name: string;
+    segmentId: string | null;
+    segmentName: string | null;
+  }[];
+};
+
+export type ActivityTreeNodeKind =
+  | "obra"
+  | "bloque"
+  | "partida"
+  | "planos"
+  | "solicitudes"
+  | "sin-bloque"
+  | "quiet-group";
+
+export type ActivityTreeNode = {
+  id: string;
+  kind: ActivityTreeNodeKind;
+  name: string;
+  href: string;
+  projectId: string;
+  total: number;
+  unread: number;
+  lastAt: Date | null;
+  lastActorName: string | null;
+  children: ActivityTreeNode[];
+  hiddenChildren: number;
+};
+
 export type RawActivityMovement = {
   id: string;
   kind: ActivityKind;
@@ -59,6 +101,10 @@ export type RawActivityMovement = {
   subtitle?: string | null;
   /** Deep link inside /app. */
   href: string;
+  /** Structural location within the obra (bloque / partida). */
+  location?: ActivityMovementLocation;
+  /** Linked bloques / partidas for solicitudes (change requests & alerts). */
+  links?: ActivityMovementLinks;
   /** Structured metadata for badges/labels (never raw enum strings on screen). */
   meta?: {
     category?: RegistroCategory | null;
@@ -166,6 +212,7 @@ export type ActivityDashboardData = {
   summary: ActivitySummaryCounts;
   sites: SiteActivitySummary[];
   participants: ParticipantActivitySummary[];
+  tree: ActivityTreeNode[];
   timeline: ActivityMovement[];
   filteredTotal: number;
   accessibleProjects: { id: string; name: string }[];
