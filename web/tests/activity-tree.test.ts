@@ -257,6 +257,34 @@ describe("buildActivityTree", () => {
     expect(bloque.children[0].unread).toBe(1);
   });
 
+  it("bounds an obra with 300 active partidas to the default per-parent cap", () => {
+    const movements: ActivityMovement[] = Array.from({ length: 300 }, (_, i) =>
+      mv({
+        id: `reg:big:${i}`,
+        kind: "registro",
+        eventType: "registro.created",
+        projectId: "p-1",
+        occurredAt: new Date(NOW.getTime() - i * 1_000),
+        unread: i < 5,
+        href: `/app/partidas/pt-big-${i}`,
+        location: {
+          segmentId: "seg-big",
+          segmentName: "Bloque Torre",
+          partidaId: `pt-big-${i}`,
+          partidaName: `Partida ${i}`,
+        },
+      }),
+    );
+
+    const tree = buildActivityTree(movements, [PROJECTS[0]]);
+    const obra = tree[0];
+    const bloque = obra.children[0];
+    expect(obra.total).toBe(300);
+    expect(obra.unread).toBe(5);
+    expect(bloque.children).toHaveLength(12);
+    expect(bloque.hiddenChildren).toBe(288);
+  });
+
   it("defaultExpanded returns ids on the path to the deepest unread node only", () => {
     const movements: ActivityMovement[] = [
       // Unread deep inside Bloque X -> Partida A
