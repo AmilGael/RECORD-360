@@ -63,7 +63,7 @@ for (const lang of langs) {
       await setTheme(page, theme);
       await loginAs(page, "admin");
 
-      await page.goto("/app");
+      await page.goto("/app/obras");
       await follow(page, startsWith(OBRA));
       await follow(page, startsWith("Cocina"));
 
@@ -141,7 +141,7 @@ test("R-21 the filter disclosure is a 44px target on a wide touch screen", async
   await page.setViewportSize({ width: 900, height: 844 });
   await setLang(page, "es");
   await loginAs(page, "admin");
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   await follow(page, startsWith("Cocina"));
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), "coarse pointer").toBe(true);

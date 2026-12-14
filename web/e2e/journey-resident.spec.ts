@@ -106,7 +106,7 @@ test("resident: capture, offline sync, reminder, volver, notifications, planos",
   await assertNoHorizontalOverflow(page, "Actividad");
   await markAllRead(page);
 
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await page.waitForLoadState("networkidle");
   await follow(page, startsWith(OBRA));
   await expect(page.getByRole("heading", { level: 1, name: OBRA })).toBeVisible();

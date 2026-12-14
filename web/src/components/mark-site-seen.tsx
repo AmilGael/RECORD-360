@@ -15,6 +15,7 @@ export function MarkSiteSeen({ projectId }: { projectId: string }) {
 
   useEffect(() => {
     if (!projectId || recordedForRef.current === projectId) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
     recordedForRef.current = projectId;
     void recordSiteVisit(projectId).catch(() => {
       // Best-effort: never disrupt reading a site if the visit ping fails.

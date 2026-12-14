@@ -123,13 +123,16 @@ for (const lang of langs) {
       await check("home");
       await shot("home");
 
+      await page.goto("/app/obras");
+      await check("obras");
+
       await page.goto("/app/pending");
       await check("pending");
       await page.goto("/app/admin");
       await check("admin");
 
       // The demo fixture is required: a missing obra must fail, not skip.
-      await page.goto("/app");
+      await page.goto("/app/obras");
       await follow(page, startsWith(OBRA));
       await check("project");
       await shot("project");
@@ -188,6 +191,7 @@ for (const lang of langs) {
       await setLang(page, lang);
       await setTheme(page, theme);
       await loginAs(page, "admin");
+      await page.goto("/app/obras");
       // The demo obra has everyone assigned, which hides the form; this obra has no one.
       const href = await page.getByRole("main").getByRole("link", { name: startsWith(EQUIPO_OBRA) }).first().getAttribute("href");
       await page.goto(`${href}/equipo`);

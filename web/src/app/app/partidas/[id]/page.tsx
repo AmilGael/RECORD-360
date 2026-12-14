@@ -121,7 +121,7 @@ export default async function PartidaPage({
       <Breadcrumbs
         ariaLabel={t.breadcrumb.aria}
         items={[
-          { label: t.nav.sites, href: "/app" },
+          { label: t.nav.sites, href: "/app/obras" },
           { label: partida.project.name, href: `/app/projects/${partida.projectId}` },
           { label: partida.segment?.name ?? t.project.ungrouped, href: bloqueHref },
           { label: partida.name },

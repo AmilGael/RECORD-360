@@ -198,6 +198,7 @@ export async function deleteSegment(formData: FormData) {
     ...messageFields("delete.segment", { name: segment.name, actor: actor?.name ?? null }),
   })));
   revalidatePath(`/app/projects/${segment.projectId}`);
+  revalidatePath("/app");
 }
 
 // Soft delete: archive an obra. Its partidas and immutable registros are
@@ -288,7 +289,7 @@ export async function purgeProject(formData: FormData) {
     type: "delete.permanent",
     ...messageFields("delete.project", { name: project.name, actor: actor?.name ?? null }),
   })));
-  redirect("/app");
+  redirect("/app/obras");
 }
 
 export async function createUser(formData: FormData) {

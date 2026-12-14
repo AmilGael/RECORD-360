@@ -272,7 +272,7 @@ describe("recordSiteVisit server action & prefetch safety", () => {
     expect(revalidatePathMock).not.toHaveBeenCalled();
   });
 
-  it("scopes RESIDENT visits via projectAccessWhere and revalidates /app on success", async () => {
+  it("scopes RESIDENT visits via projectAccessWhere without wiping the client prefetch cache", async () => {
     requireFreshSessionMock.mockResolvedValue({
       id: "u-res",
       companyId: "co-1",
@@ -292,7 +292,7 @@ describe("recordSiteVisit server action & prefetch safety", () => {
       select: { id: true },
     });
     expect(prismaMock.projectSeen.upsert).toHaveBeenCalledTimes(1);
-    expect(revalidatePathMock).toHaveBeenCalledWith("/app", "page");
+    expect(revalidatePathMock).not.toHaveBeenCalled();
   });
 
   it("never calls touchProjectSeen during server render of project or partida layouts", () => {

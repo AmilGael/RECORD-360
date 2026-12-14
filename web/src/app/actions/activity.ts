@@ -26,14 +26,16 @@ export async function recordSiteVisit(projectId: string): Promise<boolean> {
   const user = await requireFreshSession();
   const id = typeof projectId === "string" ? projectId.trim() : "";
   if (!id) return false;
-  const updated = await touchProjectSeen(
+  // Do NOT call revalidatePath here: this runs from a client mount effect on
+  // project/partida pages. Calling revalidatePath inside a Server Action
+  // instructs Next.js 15 to purge the entire client Router Cache and re-prefetch
+  // sidebar links, which fails with console errors when a field user goes
+  // offline immediately after opening a partida. /app is a dynamic route
+  // (staleTimes.dynamic = 0) so returning to /app always reads fresh data.
+  return touchProjectSeen(
     { id: user.id, companyId: user.companyId, role: user.role },
     id,
   );
-  if (updated) {
-    revalidatePath("/app", "page");
-  }
-  return updated;
 }
 
 /** Mark one accessible site as seen up to now (form-driven). */

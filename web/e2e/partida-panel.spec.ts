@@ -22,7 +22,7 @@ async function prepare(page: Page, lang: Lang, theme: Theme = "dark") {
 }
 
 async function openBloque(page: Page, t: T) {
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await page.waitForLoadState("networkidle");
   const obra = page.getByRole("link", { name: startsWith(OBRA) }).first();
   await expect(obra).toBeVisible();

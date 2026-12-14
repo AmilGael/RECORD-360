@@ -33,7 +33,7 @@ export function BloqueCards({ projectId, bloques, ungroupedCount, canEdit, isOwn
   // A viewer cannot create one: send them to the loose partidas, or back out.
   const viewerAction = ungroupedCount > 0
     ? { href: `/app/projects/${projectId}?block=${UNGROUPED_FILTER}`, label: t.emptyBlocksView }
-    : { href: "/app", label: t.emptyBlocksOther };
+    : { href: "/app/obras", label: t.emptyBlocksOther };
   return (
     <section className="mt-4">
       <div className="kicker mb-2.5">{t.bloquesTitle}</div>

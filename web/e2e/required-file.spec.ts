@@ -21,7 +21,7 @@ for (const lang of ["es", "en"] as const) {
       await expect(seal.getByRole("button", { name: t.admin.chooseFile })).toBeFocused();
       await page.screenshot({ path: `e2e/artifacts/required-file/seal-${lang}-${theme}-${info.project.name}.png` });
 
-      await page.goto("/app");
+      await page.goto("/app/obras");
       await follow(page, startsWith(OBRA));
       await page.goto(`${new URL(page.url()).pathname}/planos`);
       await page.waitForLoadState("networkidle");

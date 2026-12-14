@@ -69,7 +69,7 @@ export default async function ProjectLayout({
       <Breadcrumbs
         ariaLabel={t.breadcrumb.aria}
         items={[
-          { label: t.nav.sites, href: "/app" },
+          { label: t.nav.sites, href: "/app/obras" },
           { label: project.name },
         ]}
       />
