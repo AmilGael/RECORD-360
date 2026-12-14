@@ -341,7 +341,7 @@ export function PartidaPanelView({
               max={99}
               step={1}
               defaultValue={Math.min(progressPct, 99)}
-              key={`progress-${shell.id}`}
+              key={`progress-${shell.id}-${Math.min(progressPct, 99)}`}
               className="input"
             />
             <button type="submit" className="btn btn-ghost" disabled={busy}>{t.save}</button>
