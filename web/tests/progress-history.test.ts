@@ -20,7 +20,7 @@ import {
   valueAt,
   type PartidaClock,
 } from "@/lib/progress/history";
-import { displayProgressEntry, progressEntryText } from "@/lib/progress/text";
+import { displayProgressEntry, parseProgressEntry, progressEntryText } from "@/lib/progress/text";
 import { assertLocalDatabase } from "../e2e/setup/carga-load";
 
 const authMock = vi.hoisted(() => vi.fn());
@@ -150,6 +150,12 @@ describe("feed language", () => {
     expect(displayProgressEntry(`${stored} extra`, null, 60, dictionaries.en.record.progressEntry)).toBe(`${stored} extra`);
     expect(displayProgressEntry(stored, "NOTA", 60, dictionaries.en.record.progressEntry)).toBe(stored);
     expect(displayProgressEntry(stored, null, null, dictionaries.en.record.progressEntry)).toBe(stored);
+    const legacy = "Avance actualizado: 100% → 60%";
+    const over = "Avance actualizado: 101% → 60%";
+    expect(parseProgressEntry(legacy)).toEqual({ from: 100, to: 60 });
+    expect(displayProgressEntry(legacy, null, 60, dictionaries.en.record.progressEntry)).toBe("Progress updated: 100% → 60%");
+    expect(parseProgressEntry(over)).toBeNull();
+    expect(displayProgressEntry(over, null, 60, dictionaries.en.record.progressEntry)).toBe(over);
   });
 });
 
@@ -281,6 +287,30 @@ describe("history through conclude and reopen", () => {
 });
 
 describe("bloque and obra averages", () => {
+  it("keeps 100 as the from-number when a legacy open partida leaves 100", async () => {
+    const legacyProjectId = (await prisma.project.create({
+      data: { companyId, name: `Legacy ${Date.now()}`, registrationCode: generateRegistrationCode() },
+    })).id;
+    try {
+      const segment = await prisma.segment.create({ data: { projectId: legacyProjectId, name: "Legacy 100" } });
+      const starter = await prisma.partida.create({ data: { projectId: legacyProjectId, segmentId: segment.id, name: "Starter", progressPct: 0 } });
+      const legacy = await prisma.partida.create({ data: { projectId: legacyProjectId, segmentId: segment.id, name: "Legacy", progressPct: 100 } });
+      const day1 = new Date("2026-02-02T16:00:00.000Z");
+      const day3 = new Date("2026-02-04T16:00:00.000Z");
+      await at(day1.getTime(), () => commitPartidaProgress(starter.id, adminId, 10));
+      await at(day3.getTime(), () => commitPartidaProgress(legacy.id, adminId, 60));
+      const pace = await getProjectPace(viewer(), legacyProjectId, { now: new Date("2026-02-04T20:00:00.000Z"), zone: ZONE });
+      const series = pace?.segments.find((row) => row.segmentId === segment.id);
+      expect(series?.days.find((point) => point.day === "2026-02-03")?.pct).toBe(55);
+      expect(series?.days.find((point) => point.day === "2026-02-04")?.pct).toBe(35);
+    } finally {
+      await prisma.registro.deleteMany({ where: { partida: { projectId: legacyProjectId } } });
+      await prisma.partida.deleteMany({ where: { projectId: legacyProjectId } });
+      await prisma.segment.deleteMany({ where: { projectId: legacyProjectId } });
+      await prisma.project.delete({ where: { id: legacyProjectId } }).catch(() => undefined);
+    }
+  });
+
   it("includes the two partidas that never changed", async () => {
     const segment = await prisma.segment.create({ data: { projectId, name: "Tres" } });
     const changed = await prisma.partida.create({ data: { projectId, segmentId: segment.id, name: "Changed", progressPct: 0 } });

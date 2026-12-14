@@ -340,10 +340,10 @@ One entry per quest PR. Audience: Gamaliel and the next AI agent working in this
   - The chart is HTML labels plus one SVG path, in `details.analitica-data`, not `section.analitica-chart-card`.
 - **Migrations:** none.
 - **Rules for future work:**
-  - Do not translate the stored sentence. Localize only `/^Avance actualizado: (\d{1,2})% → (\d{1,2})%$/` when category is null and progressPct is set.
+  - Do not translate the stored sentence. Localize only `/^Avance actualizado: (\d{1,3})% → (\d{1,3})%$/` when category is null and progressPct is set. A number above 100 stays stored.
   - Do not edit the ledger files for this. The append writes the same percent again and caps an open partida at 99.
   - A registro progressPct of 100 is not Concluir. 100 comes from the conclude audit, or from `completedAt` when no audit covers it.
-- **How to verify:** lint, `tsc --noEmit`, `npm test` (1376), `npm run build`. A 300-partida pace query on localhost took 45 ms and the rows were deleted. `E2E_PROD=1 npx playwright test e2e/progress-history.spec.ts --workers=1`: 2 passed (phone and desktop, es and en, night and day). Screenshots in `web/e2e/artifacts/q7b/`. "Pruebas automáticas" was left at 8%.
+- **How to verify:** lint, `tsc --noEmit`, `npm test` (1379), `npm run build`. A 300-partida pace query on localhost took 45 ms and the rows were deleted. `E2E_PROD=1 npx playwright test e2e/progress-history.spec.ts --workers=1`: 2 passed (phone and desktop, es and en, night and day). Screenshots in `web/e2e/artifacts/q7b/`. "Pruebas automáticas" was left at 12%.
 - **Known limits:**
   - PDF and obra search still print the stored Spanish sentence.
   - A single day of history draws the line and says there is no pace yet, because the daily series needs two days. The partida's own pace still appears under Ritmo when two entries exist.

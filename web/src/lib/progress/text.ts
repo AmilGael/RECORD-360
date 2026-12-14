@@ -2,10 +2,10 @@
 // read time; the stored bytes stay the evidence, so the pattern has to match
 // exactly or the viewer sees the stored text.
 
-export const PROGRESS_ENTRY_RE = /^Avance actualizado: (\d{1,2})% → (\d{1,2})%$/;
+export const PROGRESS_ENTRY_RE = /^Avance actualizado: (\d{1,3})% → (\d{1,3})%$/;
 
 /** Postgres twin of PROGRESS_ENTRY_RE. The arrow is the same character. */
-export const PROGRESS_ENTRY_SQL = "^Avance actualizado: [0-9]{1,2}% → [0-9]{1,2}%$";
+export const PROGRESS_ENTRY_SQL = "^Avance actualizado: [0-9]{1,3}% → [0-9]{1,3}%$";
 
 export function progressEntryText(from: number, to: number): string {
   return `Avance actualizado: ${from}% → ${to}%`;
@@ -15,7 +15,10 @@ export function parseProgressEntry(text: string | null | undefined): { from: num
   if (!text) return null;
   const match = PROGRESS_ENTRY_RE.exec(text);
   if (!match) return null;
-  return { from: Number(match[1]), to: Number(match[2]) };
+  const from = Number(match[1]);
+  const to = Number(match[2]);
+  if (from > 100 || to > 100) return null;
+  return { from, to };
 }
 
 /**
