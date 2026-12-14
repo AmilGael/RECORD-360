@@ -48,6 +48,22 @@ describe("requireFreshSession", () => {
     expect(user.role).toBe("MANAGER");
   });
 
+  it("treats a token without sessionVersion as version 0", async () => {
+    asToken();
+    expect((await requireFreshSession()).id).toBe(userId);
+  });
+
+  it("rejects a token whose sessionVersion is behind the stored one, and accepts the current one", async () => {
+    await prisma.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } });
+    asToken();
+    await expect(requireFreshSession()).rejects.toThrow(/Forbidden/i);
+    authMock.mockResolvedValue({ user: { id: userId, companyId, role: "MANAGER", sessionVersion: 0 } });
+    await expect(requireFreshSession()).rejects.toThrow(/Forbidden/i);
+    authMock.mockResolvedValue({ user: { id: userId, companyId, role: "MANAGER", sessionVersion: 1 } });
+    expect((await requireFreshSession()).id).toBe(userId);
+    await prisma.user.update({ where: { id: userId }, data: { sessionVersion: 0 } });
+  });
+
   it("rejects a demoted token when the stored role no longer matches", async () => {
     asToken();
     await prisma.user.update({ where: { id: userId }, data: { role: "RESIDENT" } });

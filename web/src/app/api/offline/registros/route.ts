@@ -7,6 +7,7 @@ import { storage } from "@/lib/storage";
 import { revalidatePath } from "next/cache";
 import { projectAccessWhere } from "@/lib/authz/projects";
 import { requireFreshSession } from "@/lib/auth/session";
+import { isCrossOriginRequest } from "@/lib/request-origin";
 import { UserError, type ServerErrorKey } from "@/lib/errors/user-error";
 import type { SyncErrorCode } from "@/lib/offline/types";
 
@@ -32,6 +33,7 @@ function rejected(code: SyncErrorCode, status: number) {
 }
 
 export async function POST(request: Request) {
+  if (isCrossOriginRequest(request)) return rejected("generic", 403);
   try {
     const user = await requireFreshSession();
     const form = await request.formData().catch(() => null);

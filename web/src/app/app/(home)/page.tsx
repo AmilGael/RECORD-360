@@ -1,4 +1,5 @@
-import { auth } from "@/auth";
+import { redirect } from "next/navigation";
+import { requireFreshSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { getDict } from "@/i18n/server";
@@ -22,15 +23,13 @@ import { foldForSearch } from "@/lib/text/fold";
 import { hasCompanyWideAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { openReminderWhere, openRequestWhere, overduePartidaWhere } from "@/lib/work/action-rules";
 import { obraRisk, stalePartidaCount, type ObraRisk } from "@/lib/work/obra-risk";
-import type { Role } from "@prisma/client";
 
 export default async function Dashboard({
   searchParams,
 }: {
   searchParams: Promise<{ view?: string; sort?: string; dir?: string }>;
 }) {
-  const session = await auth();
-  const u = session!.user as { id: string; companyId: string; role: Role };
+  const u = await requireFreshSession().catch(() => redirect("/login"));
   const isAdmin = hasCompanyWideAccess(u.role);
   const isOwner = u.role === "ADMIN";
   const { lang, t } = await getDict();
