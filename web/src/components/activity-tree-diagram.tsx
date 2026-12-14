@@ -10,6 +10,8 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
 } from "react";
 import type { Dict } from "@/i18n/dictionaries";
 import {
@@ -22,8 +24,30 @@ import {
   Folder,
   Layers,
   ListIcon,
+  Maximize,
+  ZoomIn,
+  ZoomOut,
 } from "@/components/icons";
 import { localizedNodeName } from "@/components/activity-tree";
+import {
+  clampTransform,
+  computeBoundingRect,
+  computeFitTransform,
+  computeFocusOrFitTransform,
+  computePinchTransform,
+  DEFAULT_ZOOM_STEP,
+  DRAG_THRESHOLD_PX,
+  ensureRectVisible,
+  hasExceededDragThreshold,
+  MAX_FIT_SCALE,
+  MAX_ZOOM,
+  MIN_FIT_SCALE,
+  MIN_ZOOM,
+  zoomAroundPoint,
+  type Point,
+  type Rect,
+  type ViewportTransform,
+} from "@/lib/activity/diagram-viewport";
 import { findNodePath } from "@/lib/activity/tree";
 import {
   initialDiagramExpanded,
@@ -36,22 +60,24 @@ import type { ActivityTreeNode, ActivityTreeNodeKind } from "@/lib/activity/type
 
 export const DIAGRAM_ROOT_ID = "root";
 
-const STAGE_PAD_X = 28;
-const STAGE_PAD_Y = 24;
+const STAGE_PAD_X = 18;
+const STAGE_PAD_Y = 20;
+const FIT_PADDING = 24;
+const FOCUS_PADDING = 28;
 
 const DESKTOP_LAYOUT: LayoutTreeOptions = {
-  nodeWidth: 188,
-  nodeHeight: 72,
-  hGap: 20,
-  vGap: 50,
+  nodeWidth: 192,
+  nodeHeight: 88,
+  hGap: 10,
+  vGap: 58,
   orientation: "top-down",
 };
 
 const PHONE_LAYOUT: LayoutTreeOptions = {
-  nodeWidth: 172,
-  nodeHeight: 66,
-  hGap: 42,
-  vGap: 14,
+  nodeWidth: 184,
+  nodeHeight: 88,
+  hGap: 32,
+  vGap: 10,
   orientation: "left-right",
 };
 
@@ -69,6 +95,17 @@ type DiagramNodeMeta = {
   isExpanded: boolean;
   parentId: string | null;
   visibleChildIds: string[];
+};
+
+type PointerSession = {
+  pointers: Map<number, Point>;
+  dragPointerId: number | null;
+  dragStartClient: Point | null;
+  dragStartTransform: ViewportTransform | null;
+  isDragging: boolean;
+  pinchStartPoints: [Point, Point] | null;
+  pinchStartTransform: ViewportTransform | null;
+  isPinching: boolean;
 };
 
 function subscribePhoneMedia(callback: () => void): () => void {
@@ -168,11 +205,26 @@ export function ActivityTreeDiagram({
     initialDiagramExpanded(tree, selectedNodeId),
   );
   const [focusedId, setFocusedId] = useState<string>(selectedNodeId ?? DIAGRAM_ROOT_ID);
+  const [transform, setTransform] = useState<ViewportTransform>({ x: 0, y: 0, scale: 1 });
+  const [animateTransform, setAnimateTransform] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const prevSelectedRef = useRef<string | null>(selectedNodeId);
-  const hasMountedRef = useRef(false);
+  const transformRef = useRef<ViewportTransform>(transform);
+  const hasInitializedViewportRef = useRef(false);
+  const suppressNextClickRef = useRef(false);
+  const pointerSessionRef = useRef<PointerSession>({
+    pointers: new Map(),
+    dragPointerId: null,
+    dragStartClient: null,
+    dragStartTransform: null,
+    isDragging: false,
+    pinchStartPoints: null,
+    pinchStartTransform: null,
+    isPinching: false,
+  });
 
   const selectedPath = useMemo(
     () => (selectedNodeId ? findNodePath(tree, selectedNodeId) : null),
@@ -327,7 +379,8 @@ export function ActivityTreeDiagram({
   const stageWidth = layout.width + STAGE_PAD_X * 2;
   const stageHeight = layout.height + STAGE_PAD_Y * 2;
 
-  const activeNodeId = selectedNodeId && posById.has(selectedNodeId) ? selectedNodeId : DIAGRAM_ROOT_ID;
+  const activeNodeId =
+    selectedNodeId && posById.has(selectedNodeId) ? selectedNodeId : DIAGRAM_ROOT_ID;
 
   const effectiveFocusedId = useMemo(() => {
     if (posById.has(focusedId)) return focusedId;
@@ -335,33 +388,364 @@ export function ActivityTreeDiagram({
     return DIAGRAM_ROOT_ID;
   }, [focusedId, activeNodeId, posById]);
 
-  const scrollToNode = useCallback(
-    (nodeId: string, smooth: boolean) => {
-      const canvas = canvasRef.current;
-      const pos = posById.get(nodeId);
-      if (!canvas || !pos) return;
-
-      const nodeCenterX = pos.x + STAGE_PAD_X + layoutOpts.nodeWidth / 2;
-      const nodeCenterY = pos.y + STAGE_PAD_Y + layoutOpts.nodeHeight / 2;
-
-      const targetLeft = Math.max(0, nodeCenterX - canvas.clientWidth / 2);
-      const targetTop = Math.max(0, nodeCenterY - canvas.clientHeight / 2);
-      const behavior: ScrollBehavior = smooth && !prefersReducedMotion() ? "smooth" : "auto";
-
-      canvas.scrollTo({ left: targetLeft, top: targetTop, behavior });
+  const getNodeRect = useCallback(
+    (id: string): Rect | null => {
+      const pos = posById.get(id);
+      if (!pos) return null;
+      return {
+        x: pos.x + STAGE_PAD_X,
+        y: pos.y + STAGE_PAD_Y,
+        width: layoutOpts.nodeWidth,
+        height: layoutOpts.nodeHeight,
+      };
     },
     [posById, layoutOpts.nodeWidth, layoutOpts.nodeHeight],
   );
 
-  // Auto-center on the active node whenever selection, expansion, or layout changes.
+  const applyTransform = useCallback(
+    (next: ViewportTransform, animated: boolean) => {
+      const canvas = canvasRef.current;
+      const viewport = canvas
+        ? { width: canvas.clientWidth, height: canvas.clientHeight }
+        : { width: 0, height: 0 };
+      const clamped = clampTransform(next, viewport, {
+        width: stageWidth,
+        height: stageHeight,
+      });
+      transformRef.current = clamped;
+      setAnimateTransform(animated && !prefersReducedMotion());
+      setTransform(clamped);
+    },
+    [stageWidth, stageHeight],
+  );
+
+  const getFocusRect = useCallback(
+    (targetId: string): Rect | null => {
+      const ids = new Set<string>();
+      if (targetId === DIAGRAM_ROOT_ID) {
+        ids.add(DIAGRAM_ROOT_ID);
+        let addedExpanded = false;
+        for (const expandedId of expandedIds) {
+          if (!posById.has(expandedId)) continue;
+          addedExpanded = true;
+          ids.add(expandedId);
+          const meta = metaById.get(expandedId);
+          if (meta) {
+            for (const childId of meta.visibleChildIds) {
+              if (posById.has(childId)) ids.add(childId);
+            }
+          }
+        }
+        if (!addedExpanded) {
+          const rootMeta = metaById.get(DIAGRAM_ROOT_ID);
+          if (rootMeta) {
+            for (const childId of rootMeta.visibleChildIds) {
+              if (posById.has(childId)) ids.add(childId);
+            }
+          }
+        }
+      } else {
+        ids.add(targetId);
+        const meta = metaById.get(targetId);
+        if (meta) {
+          for (const childId of meta.visibleChildIds) {
+            if (posById.has(childId)) ids.add(childId);
+          }
+        }
+      }
+
+      const rects: Rect[] = [];
+      for (const id of ids) {
+        const rect = getNodeRect(id);
+        if (rect) rects.push(rect);
+      }
+      return computeBoundingRect(rects);
+    },
+    [expandedIds, posById, metaById, getNodeRect],
+  );
+
+  const fitAll = useCallback(
+    (animated: boolean) => {
+      const canvas = canvasRef.current;
+      if (!canvas || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) return;
+      const viewport = { width: canvas.clientWidth, height: canvas.clientHeight };
+      const fullRect: Rect = { x: 0, y: 0, width: stageWidth, height: stageHeight };
+      const next = computeFitTransform(fullRect, viewport, {
+        padding: FIT_PADDING,
+        minScale: MIN_ZOOM,
+        maxScale: MAX_FIT_SCALE,
+      });
+      applyTransform(next, animated);
+    },
+    [stageWidth, stageHeight, applyTransform],
+  );
+
+  const centerOnSelection = useCallback(
+    (animated: boolean) => {
+      const canvas = canvasRef.current;
+      if (!canvas || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) return;
+      const viewport = { width: canvas.clientWidth, height: canvas.clientHeight };
+      const fullRect: Rect = { x: 0, y: 0, width: stageWidth, height: stageHeight };
+
+      // When quiet-group was explicitly expanded, frame it and its revealed obras.
+      const framingId =
+        expandedIds.has("quiet") && posById.has("quiet") ? "quiet" : activeNodeId;
+
+      if (framingId === DIAGRAM_ROOT_ID) {
+        const focusRect = getFocusRect(DIAGRAM_ROOT_ID);
+        const next = computeFocusOrFitTransform(fullRect, focusRect, viewport, {
+          padding: FIT_PADDING,
+          minScale: MIN_FIT_SCALE,
+          maxScale: MAX_FIT_SCALE,
+        });
+        applyTransform(next, animated);
+        return;
+      }
+
+      const focusRect = getFocusRect(framingId) ?? fullRect;
+      const next = computeFitTransform(focusRect, viewport, {
+        padding: FOCUS_PADDING,
+        minScale: MIN_FIT_SCALE,
+        maxScale: MAX_FIT_SCALE,
+      });
+      applyTransform(next, animated);
+    },
+    [stageWidth, stageHeight, expandedIds, posById, activeNodeId, getFocusRect, applyTransform],
+  );
+
+  const ensureNodeVisible = useCallback(
+    (nodeId: string, animated: boolean) => {
+      const canvas = canvasRef.current;
+      const rect = getNodeRect(nodeId);
+      if (!canvas || !rect || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) return;
+      const viewport = { width: canvas.clientWidth, height: canvas.clientHeight };
+      const next = ensureRectVisible(transformRef.current, rect, viewport, FOCUS_PADDING);
+      applyTransform(next, animated);
+    },
+    [getNodeRect, applyTransform],
+  );
+
+  const handleZoomStep = useCallback(
+    (factor: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) return;
+      const anchor = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
+      const current = transformRef.current;
+      const next = zoomAroundPoint(current, current.scale * factor, anchor);
+      applyTransform(next, true);
+    },
+    [applyTransform],
+  );
+
+  // Auto-frame on initial mount and whenever selection, expansion, filter, or orientation changes.
   useEffect(() => {
-    const smooth = hasMountedRef.current;
-    hasMountedRef.current = true;
     const raf = requestAnimationFrame(() => {
-      scrollToNode(activeNodeId, smooth);
+      const canvas = canvasRef.current;
+      if (!canvas || canvas.clientWidth <= 0 || canvas.clientHeight <= 0) return;
+      const animated = hasInitializedViewportRef.current;
+      hasInitializedViewportRef.current = true;
+      centerOnSelection(animated);
     });
     return () => cancelAnimationFrame(raf);
-  }, [activeNodeId, expandedIds, layoutOpts.orientation, scrollToNode]);
+  }, [activeNodeId, expandedIds, onlyUnread, layoutOpts.orientation, centerOnSelection]);
+
+  // Keep viewport initialized and clamped across canvas resizes (e.g. sidebar toggle / window resize).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(() => {
+      if (canvas.clientWidth <= 0 || canvas.clientHeight <= 0) return;
+      if (!hasInitializedViewportRef.current) {
+        hasInitializedViewportRef.current = true;
+        centerOnSelection(false);
+      } else {
+        applyTransform(transformRef.current, false);
+      }
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [centerOnSelection, applyTransform]);
+
+  // Native non-passive wheel listener: Ctrl+wheel / trackpad pinch zooms around pointer;
+  // plain wheel without Ctrl leaves page scroll completely untouched.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const anchor: Point = {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      };
+      const rawDelta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+      const clampedDelta = Math.max(-120, Math.min(120, rawDelta));
+      const factor = Math.exp(-clampedDelta * 0.0025);
+      const current = transformRef.current;
+      const next = zoomAroundPoint(current, current.scale * factor, anchor);
+      applyTransform(next, false);
+    };
+
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onWheel);
+  }, [applyTransform]);
+
+  const toCanvasPoint = useCallback((clientPoint: Point): Point => {
+    const canvas = canvasRef.current;
+    if (!canvas) return clientPoint;
+    const rect = canvas.getBoundingClientRect();
+    return { x: clientPoint.x - rect.left, y: clientPoint.y - rect.top };
+  }, []);
+
+  const handlePointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("a, button")) return;
+
+      const session = pointerSessionRef.current;
+      const clientPoint: Point = { x: event.clientX, y: event.clientY };
+      session.pointers.set(event.pointerId, clientPoint);
+
+      if (session.pointers.size === 1) {
+        session.dragPointerId = event.pointerId;
+        session.dragStartClient = clientPoint;
+        session.dragStartTransform = transformRef.current;
+        session.isDragging = false;
+        session.isPinching = false;
+        session.pinchStartPoints = null;
+        session.pinchStartTransform = null;
+      } else if (session.pointers.size === 2) {
+        const pts = [...session.pointers.values()];
+        session.isPinching = true;
+        session.isDragging = false;
+        session.dragPointerId = null;
+        session.dragStartClient = null;
+        session.dragStartTransform = null;
+        session.pinchStartPoints = [toCanvasPoint(pts[0]), toCanvasPoint(pts[1])];
+        session.pinchStartTransform = transformRef.current;
+        suppressNextClickRef.current = true;
+        setIsDragging(true);
+      }
+    },
+    [toCanvasPoint],
+  );
+
+  const handlePointerMove = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const session = pointerSessionRef.current;
+      if (!session.pointers.has(event.pointerId)) return;
+
+      const clientPoint: Point = { x: event.clientX, y: event.clientY };
+      session.pointers.set(event.pointerId, clientPoint);
+
+      if (
+        session.isPinching &&
+        session.pinchStartPoints &&
+        session.pinchStartTransform &&
+        session.pointers.size >= 2
+      ) {
+        const pts = [...session.pointers.values()];
+        const currentCanvasPts: [Point, Point] = [toCanvasPoint(pts[0]), toCanvasPoint(pts[1])];
+        const next = computePinchTransform(
+          session.pinchStartTransform,
+          session.pinchStartPoints,
+          currentCanvasPts,
+        );
+        applyTransform(next, false);
+        return;
+      }
+
+      if (
+        session.dragPointerId === event.pointerId &&
+        session.dragStartClient &&
+        session.dragStartTransform
+      ) {
+        if (!session.isDragging) {
+          if (!hasExceededDragThreshold(session.dragStartClient, clientPoint, DRAG_THRESHOLD_PX)) {
+            return;
+          }
+          session.isDragging = true;
+          suppressNextClickRef.current = true;
+          setIsDragging(true);
+          try {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          } catch {
+            // Synthetic or detached pointers may not support capture.
+          }
+        }
+
+        const dx = clientPoint.x - session.dragStartClient.x;
+        const dy = clientPoint.y - session.dragStartClient.y;
+        applyTransform(
+          {
+            x: session.dragStartTransform.x + dx,
+            y: session.dragStartTransform.y + dy,
+            scale: session.dragStartTransform.scale,
+          },
+          false,
+        );
+      }
+    },
+    [applyTransform, toCanvasPoint],
+  );
+
+  const finishPointer = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    const session = pointerSessionRef.current;
+    if (!session.pointers.has(event.pointerId)) return;
+
+    session.pointers.delete(event.pointerId);
+
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Ignore release errors for uncaptured pointers.
+    }
+
+    if (session.isPinching && session.pointers.size === 1) {
+      const [remainingId, remainingPt] = [...session.pointers.entries()][0];
+      session.isPinching = false;
+      session.pinchStartPoints = null;
+      session.pinchStartTransform = null;
+      session.dragPointerId = remainingId;
+      session.dragStartClient = remainingPt;
+      session.dragStartTransform = transformRef.current;
+      session.isDragging = true;
+      return;
+    }
+
+    if (session.pointers.size === 0) {
+      const wasGesture = session.isDragging || session.isPinching;
+      session.dragPointerId = null;
+      session.dragStartClient = null;
+      session.dragStartTransform = null;
+      session.isDragging = false;
+      session.isPinching = false;
+      session.pinchStartPoints = null;
+      session.pinchStartTransform = null;
+
+      if (wasGesture) {
+        setIsDragging(false);
+        requestAnimationFrame(() => {
+          suppressNextClickRef.current = false;
+        });
+      }
+    }
+  }, []);
+
+  const handleCanvasClickCapture = useCallback((event: MouseEvent<HTMLDivElement>) => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  }, []);
 
   const focusNode = useCallback(
     (id: string) => {
@@ -369,10 +753,10 @@ export function ActivityTreeDiagram({
       requestAnimationFrame(() => {
         const el = nodeRefs.current.get(id);
         el?.focus({ preventScroll: true });
-        scrollToNode(id, true);
+        ensureNodeVisible(id, true);
       });
     },
-    [scrollToNode],
+    [ensureNodeVisible],
   );
 
   const handleActivateNode = useCallback(
@@ -421,8 +805,11 @@ export function ActivityTreeDiagram({
     setExpandedIds(nextExpanded);
     prevSelectedRef.current = nextLeaf.id;
     onSelectNode(nextLeaf.id);
-    focusNode(nextLeaf.id);
-  }, [unreadLeaves, selectedNodeId, tree, expandedIds, onSelectNode, focusNode]);
+    setFocusedId(nextLeaf.id);
+    requestAnimationFrame(() => {
+      nodeRefs.current.get(nextLeaf.id)?.focus({ preventScroll: true });
+    });
+  }, [unreadLeaves, selectedNodeId, tree, expandedIds, onSelectNode]);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>, id: string) => {
@@ -514,6 +901,8 @@ export function ActivityTreeDiagram({
     return { inactiveEdges: inactive, activeEdges: active };
   }, [layout.edges, posById, layoutOpts, bloodlineIds]);
 
+  const zoomPercent = Math.round(transform.scale * 100);
+
   return (
     <section className="activity-diagram-panel" aria-label={t.diagramLabel}>
       <div className="activity-tree-toolbar activity-diagram-toolbar">
@@ -541,10 +930,49 @@ export function ActivityTreeDiagram({
         </div>
 
         <div className="activity-tree-toolbar-right">
+          <div
+            className="activity-diagram-zoom-group"
+            role="group"
+            aria-label={t.diagramZoomControlsLabel}
+          >
+            <button
+              type="button"
+              className="activity-tree-action activity-diagram-icon-btn"
+              aria-label={t.diagramZoomOut}
+              title={t.diagramZoomOut}
+              disabled={transform.scale <= MIN_ZOOM + 0.005}
+              onClick={() => handleZoomStep(1 / DEFAULT_ZOOM_STEP)}
+            >
+              <ZoomOut size={13} />
+            </button>
+            <span className="activity-diagram-zoom-pct mono tabular" aria-hidden="true">
+              {zoomPercent}%
+            </span>
+            <button
+              type="button"
+              className="activity-tree-action activity-diagram-icon-btn"
+              aria-label={t.diagramZoomIn}
+              title={t.diagramZoomIn}
+              disabled={transform.scale >= MAX_ZOOM - 0.005}
+              onClick={() => handleZoomStep(DEFAULT_ZOOM_STEP)}
+            >
+              <ZoomIn size={13} />
+            </button>
+          </div>
+
           <button
             type="button"
             className="activity-tree-action"
-            onClick={() => scrollToNode(activeNodeId, true)}
+            onClick={() => fitAll(true)}
+          >
+            <Maximize size={13} />
+            <span>{t.diagramFit}</span>
+          </button>
+
+          <button
+            type="button"
+            className="activity-tree-action"
+            onClick={() => centerOnSelection(true)}
           >
             <Crosshair size={13} />
             <span>{t.diagramCenter}</span>
@@ -552,12 +980,33 @@ export function ActivityTreeDiagram({
         </div>
       </div>
 
-      <div ref={canvasRef} className="activity-diagram-canvas">
+      <div
+        ref={canvasRef}
+        className={`activity-diagram-canvas${isDragging ? " is-dragging" : ""}`}
+        style={{
+          backgroundPosition: `${Math.round(transform.x)}px ${Math.round(transform.y)}px`,
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishPointer}
+        onPointerCancel={finishPointer}
+        onClickCapture={handleCanvasClickCapture}
+      >
         <div
           role="tree"
           aria-label={t.diagramLabel}
-          className={`activity-diagram-stage${isPhone ? " is-horizontal" : " is-vertical"}`}
-          style={{ width: `${stageWidth}px`, height: `${stageHeight}px` }}
+          className={[
+            "activity-diagram-stage",
+            isPhone ? "is-horizontal" : "is-vertical",
+            animateTransform && !isDragging ? "is-animated" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          style={{
+            width: `${stageWidth}px`,
+            height: `${stageHeight}px`,
+            transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+          }}
         >
           <svg
             className="activity-diagram-edges"
