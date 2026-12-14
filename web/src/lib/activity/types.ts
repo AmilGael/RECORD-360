@@ -114,6 +114,43 @@ export type ActivityDayGroup = {
   movements: ActivityMovement[];
 };
 
+export type ActivityTimelineSingle = {
+  type: "single";
+  id: string;
+  occurredAt: Date;
+  movement: ActivityMovement;
+};
+
+export type ActivityTimelineGroup = {
+  type: "group";
+  id: string;
+  kind: ActivityKind;
+  eventType: ActivityEventType;
+  projectId: string;
+  projectName: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: Role | null;
+  /** Timestamp of the newest movement in the collapsed run. */
+  occurredAt: Date;
+  /** Timestamp of the oldest movement in the collapsed run. */
+  startedAt: Date;
+  unread: boolean;
+  /** Number of collapsed movements (>= 2). */
+  count: number;
+  /** Primary destination link for the collapsed group. */
+  href: string;
+  /** Underlying movements in newest-first order. */
+  items: ActivityMovement[];
+};
+
+export type ActivityTimelineEntry = ActivityTimelineSingle | ActivityTimelineGroup;
+
+export type ActivityTimelineDayGroup = {
+  dayKey: string;
+  entries: ActivityTimelineEntry[];
+};
+
 export type ActivityFilters = {
   projectId?: string;
   actorId?: string;

@@ -2,10 +2,16 @@ import { describe, expect, it } from "vitest";
 import { dictionaries } from "@/i18n/dictionaries";
 import {
   buildActivityDashboard,
+  collapseConsecutiveMovements,
   groupMovementsByDay,
+  groupTimelineEntriesByDay,
   isMovementUnread,
   parseActivityKind,
+  parseTimelineLimit,
   parseWindowDays,
+  partitionSitesByActivity,
+  TIMELINE_INITIAL_LIMIT,
+  TIMELINE_MAX_LIMIT,
   windowStartDate,
 } from "@/lib/activity/aggregate";
 import { activeHomeTab, HOME_TABS } from "@/lib/home/tabs";
@@ -64,6 +70,15 @@ describe("activity query parsers & home tabs", () => {
     expect(activeHomeTab("/app/")).toBe("activity");
     expect(activeHomeTab("/app/obras")).toBe("sites");
     expect(activeHomeTab("/app/obras/")).toBe("sites");
+  });
+
+  it("parses and clamps timeline limit URL param", () => {
+    expect(parseTimelineLimit(undefined)).toBe(TIMELINE_INITIAL_LIMIT);
+    expect(parseTimelineLimit("bad")).toBe(TIMELINE_INITIAL_LIMIT);
+    expect(parseTimelineLimit("10")).toBe(TIMELINE_INITIAL_LIMIT);
+    expect(parseTimelineLimit("50")).toBe(50);
+    expect(parseTimelineLimit("100")).toBe(100);
+    expect(parseTimelineLimit("9999")).toBe(TIMELINE_MAX_LIMIT);
   });
 });
 
@@ -384,6 +399,145 @@ describe("groupMovementsByDay", () => {
   });
 });
 
+describe("partitionSitesByActivity", () => {
+  it("splits active sites from quiet sites while preserving sort order", () => {
+    const data = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements: [
+        mv({ id: "m1", kind: "registro", eventType: "registro.created", projectId: "p-beta", occurredAt: new Date("2026-12-14T14:00:00.000Z") }),
+      ],
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+
+    const { active, quiet } = partitionSitesByActivity(data.sites);
+    expect(active.map((s) => s.projectId)).toEqual(["p-beta"]);
+    expect(quiet.map((s) => s.projectId)).toEqual(["p-quiet", "p-alpha"].sort((a, b) =>
+      PROJECTS.find((p) => p.id === a)!.name.localeCompare(PROJECTS.find((p) => p.id === b)!.name),
+    ));
+  });
+});
+
+describe("collapseConsecutiveMovements & groupTimelineEntriesByDay", () => {
+  it("collapses 20 consecutive identical uploads by the same person on the same site into one grouped row", () => {
+    const rawMovements: RawActivityMovement[] = Array.from({ length: 20 }, (_, i) =>
+      mv({
+        id: `doc:${i + 1}`,
+        kind: "documento",
+        eventType: "document.uploaded",
+        projectId: "p-alpha",
+        actorId: "u-res",
+        occurredAt: new Date(NOW.getTime() - i * 10_000), // 10s apart
+        title: `Plano ${i + 1}.pdf`,
+        href: "/app/projects/p-alpha/planos",
+      }),
+    );
+
+    const data = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements,
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+
+    const entries = collapseConsecutiveMovements(data.timeline, { tz: "America/Santo_Domingo" });
+    expect(entries).toHaveLength(1);
+    expect(entries[0].type).toBe("group");
+    if (entries[0].type === "group") {
+      expect(entries[0].count).toBe(20);
+      expect(entries[0].eventType).toBe("document.uploaded");
+      expect(entries[0].actorName).toBe("Ing. Carlos");
+      expect(entries[0].projectName).toBe("Torre Alpha");
+      expect(entries[0].href).toBe("/app/projects/p-alpha/planos");
+      expect(entries[0].items).toHaveLength(20);
+      expect(entries[0].occurredAt).toEqual(rawMovements[0].occurredAt);
+      expect(entries[0].startedAt).toEqual(rawMovements[19].occurredAt);
+    }
+  });
+
+  it("does not collapse across different actors, sites, event types, unread boundaries, gaps, or days", () => {
+    const seen = new Map<string, Date>([
+      ["p-alpha", new Date("2026-12-14T15:50:00.000Z")],
+    ]);
+    const rawMovements: RawActivityMovement[] = [
+      // Unread pair by u-res on p-alpha -> should collapse to 1 group of 2
+      mv({ id: "d1", kind: "documento", eventType: "document.uploaded", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date("2026-12-14T15:56:00.000Z"), href: "/app/projects/p-alpha/planos" }),
+      mv({ id: "d2", kind: "documento", eventType: "document.uploaded", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date("2026-12-14T15:55:00.000Z"), href: "/app/projects/p-alpha/planos" }),
+      // Read item by same actor/site/type just before seenAt -> separate single
+      mv({ id: "d3", kind: "documento", eventType: "document.uploaded", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date("2026-12-14T15:49:00.000Z"), href: "/app/projects/p-alpha/planos" }),
+      // Different actor right after -> separate single
+      mv({ id: "d4", kind: "documento", eventType: "document.uploaded", projectId: "p-alpha", actorId: "u-sup", occurredAt: new Date("2026-12-14T15:48:00.000Z"), href: "/app/projects/p-alpha/planos" }),
+      // Different site -> separate single
+      mv({ id: "d5", kind: "documento", eventType: "document.uploaded", projectId: "p-beta", actorId: "u-sup", occurredAt: new Date("2026-12-14T15:47:00.000Z"), href: "/app/projects/p-beta/planos" }),
+      // Same actor & site & type, but 2 hours earlier (> 15m gap) -> separate single
+      mv({ id: "d6", kind: "documento", eventType: "document.uploaded", projectId: "p-beta", actorId: "u-sup", occurredAt: new Date("2026-12-14T13:00:00.000Z"), href: "/app/projects/p-beta/planos" }),
+      // Different local day (2026-12-13 23:58 Santo Domingo = 2026-12-14T03:58Z) vs next day (04:02Z = 00:02)
+      mv({ id: "d7", kind: "documento", eventType: "document.uploaded", projectId: "p-beta", actorId: "u-sup", occurredAt: new Date("2026-12-14T04:02:00.000Z"), href: "/app/projects/p-beta/planos" }),
+      mv({ id: "d8", kind: "documento", eventType: "document.uploaded", projectId: "p-beta", actorId: "u-sup", occurredAt: new Date("2026-12-14T03:58:00.000Z"), href: "/app/projects/p-beta/planos" }),
+    ];
+
+    const data = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements,
+      seenByProject: seen,
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+
+    const entries = collapseConsecutiveMovements(data.timeline, { tz: "America/Santo_Domingo" });
+    expect(entries.map((e) => (e.type === "group" ? `group:${e.count}` : e.id))).toEqual([
+      "group:2",
+      "d3",
+      "d4",
+      "d5",
+      "d6",
+      "d7",
+      "d8",
+    ]);
+
+    const dayGroups = groupTimelineEntriesByDay(entries, "America/Santo_Domingo");
+    expect(dayGroups.map((g) => g.dayKey)).toEqual(["2026-12-14", "2026-12-13"]);
+    expect(dayGroups[0].entries).toHaveLength(6);
+    expect(dayGroups[1].entries).toHaveLength(1);
+  });
+
+  it("links grouped movements across distinct partidas to the site and distinct requests to solicitudes", () => {
+    const rawMovements: RawActivityMovement[] = [
+      mv({ id: "r1", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date("2026-12-14T15:02:00.000Z"), href: "/app/partidas/par-1" }),
+      mv({ id: "r2", kind: "registro", eventType: "registro.created", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date("2026-12-14T15:01:00.000Z"), href: "/app/partidas/par-2" }),
+      mv({ id: "c1", kind: "solicitud", eventType: "request.opened", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date("2026-12-14T14:02:00.000Z"), href: "/app/projects/p-alpha/cambios/cr-1" }),
+      mv({ id: "c2", kind: "solicitud", eventType: "request.opened", projectId: "p-alpha", actorId: "u-res", occurredAt: new Date("2026-12-14T14:01:00.000Z"), href: "/app/projects/p-alpha/cambios/cr-2" }),
+    ];
+
+    const data = buildActivityDashboard({
+      projects: PROJECTS,
+      rawMovements,
+      seenByProject: new Map(),
+      actorsById: ACTORS,
+      viewerId: "u-me",
+      windowDays: 14,
+      since: WINDOW_START,
+      now: NOW,
+    });
+
+    const entries = collapseConsecutiveMovements(data.timeline, { tz: "America/Santo_Domingo" });
+    expect(entries).toHaveLength(2);
+    expect(entries[0].type === "group" && entries[0].href).toBe("/app/projects/p-alpha");
+    expect(entries[1].type === "group" && entries[1].href).toBe("/app/projects/p-alpha/solicitudes");
+  });
+});
+
 describe("activity dictionary parity and vocabulary", () => {
   function keyPaths(obj: Record<string, unknown>, prefix = ""): string[] {
     return Object.entries(obj)
@@ -402,6 +556,11 @@ describe("activity dictionary parity and vocabulary", () => {
 
   it("matches es and en key shapes identically", () => {
     expect(keyPaths(dictionaries.es.activity)).toEqual(keyPaths(dictionaries.en.activity));
+    const eventKeys = Object.keys(dictionaries.es.activity.events).sort();
+    expect(Object.keys(dictionaries.es.activity.groupedWithActor).sort()).toEqual(eventKeys);
+    expect(Object.keys(dictionaries.es.activity.groupedNoActor).sort()).toEqual(eventKeys);
+    expect(Object.keys(dictionaries.en.activity.groupedWithActor).sort()).toEqual(eventKeys);
+    expect(Object.keys(dictionaries.en.activity.groupedNoActor).sort()).toEqual(eventKeys);
   });
 
   it("contains no software jargon or emoji in es or en", () => {

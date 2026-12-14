@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDict } from "@/i18n/server";
 import { ActivityDashboard } from "@/components/activity-dashboard";
-import { parseActivityKind, parseWindowDays } from "@/lib/activity/aggregate";
+import { parseActivityKind, parseTimelineLimit, parseWindowDays } from "@/lib/activity/aggregate";
 import { loadActivityDashboard } from "@/lib/activity/load";
 import type { Role } from "@prisma/client";
 
@@ -15,7 +15,7 @@ type SearchParams = {
   actorId?: string;
   kind?: string;
   status?: string;
-  page?: string;
+  limit?: string;
 };
 
 export default async function ActivityHomePage({
@@ -44,8 +44,7 @@ export default async function ActivityHomePage({
   const actorId = sp.actorId?.trim() || undefined;
   const kind = parseActivityKind(sp.kind);
   const onlyUnread = sp.status === "unread";
-  const parsedPage = parseInt(sp.page ?? "1", 10);
-  const rawPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const timelineLimit = parseTimelineLimit(sp.limit);
 
   const filters = { projectId, actorId, kind, onlyUnread };
   const data = await loadActivityDashboard(u, { windowDays, filters });
@@ -54,7 +53,7 @@ export default async function ActivityHomePage({
     <ActivityDashboard
       data={data}
       filters={filters}
-      rawPage={rawPage}
+      timelineLimit={timelineLimit}
       lang={lang}
       t={t}
     />

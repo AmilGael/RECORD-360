@@ -1,3 +1,4 @@
+import { projectTabHref } from "@/lib/project/tabs";
 import { zonedDate } from "@/lib/time/zone";
 import {
   ACTIVITY_KINDS,
@@ -9,6 +10,8 @@ import {
   type ActivityKind,
   type ActivityMovement,
   type ActivitySummaryCounts,
+  type ActivityTimelineDayGroup,
+  type ActivityTimelineEntry,
   type ActivityWindowDays,
   type ActorInfo,
   type KindCountMap,
@@ -18,6 +21,12 @@ import {
 } from "./types";
 
 const DAY_MS = 86_400_000;
+
+export const TIMELINE_INITIAL_LIMIT = 50;
+export const TIMELINE_LIMIT_STEP = 50;
+export const TIMELINE_MAX_LIMIT = 500;
+export const DEFAULT_COLLAPSE_GAP_MS = 15 * 60_000;
+export const DEFAULT_COLLAPSE_SPAN_MS = 60 * 60_000;
 
 export function emptyKindCounts(): KindCountMap {
   return {
@@ -42,6 +51,15 @@ export function parseWindowDays(raw: string | undefined): ActivityWindowDays {
 export function parseActivityKind(raw: string | undefined): ActivityKind | undefined {
   if (!raw) return undefined;
   return (ACTIVITY_KINDS as readonly string[]).includes(raw) ? (raw as ActivityKind) : undefined;
+}
+
+export function parseTimelineLimit(raw: string | undefined): number {
+  if (!raw) return TIMELINE_INITIAL_LIMIT;
+  const parsed = Number.parseInt(raw.trim(), 10);
+  if (!Number.isFinite(parsed) || parsed <= TIMELINE_INITIAL_LIMIT) {
+    return TIMELINE_INITIAL_LIMIT;
+  }
+  return Math.min(parsed, TIMELINE_MAX_LIMIT);
 }
 
 export function windowStartDate(now: Date, windowDays: ActivityWindowDays): Date {
@@ -276,4 +294,146 @@ export function groupMovementsByDay(movements: ActivityMovement[], tz?: string):
     group.movements.push(m);
   }
   return groups;
+}
+
+export type CollapseOptions = {
+  /** Max gap between two consecutive movements in a run (default 15m). */
+  maxGapMs?: number;
+  /** Max total span from newest to oldest movement in a run (default 60m). */
+  maxSpanMs?: number;
+  /** Calendar timezone used to keep collapsed runs within one local day. */
+  tz?: string;
+};
+
+function groupDestinationHref(items: ActivityMovement[]): string {
+  const first = items[0];
+  if (items.every((item) => item.href === first.href)) {
+    return first.href;
+  }
+  if (first.kind === "solicitud") {
+    return projectTabHref(first.projectId, "solicitudes");
+  }
+  return `/app/projects/${first.projectId}`;
+}
+
+function flushRun(run: ActivityMovement[]): ActivityTimelineEntry {
+  const first = run[0];
+  if (run.length === 1) {
+    return {
+      type: "single",
+      id: first.id,
+      occurredAt: first.occurredAt,
+      movement: first,
+    };
+  }
+  const last = run[run.length - 1];
+  return {
+    type: "group",
+    id: `grp:${first.id}:${run.length}`,
+    kind: first.kind,
+    eventType: first.eventType,
+    projectId: first.projectId,
+    projectName: first.projectName,
+    actorId: first.actorId,
+    actorName: first.actorName,
+    actorRole: first.actorRole,
+    occurredAt: first.occurredAt,
+    startedAt: last.occurredAt,
+    unread: first.unread,
+    count: run.length,
+    href: groupDestinationHref(run),
+    items: run,
+  };
+}
+
+/**
+ * Collapse consecutive identical movements by the same person on the same site
+ * within a short span on the same local calendar day (e.g. 20 consecutive
+ * "Archivo subido" by the same user on one site -> one grouped row).
+ *
+ * Preserves newest-first ordering and keeps read/unread boundaries distinct.
+ */
+export function collapseConsecutiveMovements(
+  movements: ActivityMovement[],
+  options: CollapseOptions = {},
+): ActivityTimelineEntry[] {
+  if (movements.length === 0) return [];
+  const maxGapMs = options.maxGapMs ?? DEFAULT_COLLAPSE_GAP_MS;
+  const maxSpanMs = options.maxSpanMs ?? DEFAULT_COLLAPSE_SPAN_MS;
+  const tz = options.tz;
+
+  const entries: ActivityTimelineEntry[] = [];
+  let run: ActivityMovement[] = [movements[0]];
+  let runDay = zonedDate(movements[0].occurredAt, tz);
+
+  for (let i = 1; i < movements.length; i += 1) {
+    const curr = movements[i];
+    const first = run[0];
+    const prev = run[run.length - 1];
+    const currDay = zonedDate(curr.occurredAt, tz);
+
+    const sameActor =
+      prev.actorId === curr.actorId &&
+      (prev.actorId !== null || prev.actorName === curr.actorName);
+    const sameBucket =
+      prev.eventType === curr.eventType &&
+      prev.projectId === curr.projectId &&
+      sameActor &&
+      prev.unread === curr.unread &&
+      currDay === runDay;
+    const withinGap =
+      Math.abs(prev.occurredAt.getTime() - curr.occurredAt.getTime()) <= maxGapMs;
+    const withinSpan =
+      Math.abs(first.occurredAt.getTime() - curr.occurredAt.getTime()) <= maxSpanMs;
+
+    if (sameBucket && withinGap && withinSpan) {
+      run.push(curr);
+    } else {
+      entries.push(flushRun(run));
+      run = [curr];
+      runDay = currDay;
+    }
+  }
+  entries.push(flushRun(run));
+  return entries;
+}
+
+/**
+ * Group collapsed timeline entries by local calendar day ("YYYY-MM-DD"),
+ * preserving order within each day.
+ */
+export function groupTimelineEntriesByDay(
+  entries: ActivityTimelineEntry[],
+  tz?: string,
+): ActivityTimelineDayGroup[] {
+  const groups: ActivityTimelineDayGroup[] = [];
+  const byKey = new Map<string, ActivityTimelineDayGroup>();
+  for (const entry of entries) {
+    const dayKey = zonedDate(entry.occurredAt, tz);
+    let group = byKey.get(dayKey);
+    if (!group) {
+      group = { dayKey, entries: [] };
+      byKey.set(dayKey, group);
+      groups.push(group);
+    }
+    group.entries.push(entry);
+  }
+  return groups;
+}
+
+/**
+ * Split sorted site summaries into sites with movement in the window vs quiet
+ * sites with zero movement, preserving each group's existing sort order.
+ */
+export function partitionSitesByActivity(sites: SiteActivitySummary[]): {
+  active: SiteActivitySummary[];
+  quiet: SiteActivitySummary[];
+} {
+  const active: SiteActivitySummary[] = [];
+  const quiet: SiteActivitySummary[] = [];
+  for (const site of sites) {
+    if (site.totalCount > 0) active.push(site);
+    else quiet.push(site);
+  }
+  return { active, quiet };
 }

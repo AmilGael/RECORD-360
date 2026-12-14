@@ -8,6 +8,7 @@ import { HomeTabs } from "@/components/home-tabs";
 import {
   Activity,
   Check,
+  ChevronRight,
   ClipboardPlus,
   Clock,
   FileText,
@@ -22,7 +23,13 @@ import { AutoSubmitSelect } from "@/components/pending-filters";
 import { SeverityMarker } from "@/components/severity-marker";
 import { SubmitButton } from "@/components/submit-button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { groupMovementsByDay } from "@/lib/activity/aggregate";
+import {
+  collapseConsecutiveMovements,
+  groupTimelineEntriesByDay,
+  partitionSitesByActivity,
+  TIMELINE_INITIAL_LIMIT,
+  TIMELINE_LIMIT_STEP,
+} from "@/lib/activity/aggregate";
 import {
   ACTIVITY_KINDS,
   ACTIVITY_WINDOWS,
@@ -31,15 +38,14 @@ import {
   type ActivityFilters,
   type ActivityKind,
   type ActivityMovement,
+  type ActivityTimelineGroup,
   type ActivityWindowDays,
   type KindCountMap,
 } from "@/lib/activity/types";
-import { pageWindow } from "@/lib/feed/paginate";
 import { formatCalendarDay, formatTimestamp } from "@/lib/format/datetime";
 import { roleLabel } from "@/lib/format/role";
 import { zonedDate } from "@/lib/time/zone";
 
-const PAGE_SIZE = 30;
 const DAY_MS = 86_400_000;
 
 function roleAvatarClass(role: Role | null): string {
@@ -79,7 +85,7 @@ function activityHref(params: {
   actorId?: string;
   kind?: ActivityKind;
   onlyUnread?: boolean;
-  page?: number;
+  limit?: number;
   hash?: string;
 }): string {
   const qs = new URLSearchParams();
@@ -90,7 +96,9 @@ function activityHref(params: {
   if (params.actorId) qs.set("actorId", params.actorId);
   if (params.kind) qs.set("kind", params.kind);
   if (params.onlyUnread) qs.set("status", "unread");
-  if (params.page && params.page > 1) qs.set("page", String(params.page));
+  if (params.limit && params.limit > TIMELINE_INITIAL_LIMIT) {
+    qs.set("limit", String(params.limit));
+  }
   const s = qs.toString();
   const base = s ? `/app?${s}` : "/app";
   return params.hash ? `${base}#${params.hash}` : base;
@@ -111,6 +119,15 @@ function movementTitleText(m: ActivityMovement, A: Dict["activity"]): string {
   return A.noTextFallback;
 }
 
+function groupedSummaryText(group: ActivityTimelineGroup, A: Dict["activity"]): string {
+  if (group.actorName) {
+    return A.groupedWithActor[group.eventType]
+      .replace("{actor}", group.actorName)
+      .replace("{count}", String(group.count));
+  }
+  return A.groupedNoActor[group.eventType].replace("{count}", String(group.count));
+}
+
 function dayHeading(dayKey: string, now: Date, lang: Lang, A: Dict["activity"]): string {
   const today = zonedDate(now);
   if (dayKey === today) return A.dayToday;
@@ -122,13 +139,13 @@ function dayHeading(dayKey: string, now: Date, lang: Lang, A: Dict["activity"]):
 export function ActivityDashboard({
   data,
   filters,
-  rawPage,
+  timelineLimit,
   lang,
   t,
 }: {
   data: ActivityDashboardData;
   filters: ActivityFilters;
-  rawPage: number;
+  timelineLimit: number;
   lang: Lang;
   t: Dict;
 }) {
@@ -154,9 +171,12 @@ export function ActivityDashboard({
         ? A.unreadCountOne
         : A.unreadCountMany.replace("{count}", String(data.summary.unread));
 
-  const pagination = pageWindow(data.filteredTotal, rawPage, PAGE_SIZE);
-  const pageMovements = data.timeline.slice(pagination.skip, pagination.skip + PAGE_SIZE);
-  const dayGroups = groupMovementsByDay(pageMovements);
+  const { active: activeSites, quiet: quietSites } = partitionSitesByActivity(data.sites);
+  const collapsedTimeline = collapseConsecutiveMovements(data.timeline);
+  const visibleEntries = collapsedTimeline.slice(0, timelineLimit);
+  const hasMore = collapsedTimeline.length > visibleEntries.length;
+  const nextLimit = timelineLimit + TIMELINE_LIMIT_STEP;
+  const dayGroups = groupTimelineEntriesByDay(visibleEntries);
 
   const maxParticipantCount = Math.max(...data.participants.map((p) => p.totalCount), 1);
 
@@ -327,93 +347,120 @@ export function ActivityDashboard({
                 </Link>
               </div>
 
-              <div className="activity-sites-grid">
-                {data.sites.map((site) => {
-                  const breakdown = nonZeroBreakdown(site.byKind, A.kindShort);
-                  const unreadLabel =
-                    site.unreadCount === 0
-                      ? A.siteUpToDate
-                      : site.unreadCount === 1
-                        ? A.siteUnreadOne
-                        : A.siteUnreadMany.replace("{count}", String(site.unreadCount));
-                  const visitedLabel = site.seenAt
-                    ? A.siteSeenAgo.replace("{when}", formatTimestamp(site.seenAt, lang, data.now))
-                    : A.siteNeverVisited;
-                  const isFiltered = filters.projectId === site.projectId;
-                  return (
-                    <article
-                      key={site.projectId}
-                      className={`activity-site-card${site.unreadCount > 0 ? " is-unread" : ""}${isFiltered ? " is-selected" : ""}`}
-                    >
-                      <div className="activity-site-top">
-                        <Link
-                          href={`/app/projects/${site.projectId}`}
-                          className="activity-site-name"
-                        >
-                          {site.projectName}
-                        </Link>
-                        <span
-                          className={`activity-unread-pill${site.unreadCount > 0 ? " is-unread" : ""}`}
-                        >
-                          {unreadLabel}
-                        </span>
-                      </div>
+              {activeSites.length > 0 && (
+                <div className="activity-sites-grid">
+                  {activeSites.map((site) => {
+                    const breakdown = nonZeroBreakdown(site.byKind, A.kindShort);
+                    const unreadLabel =
+                      site.unreadCount === 0
+                        ? A.siteUpToDate
+                        : site.unreadCount === 1
+                          ? A.siteUnreadOne
+                          : A.siteUnreadMany.replace("{count}", String(site.unreadCount));
+                    const visitedLabel = site.seenAt
+                      ? A.siteSeenAgo.replace("{when}", formatTimestamp(site.seenAt, lang, data.now))
+                      : A.siteNeverVisited;
+                    const isFiltered = filters.projectId === site.projectId;
+                    return (
+                      <article
+                        key={site.projectId}
+                        className={`activity-site-card${site.unreadCount > 0 ? " is-unread" : ""}${isFiltered ? " is-selected" : ""}`}
+                      >
+                        <div className="activity-site-top">
+                          <Link
+                            href={`/app/projects/${site.projectId}`}
+                            className="activity-site-name"
+                          >
+                            {site.projectName}
+                          </Link>
+                          <span
+                            className={`activity-unread-pill${site.unreadCount > 0 ? " is-unread" : ""}`}
+                          >
+                            {unreadLabel}
+                          </span>
+                        </div>
 
-                      <div className="activity-site-seen mono">
-                        <Clock size={12} />
-                        <span>{visitedLabel}</span>
-                      </div>
+                        <div className="activity-site-seen mono">
+                          <Clock size={12} />
+                          <span>{visitedLabel}</span>
+                        </div>
 
-                      {breakdown.length > 0 ? (
-                        <div className="activity-site-breakdown mono">
-                          {breakdown.map((chunk) => (
-                            <span key={chunk} className="activity-mini-chip">
-                              {chunk}
+                        {breakdown.length > 0 && (
+                          <div className="activity-site-breakdown mono">
+                            {breakdown.map((chunk) => (
+                              <span key={chunk} className="activity-mini-chip">
+                                {chunk}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {site.lastMovement && (
+                          <div className="activity-site-last">
+                            <span className="activity-site-last-event">
+                              {site.lastMovement.actorName ? `${site.lastMovement.actorName}: ` : ""}
+                              {A.events[site.lastMovement.eventType]}
                             </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="activity-site-empty">{A.siteNoMovement}</p>
-                      )}
+                            <span className="activity-site-last-time mono">
+                              {formatTimestamp(site.lastMovement.occurredAt, lang, data.now)}
+                            </span>
+                          </div>
+                        )}
 
-                      {site.lastMovement && (
-                        <div className="activity-site-last">
-                          <span className="activity-site-last-event">
-                            {site.lastMovement.actorName ? `${site.lastMovement.actorName}: ` : ""}
-                            {A.events[site.lastMovement.eventType]}
-                          </span>
-                          <span className="activity-site-last-time mono">
-                            {formatTimestamp(site.lastMovement.occurredAt, lang, data.now)}
-                          </span>
+                        <div className="activity-site-foot">
+                          <Link
+                            href={activityHref({
+                              windowDays: data.windowDays,
+                              projectId: isFiltered ? undefined : site.projectId,
+                              actorId: filters.actorId,
+                              kind: filters.kind,
+                              onlyUnread: filters.onlyUnread,
+                              hash: "cronologia",
+                            })}
+                            className="activity-inline-link"
+                          >
+                            <Filter size={12} />
+                            <span>{isFiltered ? A.filterClear : A.siteFilterAction}</span>
+                          </Link>
+                          <Link
+                            href={`/app/projects/${site.projectId}`}
+                            className="activity-inline-link is-primary"
+                          >
+                            <span>{A.siteOpenAction}</span>
+                          </Link>
                         </div>
-                      )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
 
-                      <div className="activity-site-foot">
-                        <Link
-                          href={activityHref({
-                            windowDays: data.windowDays,
-                            projectId: isFiltered ? undefined : site.projectId,
-                            actorId: filters.actorId,
-                            kind: filters.kind,
-                            onlyUnread: filters.onlyUnread,
-                            hash: "cronologia",
-                          })}
-                          className="activity-inline-link"
-                        >
-                          <Filter size={12} />
-                          <span>{isFiltered ? A.filterClear : A.siteFilterAction}</span>
-                        </Link>
-                        <Link
-                          href={`/app/projects/${site.projectId}`}
-                          className="activity-inline-link is-primary"
-                        >
-                          <span>{A.siteOpenAction}</span>
-                        </Link>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
+              {quietSites.length > 0 && (
+                <details className="activity-quiet-sites">
+                  <summary className="activity-quiet-summary">
+                    <span className="activity-quiet-summary-main">
+                      <ChevronRight size={14} className="activity-quiet-chevron" />
+                      <span>
+                        {quietSites.length === 1
+                          ? A.quietSitesOne
+                          : A.quietSitesMany.replace("{count}", String(quietSites.length))}
+                      </span>
+                    </span>
+                    <span className="activity-quiet-toggle mono">{A.quietSitesShow}</span>
+                  </summary>
+                  <div className="activity-quiet-list">
+                    {quietSites.map((site) => (
+                      <Link
+                        key={site.projectId}
+                        href={`/app/projects/${site.projectId}`}
+                        className="activity-quiet-link"
+                      >
+                        {site.projectName}
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+              )}
             </section>
 
             <section className="activity-panel" aria-labelledby="activity-participants-heading">
@@ -628,7 +675,81 @@ export function ActivityDashboard({
                         {dayHeading(group.dayKey, data.now, lang, A)}
                       </h3>
                       <div className="inbox-list">
-                        {group.movements.map((m) => {
+                        {group.entries.map((entry) => {
+                          if (entry.type === "group") {
+                            return (
+                              <article
+                                key={entry.id}
+                                className={`activity-row is-grouped${entry.unread ? " is-unread" : ""}`}
+                              >
+                                <span
+                                  className={`activity-row-icon is-${entry.kind}`}
+                                  aria-hidden="true"
+                                >
+                                  {kindIcon(entry.kind)}
+                                </span>
+                                <div className="activity-row-main">
+                                  <div className="activity-row-head">
+                                    <span className={`activity-event-tag is-${entry.kind}`}>
+                                      {A.events[entry.eventType]}
+                                    </span>
+                                    <span className="activity-group-count mono tabular">
+                                      ×{entry.count}
+                                    </span>
+                                    {entry.unread && (
+                                      <span className="activity-unread-tag">{A.unreadBadge}</span>
+                                    )}
+                                  </div>
+
+                                  <div className="activity-row-title-line">
+                                    <Link href={entry.href} className="activity-row-link">
+                                      {groupedSummaryText(entry, A)}
+                                    </Link>
+                                  </div>
+
+                                  <div className="activity-row-meta mono">
+                                    <Link
+                                      href={`/app/projects/${entry.projectId}`}
+                                      className="activity-row-site"
+                                    >
+                                      {entry.projectName}
+                                    </Link>
+                                    <span className="nowrap">
+                                      {formatTimestamp(entry.occurredAt, lang, data.now)}
+                                    </span>
+                                  </div>
+
+                                  <details className="activity-group-details">
+                                    <summary className="activity-group-summary mono">
+                                      <ChevronRight size={12} className="activity-group-chevron" />
+                                      <span>
+                                        {A.groupExpand.replace("{count}", String(entry.count))}
+                                      </span>
+                                    </summary>
+                                    <ul className="activity-group-items">
+                                      {entry.items.map((item) => (
+                                        <li key={item.id} className="activity-group-item">
+                                          <Link href={item.href} className="activity-group-item-link">
+                                            {movementTitleText(item, A)}
+                                          </Link>
+                                          {item.subtitle && (
+                                            <span className="activity-row-subtitle mono">
+                                              {item.subtitle}
+                                            </span>
+                                          )}
+                                          <span className="activity-group-item-time mono nowrap">
+                                            {formatTimestamp(item.occurredAt, lang, data.now)}
+                                          </span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </details>
+                                </div>
+                              </article>
+                            );
+                          }
+
+                          const m = entry.movement;
                           const catLabel = m.meta?.category
                             ? t.composer.categories[m.meta.category]
                             : null;
@@ -713,50 +834,28 @@ export function ActivityDashboard({
                   ))}
                 </div>
 
-                {pagination.totalPages > 1 && (
-                  <nav className="notif-pager" aria-label={A.sectionTimeline}>
-                    {pagination.hasNewer ? (
-                      <Link
-                        href={activityHref({
-                          windowDays: data.windowDays,
-                          projectId: filters.projectId,
-                          actorId: filters.actorId,
-                          kind: filters.kind,
-                          onlyUnread: filters.onlyUnread,
-                          page: pagination.page - 1,
-                          hash: "cronologia",
-                        })}
-                        className="btn btn-ghost btn-sm"
-                      >
-                        {t.pager.newer}
-                      </Link>
-                    ) : (
-                      <span className="notif-pager-spacer" />
-                    )}
+                {hasMore && (
+                  <div className="activity-load-more">
                     <span className="mono text-xs text-[var(--steel)] tabular">
-                      {t.ui.pageOf
-                        .replace("{current}", String(pagination.page))
-                        .replace("{total}", String(pagination.totalPages))}
+                      {A.showingCount
+                        .replace("{shown}", String(visibleEntries.length))
+                        .replace("{total}", String(collapsedTimeline.length))}
                     </span>
-                    {pagination.hasOlder ? (
-                      <Link
-                        href={activityHref({
-                          windowDays: data.windowDays,
-                          projectId: filters.projectId,
-                          actorId: filters.actorId,
-                          kind: filters.kind,
-                          onlyUnread: filters.onlyUnread,
-                          page: pagination.page + 1,
-                          hash: "cronologia",
-                        })}
-                        className="btn btn-ghost btn-sm"
-                      >
-                        {t.pager.older}
-                      </Link>
-                    ) : (
-                      <span className="notif-pager-spacer" />
-                    )}
-                  </nav>
+                    <Link
+                      href={activityHref({
+                        windowDays: data.windowDays,
+                        projectId: filters.projectId,
+                        actorId: filters.actorId,
+                        kind: filters.kind,
+                        onlyUnread: filters.onlyUnread,
+                        limit: nextLimit,
+                      })}
+                      scroll={false}
+                      className="btn btn-ghost btn-sm"
+                    >
+                      {A.loadMore}
+                    </Link>
+                  </div>
                 )}
               </>
             )}

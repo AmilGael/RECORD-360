@@ -95,6 +95,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           recentSites,
           labels: {
             nav: {
+              activity: t.activity.tabActivity,
               sites: t.nav.sites,
               notifications: t.nav.notifications,
               team: t.nav.team,
