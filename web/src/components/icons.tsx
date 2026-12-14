@@ -539,3 +539,26 @@ export function Building({ size = 14, className, style }: IconProps) {
     </svg>
   );
 }
+
+export function TreeDiagram({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <rect x="9" y="3" width="6" height="4.5" rx="1" />
+      <rect x="3" y="16.5" width="6" height="4.5" rx="1" />
+      <rect x="15" y="16.5" width="6" height="4.5" rx="1" />
+      <path d="M12 7.5V12M6 16.5V12h12v4.5" />
+    </svg>
+  );
+}
+
+export function Crosshair({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <circle cx="12" cy="12" r="7" />
+      <line x1="12" y1="2.5" x2="12" y2="6" />
+      <line x1="12" y1="18" x2="12" y2="21.5" />
+      <line x1="2.5" y1="12" x2="6" y2="12" />
+      <line x1="18" y1="12" x2="21.5" y2="12" />
+    </svg>
+  );
+}

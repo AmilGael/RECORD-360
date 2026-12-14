@@ -2131,12 +2131,307 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   display: inline-block;
 }
 
+.raphel-app .activity-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 14px;
+  min-width: 0;
+}
+.raphel-app .activity-view-switch-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.raphel-app .activity-diagram-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* --- Activity Tree Diagram (Primary Family-Tree Canvas) --- */
+.raphel-app .activity-diagram-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--paper-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+.raphel-app .activity-diagram-toolbar {
+  flex: none;
+}
+.raphel-app .activity-diagram-canvas {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 50vh;
+  min-height: 420px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--line-strong) 0.9px, transparent 0.9px);
+  background-size: 18px 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.raphel-app .activity-diagram-stage {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+.raphel-app .activity-diagram-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.raphel-app .activity-diagram-edge {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transition: stroke 150ms var(--ease), stroke-width 150ms var(--ease);
+}
+.raphel-app .activity-diagram-edge.is-active {
+  stroke: var(--accent);
+  stroke-width: 2.35;
+}
+
+.raphel-app .activity-diagram-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 11px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-overlay);
+  color: var(--ink);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  user-select: none;
+  will-change: transform;
+  transition:
+    transform 150ms var(--ease),
+    border-color 150ms var(--ease),
+    background 150ms var(--ease),
+    box-shadow 150ms var(--ease),
+    opacity 150ms var(--ease);
+}
+.raphel-app .activity-diagram-node::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 10px;
+  width: 28px;
+  height: 5px;
+  border-radius: 4px 4px 0 0;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  background: var(--surface-overlay);
+  transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+.raphel-app .activity-diagram-node:hover {
+  border-color: var(--ink-soft);
+  background: var(--paper-2);
+  opacity: 1;
+}
+.raphel-app .activity-diagram-node:hover::before {
+  border-color: var(--ink-soft);
+  background: var(--paper-2);
+}
+.raphel-app .activity-diagram-node:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  opacity: 1;
+}
+.raphel-app .activity-diagram-node.is-kind-root {
+  background: var(--paper-2);
+  border-color: var(--ink-soft);
+}
+.raphel-app .activity-diagram-node.is-kind-root::before {
+  background: var(--paper-2);
+  border-color: var(--ink-soft);
+  width: 36px;
+}
+.raphel-app .activity-diagram-node.is-kind-root .activity-diagram-node-name {
+  font-weight: 700;
+}
+.raphel-app .activity-diagram-node.is-quiet {
+  background: var(--paper-2);
+  border-color: var(--line);
+  color: var(--steel);
+  box-shadow: none;
+  opacity: 0.78;
+}
+.raphel-app .activity-diagram-node.is-quiet::before {
+  background: var(--paper-2);
+  border-color: var(--line);
+}
+.raphel-app .activity-diagram-node.is-kind-quiet-group,
+.raphel-app .activity-diagram-node.is-kind-more {
+  border-style: dashed;
+  background: var(--paper-2);
+  box-shadow: none;
+}
+.raphel-app .activity-diagram-node.is-kind-quiet-group::before,
+.raphel-app .activity-diagram-node.is-kind-more::before {
+  border-style: dashed;
+  background: var(--paper-2);
+}
+.raphel-app .activity-diagram-node.is-on-path {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--line-strong));
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-overlay));
+  opacity: 1;
+}
+.raphel-app .activity-diagram-node.is-on-path::before {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--line-strong));
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-overlay));
+}
+.raphel-app .activity-diagram-node.is-selected {
+  border-color: var(--accent);
+  border-width: 1.5px;
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface-overlay));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent),
+    var(--shadow-soft);
+  opacity: 1;
+  z-index: 2;
+}
+.raphel-app .activity-diagram-node.is-selected::before {
+  border-color: var(--accent);
+  border-width: 1.5px;
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface-overlay));
+}
+
+.raphel-app .activity-diagram-node-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.raphel-app .activity-diagram-node-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--steel);
+}
+.raphel-app .activity-diagram-node.has-unread .activity-diagram-node-icon,
+.raphel-app .activity-diagram-node.is-on-path .activity-diagram-node-icon,
+.raphel-app .activity-diagram-node.is-selected .activity-diagram-node-icon {
+  color: var(--accent-text);
+}
+.raphel-app .activity-diagram-node-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.raphel-app .activity-diagram-node.is-quiet .activity-diagram-node-name {
+  font-weight: 500;
+  color: var(--steel);
+}
+.raphel-app .activity-diagram-node.is-selected .activity-diagram-node-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+.raphel-app .activity-diagram-node-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--steel);
+  transition: transform 150ms var(--ease), color 150ms var(--ease);
+}
+.raphel-app .activity-diagram-node-chevron.is-open {
+  transform: rotate(90deg);
+  color: var(--ink);
+}
+.raphel-app .activity-diagram-node.is-selected .activity-diagram-node-chevron {
+  color: var(--accent-text);
+}
+
+.raphel-app .activity-diagram-node-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.raphel-app .activity-diagram-node-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.raphel-app .activity-diagram-node-unread {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.raphel-app .activity-diagram-node-total {
+  font-size: 0.73rem;
+  color: var(--steel);
+}
+.raphel-app .activity-diagram-node-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  background: var(--surface-overlay);
+  color: var(--accent-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  flex: none;
+}
+.raphel-app .activity-diagram-node-open:hover {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-overlay));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raphel-app .activity-diagram-edge,
+  .raphel-app .activity-diagram-node,
+  .raphel-app .activity-diagram-node::before,
+  .raphel-app .activity-diagram-node-chevron {
+    transition: none !important;
+  }
+}
+
 .raphel-app .activity-explorer-grid {
   display: grid;
   grid-template-columns: minmax(340px, 42%) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
-  margin-top: 16px;
+  margin-top: 12px;
   min-width: 0;
 }
 @media (max-width: 1023px) {
@@ -3028,6 +3323,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   .raphel-app .activity-crumb,
   .raphel-app .activity-chip,
   .raphel-app .activity-stat-item.is-clickable { min-height: 44px; }
+  .raphel-app .activity-diagram-node-open { min-height: 30px; padding: 3px 8px; }
   .raphel-app .toast-close,
   .raphel-app .search-clear,
   .raphel-app .ui-select-chip-remove,
