@@ -30,15 +30,18 @@ import {
 } from "@/components/icons";
 import { localizedNodeName } from "@/components/activity-tree";
 import {
+  INITIAL_DIAGRAM_GESTURE_STATE,
+  reduceDiagramGesture,
+  type DiagramGestureAction,
+  type DiagramGestureState,
+} from "@/lib/activity/diagram-gesture";
+import {
   clampTransform,
   computeBoundingRect,
   computeFitTransform,
   computeFocusOrFitTransform,
-  computePinchTransform,
   DEFAULT_ZOOM_STEP,
-  DRAG_THRESHOLD_PX,
   ensureRectVisible,
-  hasExceededDragThreshold,
   MAX_FIT_SCALE,
   MAX_ZOOM,
   MIN_FIT_SCALE,
@@ -95,17 +98,6 @@ type DiagramNodeMeta = {
   isExpanded: boolean;
   parentId: string | null;
   visibleChildIds: string[];
-};
-
-type PointerSession = {
-  pointers: Map<number, Point>;
-  dragPointerId: number | null;
-  dragStartClient: Point | null;
-  dragStartTransform: ViewportTransform | null;
-  isDragging: boolean;
-  pinchStartPoints: [Point, Point] | null;
-  pinchStartTransform: ViewportTransform | null;
-  isPinching: boolean;
 };
 
 function subscribePhoneMedia(callback: () => void): () => void {
@@ -215,16 +207,8 @@ export function ActivityTreeDiagram({
   const transformRef = useRef<ViewportTransform>(transform);
   const hasInitializedViewportRef = useRef(false);
   const suppressNextClickRef = useRef(false);
-  const pointerSessionRef = useRef<PointerSession>({
-    pointers: new Map(),
-    dragPointerId: null,
-    dragStartClient: null,
-    dragStartTransform: null,
-    isDragging: false,
-    pinchStartPoints: null,
-    pinchStartTransform: null,
-    isPinching: false,
-  });
+  const suppressClickTokenRef = useRef(0);
+  const gestureRef = useRef<DiagramGestureState>(INITIAL_DIAGRAM_GESTURE_STATE);
 
   const selectedPath = useMemo(
     () => (selectedNodeId ? findNodePath(tree, selectedNodeId) : null),
@@ -593,160 +577,6 @@ export function ActivityTreeDiagram({
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [applyTransform]);
 
-  const toCanvasPoint = useCallback((clientPoint: Point): Point => {
-    const canvas = canvasRef.current;
-    if (!canvas) return clientPoint;
-    const rect = canvas.getBoundingClientRect();
-    return { x: clientPoint.x - rect.left, y: clientPoint.y - rect.top };
-  }, []);
-
-  const handlePointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("a, button")) return;
-
-      const session = pointerSessionRef.current;
-      const clientPoint: Point = { x: event.clientX, y: event.clientY };
-      session.pointers.set(event.pointerId, clientPoint);
-
-      if (session.pointers.size === 1) {
-        session.dragPointerId = event.pointerId;
-        session.dragStartClient = clientPoint;
-        session.dragStartTransform = transformRef.current;
-        session.isDragging = false;
-        session.isPinching = false;
-        session.pinchStartPoints = null;
-        session.pinchStartTransform = null;
-      } else if (session.pointers.size === 2) {
-        const pts = [...session.pointers.values()];
-        session.isPinching = true;
-        session.isDragging = false;
-        session.dragPointerId = null;
-        session.dragStartClient = null;
-        session.dragStartTransform = null;
-        session.pinchStartPoints = [toCanvasPoint(pts[0]), toCanvasPoint(pts[1])];
-        session.pinchStartTransform = transformRef.current;
-        suppressNextClickRef.current = true;
-        setIsDragging(true);
-      }
-    },
-    [toCanvasPoint],
-  );
-
-  const handlePointerMove = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      const session = pointerSessionRef.current;
-      if (!session.pointers.has(event.pointerId)) return;
-
-      const clientPoint: Point = { x: event.clientX, y: event.clientY };
-      session.pointers.set(event.pointerId, clientPoint);
-
-      if (
-        session.isPinching &&
-        session.pinchStartPoints &&
-        session.pinchStartTransform &&
-        session.pointers.size >= 2
-      ) {
-        const pts = [...session.pointers.values()];
-        const currentCanvasPts: [Point, Point] = [toCanvasPoint(pts[0]), toCanvasPoint(pts[1])];
-        const next = computePinchTransform(
-          session.pinchStartTransform,
-          session.pinchStartPoints,
-          currentCanvasPts,
-        );
-        applyTransform(next, false);
-        return;
-      }
-
-      if (
-        session.dragPointerId === event.pointerId &&
-        session.dragStartClient &&
-        session.dragStartTransform
-      ) {
-        if (!session.isDragging) {
-          if (!hasExceededDragThreshold(session.dragStartClient, clientPoint, DRAG_THRESHOLD_PX)) {
-            return;
-          }
-          session.isDragging = true;
-          suppressNextClickRef.current = true;
-          setIsDragging(true);
-          try {
-            event.currentTarget.setPointerCapture(event.pointerId);
-          } catch {
-            // Synthetic or detached pointers may not support capture.
-          }
-        }
-
-        const dx = clientPoint.x - session.dragStartClient.x;
-        const dy = clientPoint.y - session.dragStartClient.y;
-        applyTransform(
-          {
-            x: session.dragStartTransform.x + dx,
-            y: session.dragStartTransform.y + dy,
-            scale: session.dragStartTransform.scale,
-          },
-          false,
-        );
-      }
-    },
-    [applyTransform, toCanvasPoint],
-  );
-
-  const finishPointer = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const session = pointerSessionRef.current;
-    if (!session.pointers.has(event.pointerId)) return;
-
-    session.pointers.delete(event.pointerId);
-
-    try {
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
-    } catch {
-      // Ignore release errors for uncaptured pointers.
-    }
-
-    if (session.isPinching && session.pointers.size === 1) {
-      const [remainingId, remainingPt] = [...session.pointers.entries()][0];
-      session.isPinching = false;
-      session.pinchStartPoints = null;
-      session.pinchStartTransform = null;
-      session.dragPointerId = remainingId;
-      session.dragStartClient = remainingPt;
-      session.dragStartTransform = transformRef.current;
-      session.isDragging = true;
-      return;
-    }
-
-    if (session.pointers.size === 0) {
-      const wasGesture = session.isDragging || session.isPinching;
-      session.dragPointerId = null;
-      session.dragStartClient = null;
-      session.dragStartTransform = null;
-      session.isDragging = false;
-      session.isPinching = false;
-      session.pinchStartPoints = null;
-      session.pinchStartTransform = null;
-
-      if (wasGesture) {
-        setIsDragging(false);
-        requestAnimationFrame(() => {
-          suppressNextClickRef.current = false;
-        });
-      }
-    }
-  }, []);
-
-  const handleCanvasClickCapture = useCallback((event: MouseEvent<HTMLDivElement>) => {
-    if (suppressNextClickRef.current) {
-      suppressNextClickRef.current = false;
-      event.stopPropagation();
-      event.preventDefault();
-    }
-  }, []);
-
   const focusNode = useCallback(
     (id: string) => {
       setFocusedId(id);
@@ -793,6 +623,221 @@ export function ActivityTreeDiagram({
       }
     },
     [metaById, router, tree, selectedNodeId, expandedIds, onSelectNode],
+  );
+
+  const toCanvasPoint = useCallback((clientPoint: Point): Point => {
+    const canvas = canvasRef.current;
+    if (!canvas) return clientPoint;
+    const rect = canvas.getBoundingClientRect();
+    return { x: clientPoint.x - rect.left, y: clientPoint.y - rect.top };
+  }, []);
+
+  const clearClickSuppression = useCallback(() => {
+    suppressClickTokenRef.current += 1;
+    suppressNextClickRef.current = false;
+  }, []);
+
+  const armClickSuppression = useCallback(() => {
+    const token = suppressClickTokenRef.current + 1;
+    suppressClickTokenRef.current = token;
+    suppressNextClickRef.current = true;
+    requestAnimationFrame(() => {
+      if (suppressClickTokenRef.current === token) {
+        suppressNextClickRef.current = false;
+      }
+    });
+  }, []);
+
+  const applyGestureAction = useCallback(
+    (action: DiagramGestureAction) => {
+      const transition = reduceDiagramGesture(gestureRef.current, action);
+      gestureRef.current = transition.state;
+      setIsDragging(transition.isDragging);
+
+      const canvas = canvasRef.current;
+      if (canvas && transition.capturePointerId !== null) {
+        try {
+          canvas.setPointerCapture(transition.capturePointerId);
+        } catch {
+          // Synthetic or detached pointers may not support capture.
+        }
+      }
+      if (canvas && transition.releasePointerId !== null) {
+        try {
+          if (canvas.hasPointerCapture(transition.releasePointerId)) {
+            canvas.releasePointerCapture(transition.releasePointerId);
+          }
+        } catch {
+          // Ignore release errors for uncaptured pointers.
+        }
+      }
+
+      if (transition.nextTransform) {
+        applyTransform(transition.nextTransform, false);
+      }
+
+      if (transition.suppressClick) {
+        armClickSuppression();
+      }
+
+      if (transition.selectNodeId !== null) {
+        handleActivateNode(transition.selectNodeId);
+      }
+    },
+    [applyTransform, armClickSuppression, handleActivateNode],
+  );
+
+  // Always clear active drag/gesture state if release or cancel occurs outside the canvas
+  // (e.g. when pointer capture is unavailable) or when the window loses focus.
+  useEffect(() => {
+    const onWindowPointerUp = (event: globalThis.PointerEvent) => {
+      const current = gestureRef.current;
+      if (current.phase === "idle") return;
+
+      const canvas = canvasRef.current;
+      if (
+        current.phase === "pending" &&
+        canvas &&
+        event.target instanceof Node &&
+        !canvas.contains(event.target)
+      ) {
+        applyGestureAction({ type: "pointercancel", pointerId: event.pointerId });
+        return;
+      }
+
+      applyGestureAction({
+        type: "pointerup",
+        pointerId: event.pointerId,
+        clientPoint: { x: event.clientX, y: event.clientY },
+        transform: transformRef.current,
+      });
+    };
+
+    const onWindowPointerCancel = (event: globalThis.PointerEvent) => {
+      if (gestureRef.current.phase === "idle") return;
+      applyGestureAction({ type: "pointercancel", pointerId: event.pointerId });
+    };
+
+    const onWindowBlur = () => {
+      if (gestureRef.current.phase === "idle") return;
+      clearClickSuppression();
+      applyGestureAction({ type: "reset" });
+    };
+
+    const onVisibilityChange = () => {
+      if (!document.hidden || gestureRef.current.phase === "idle") return;
+      clearClickSuppression();
+      applyGestureAction({ type: "reset" });
+    };
+
+    window.addEventListener("pointerup", onWindowPointerUp);
+    window.addEventListener("pointercancel", onWindowPointerCancel);
+    window.addEventListener("blur", onWindowBlur);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pointerup", onWindowPointerUp);
+      window.removeEventListener("pointercancel", onWindowPointerCancel);
+      window.removeEventListener("blur", onWindowBlur);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [applyGestureAction, clearClickSuppression]);
+
+  const handlePointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      clearClickSuppression();
+
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("a, button")) return;
+
+      const nodeEl = target?.closest<HTMLElement>("[data-node-id]") ?? null;
+      const clientPoint: Point = { x: event.clientX, y: event.clientY };
+
+      applyGestureAction({
+        type: "pointerdown",
+        pointerId: event.pointerId,
+        clientPoint,
+        canvasPoint: toCanvasPoint(clientPoint),
+        transform: transformRef.current,
+        nodeId: nodeEl?.dataset.nodeId ?? null,
+      });
+    },
+    [clearClickSuppression, applyGestureAction, toCanvasPoint],
+  );
+
+  const handlePointerMove = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (gestureRef.current.phase === "idle") return;
+
+      if (
+        event.nativeEvent.isTrusted &&
+        event.pointerType === "mouse" &&
+        event.buttons === 0
+      ) {
+        clearClickSuppression();
+        applyGestureAction({ type: "reset" });
+        return;
+      }
+
+      const clientPoint: Point = { x: event.clientX, y: event.clientY };
+      applyGestureAction({
+        type: "pointermove",
+        pointerId: event.pointerId,
+        clientPoint,
+        canvasPoint: toCanvasPoint(clientPoint),
+      });
+    },
+    [applyGestureAction, clearClickSuppression, toCanvasPoint],
+  );
+
+  const handlePointerUp = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (gestureRef.current.phase === "idle") return;
+
+      applyGestureAction({
+        type: "pointerup",
+        pointerId: event.pointerId,
+        clientPoint: { x: event.clientX, y: event.clientY },
+        transform: transformRef.current,
+      });
+    },
+    [applyGestureAction],
+  );
+
+  const handlePointerCancel = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (gestureRef.current.phase === "idle") return;
+
+      applyGestureAction({
+        type: "pointercancel",
+        pointerId: event.pointerId,
+      });
+    },
+    [applyGestureAction],
+  );
+
+  const handleLostPointerCapture = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (gestureRef.current.phase === "idle") return;
+
+      applyGestureAction({
+        type: "lostpointercapture",
+        pointerId: event.pointerId,
+      });
+    },
+    [applyGestureAction],
+  );
+
+  const handleCanvasClickCapture = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (suppressNextClickRef.current) {
+        clearClickSuppression();
+        event.stopPropagation();
+        event.preventDefault();
+      }
+    },
+    [clearClickSuppression],
   );
 
   const handleNextUnread = useCallback(() => {
@@ -988,8 +1033,9 @@ export function ActivityTreeDiagram({
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={finishPointer}
-        onPointerCancel={finishPointer}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onLostPointerCapture={handleLostPointerCapture}
         onClickCapture={handleCanvasClickCapture}
       >
         <div
