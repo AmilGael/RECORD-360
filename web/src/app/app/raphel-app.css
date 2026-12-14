@@ -2171,30 +2171,56 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 .raphel-app .activity-diagram-toolbar {
   flex: none;
 }
+.raphel-app .activity-diagram-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+}
+.raphel-app .activity-diagram-icon-btn {
+  padding: 4px 6px;
+  justify-content: center;
+}
+.raphel-app .activity-diagram-zoom-pct {
+  min-width: 38px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  user-select: none;
+}
 .raphel-app .activity-diagram-canvas {
   position: relative;
   width: 100%;
   max-width: 100%;
   height: 50vh;
   min-height: 420px;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
   background-color: var(--paper);
   background-image: radial-gradient(var(--line-strong) 0.9px, transparent 0.9px);
   background-size: 18px 18px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
+}
+.raphel-app .activity-diagram-canvas.is-dragging {
+  cursor: grabbing;
+}
+.raphel-app .activity-diagram-canvas.is-dragging .activity-diagram-node {
+  cursor: grabbing;
 }
 .raphel-app .activity-diagram-stage {
-  position: relative;
-  flex: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
 }
-.raphel-app .activity-diagram-stage.is-vertical {
-  margin: 0 auto;
-}
-.raphel-app .activity-diagram-stage.is-horizontal {
-  margin: auto 0;
+.raphel-app .activity-diagram-stage.is-animated {
+  transition: transform 180ms var(--ease);
 }
 .raphel-app .activity-diagram-edges {
   position: absolute;
@@ -2222,8 +2248,8 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 6px;
-  padding: 9px 11px 8px;
+  gap: 5px;
+  padding: 8px 10px 7px;
   border-radius: 8px;
   border: 1px solid var(--line-strong);
   background: var(--surface-overlay);
@@ -2327,7 +2353,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 
 .raphel-app .activity-diagram-node-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   min-width: 0;
 }
@@ -2336,6 +2362,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   align-items: center;
   justify-content: center;
   flex: none;
+  margin-top: 2px;
   color: var(--steel);
 }
 .raphel-app .activity-diagram-node.has-unread .activity-diagram-node-icon,
@@ -2346,10 +2373,13 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 .raphel-app .activity-diagram-node-name {
   flex: 1;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.25;
   color: var(--ink);
@@ -2367,6 +2397,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   align-items: center;
   justify-content: center;
   flex: none;
+  margin-top: 2px;
   color: var(--steel);
   transition: transform 150ms var(--ease), color 150ms var(--ease);
 }
@@ -2423,6 +2454,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .raphel-app .activity-diagram-stage,
   .raphel-app .activity-diagram-edge,
   .raphel-app .activity-diagram-node,
   .raphel-app .activity-diagram-node::before,
@@ -2522,6 +2554,14 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
 .raphel-app .activity-tree-action:focus-visible {
   background: var(--paper-3);
   color: var(--ink);
+}
+.raphel-app .activity-tree-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.raphel-app .activity-tree-action:disabled:hover {
+  background: transparent;
+  color: var(--steel);
 }
 .raphel-app .activity-tree-action.is-accent {
   color: var(--accent-text);
@@ -3333,6 +3373,7 @@ body[data-theme="dark"]:has(.raphel-app) { background-color: #141210; }
   .raphel-app .search-clear,
   .raphel-app .ui-select-chip-remove,
   .raphel-app .rail-collapse-btn,
+  .raphel-app .activity-diagram-icon-btn,
   .raphel-app .capture-attachment .btn { min-width: 44px; min-height: 44px; }
 }
 
