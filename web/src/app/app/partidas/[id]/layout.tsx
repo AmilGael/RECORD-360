@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireFreshSession } from "@/lib/auth/session";
 import { loadPartida } from "@/lib/partida/load";
+import { MarkSiteSeen } from "@/components/mark-site-seen";
 
 /**
  * Answers the 404 for a missing or out-of-scope partida before the route's
@@ -19,6 +20,15 @@ export default async function PartidaLayout({
 }) {
   const { id } = await params;
   const user = await requireFreshSession().catch(() => redirect("/login"));
-  if (!(await loadPartida(id, user.id, user.companyId, user.role))) notFound();
-  return children;
+  const partida = await loadPartida(id, user.id, user.companyId, user.role);
+  if (!partida) notFound();
+  // Never call touchProjectSeen during server render: Next.js prefetches
+  // visible `<Link>` targets from /app and the sidebar, which would mark
+  // unvisited sites as seen. `<MarkSiteSeen />` records the visit on mount.
+  return (
+    <>
+      {!partida.project.archivedAt && <MarkSiteSeen projectId={partida.projectId} />}
+      {children}
+    </>
+  );
 }

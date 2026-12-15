@@ -13,7 +13,7 @@ const PARTIDA = "Demolición de revestimientos";
 test.use({ timezoneId: "America/Santo_Domingo" });
 
 async function openObra(page: Page) {
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
 }
 

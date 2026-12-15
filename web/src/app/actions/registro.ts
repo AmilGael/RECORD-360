@@ -71,7 +71,10 @@ export async function logRegistro(_prev: LogResult | null, formData: FormData): 
     // A reminder is a Pendientes row. The badge lives in the /app layout, so
     // the page-only refresh is not enough for it.
     if (reminderDueAt) revalidatePath("/app", "layout");
-    else revalidatePath("/app");
+    else {
+      revalidatePath("/app");
+      revalidatePath("/app/obras");
+    }
     return { ok: true };
   } catch (e) {
     const { t } = await getDict();

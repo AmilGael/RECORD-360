@@ -26,7 +26,7 @@ for (const lang of langs) {
       await setLang(page, lang);
       await setTheme(page, theme);
       await loginAs(page, "admin");
-      await page.goto("/app");
+      await page.goto("/app/obras");
       await follow(page, startsWith(OBRA));
       await expect(page.getByRole("button", { name: t.project.newRegistro, exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: other.project.newRegistro, exact: true })).toHaveCount(0);

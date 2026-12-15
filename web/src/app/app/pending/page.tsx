@@ -193,7 +193,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
               icon={<CheckCircle size={18} />}
               title={P.empty}
               hint={P.emptyHint}
-              action={{ href: "/app", label: P.emptyAction }}
+              action={{ href: "/app/obras", label: P.emptyAction }}
             />
           )
         }

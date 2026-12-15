@@ -42,7 +42,7 @@ test.beforeEach(async ({ page }) => {
 
 test("R-18 a date is typed with digits only or picked", async ({ page }) => {
   test.setTimeout(180_000);
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   const obra = new URL(page.url()).pathname;
   await page.goto(`${obra}/informes`);
@@ -81,7 +81,7 @@ test("R-18 a time is typed with digits, blanks fail required", async ({ page }) 
   await expect(when).toHaveValue("05/01/2030, 8:30 a. m.");
   await expect(hidden).toHaveValue("2030-01-05T08:30");
 
-  await page.goto(page.url().replace(/\/app\/.*$/, "/app"));
+  await page.goto(page.url().replace(/\/app\/.*$/, "/app/obras"));
   await follow(page, startsWith(OBRA));
   await page.goto(`${new URL(page.url()).pathname}/solicitudes`);
   await page.waitForLoadState("networkidle");
@@ -97,7 +97,7 @@ test("R-18 a time is typed with digits, blanks fail required", async ({ page }) 
 
 test("R-18 the partida date filters take digits", async ({ page }) => {
   test.setTimeout(180_000);
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   await follow(page, startsWith(BLOQUE));
   await page.locator(".partida-filter-bar .ui-disclosure-trigger").first().click();

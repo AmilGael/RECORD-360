@@ -29,7 +29,7 @@ test("R-29 date fields are labeled by id, not wrapped", async ({ page }) => {
   await page.goto("/app/notifications");
   await expectDateLabels(page, ".filters-sheet", "notifications", 2);
 
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   const obra = new URL(page.url()).pathname;
   await follow(page, startsWith(BLOQUE));

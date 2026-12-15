@@ -22,7 +22,7 @@ const ROUTES = [
 
 /** The demo obra's path (no query), from the obras list. */
 async function obraPath(page: Page): Promise<string> {
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await page.waitForLoadState("networkidle");
   const obra = page.getByRole("link", { name: startsWith(OBRA) }).first();
   await expect(obra).toBeVisible();
@@ -193,7 +193,7 @@ test("legacy ?tab= links land on the matching route and keep other params", asyn
   // the redirect runs in the browser (the page streams under loading.tsx), so
   // wait for the address bar to lose `tab`, then check what it kept.
   await setLang(page, "es");
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   await follow(page, startsWith(BLOQUE));
   await expectWorkspaceReady(page, dictionaries.es);

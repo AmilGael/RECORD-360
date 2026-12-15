@@ -117,6 +117,7 @@ export async function POST(request: Request) {
     revalidatePath(`/app/projects/${partida.projectId}`);
     revalidatePath(`/app/partidas/${partidaId}`);
     revalidatePath("/app");
+    revalidatePath("/app/obras");
     return Response.json({ id }, { status: 200 });
   } catch (e) {
     if (e instanceof Error && e.message === "Unauthorized") return rejected("session_expired", 401);

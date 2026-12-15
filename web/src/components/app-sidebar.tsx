@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, Bell, Folder, LogOut, PanelLeft, Settings, ShieldCheck, Users } from "@/components/icons";
+import { Activity, AlertCircle, Bell, Folder, LogOut, PanelLeft, Settings, ShieldCheck, Users } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SignOutForm } from "@/components/sign-out-form";
@@ -21,7 +21,7 @@ export type AppSidebarProps = {
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   labels: {
-    nav: { sites: string; notifications: string; team: string; settings: string; pending: string; accessRequests?: string };
+    nav: { activity: string; sites: string; notifications: string; team: string; settings: string; pending: string; accessRequests?: string };
     navigation: string;
     preferences: string;
     signOut: string;
@@ -59,7 +59,11 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const isOn = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  const sitesActive = pathname === "/app" || pathname.startsWith("/app/projects/") || pathname.startsWith("/app/partidas/");
+  const activityActive = pathname === "/app";
+  const sitesActive =
+    pathname === "/app/obras" ||
+    pathname.startsWith("/app/projects/") ||
+    pathname.startsWith("/app/partidas/");
 
   return (
     <aside className="app-sidebar">
@@ -87,10 +91,20 @@ export function AppSidebar({
         <nav className="sidebar-nav" aria-label={labels.navigation}>
           <Link
             href="/app"
+            className={`sidebar-link${activityActive ? " is-on" : ""}`}
+            title={collapsed ? labels.nav.activity : undefined}
+            aria-label={collapsed ? labels.nav.activity : undefined}
+            aria-current={activityActive ? "page" : undefined}
+          >
+            <Activity size={16} />
+            <span className="rail-hide-collapsed">{labels.nav.activity}</span>
+          </Link>
+          <Link
+            href="/app/obras"
             className={`sidebar-link${sitesActive ? " is-on" : ""}`}
             title={collapsed ? labels.nav.sites : undefined}
             aria-label={collapsed ? labels.nav.sites : undefined}
-            aria-current={pathname === "/app" ? "page" : undefined}
+            aria-current={pathname === "/app/obras" ? "page" : undefined}
           >
             <Folder size={16} />
             <span className="rail-hide-collapsed">{labels.nav.sites}</span>

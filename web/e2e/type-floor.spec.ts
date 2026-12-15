@@ -44,7 +44,7 @@ for (const lang of langs) {
       await loginAs(page, "admin");
       const t = dictionaries[lang];
 
-      await page.goto("/app");
+      await page.goto("/app/obras");
       await follow(page, startsWith(OBRA));
       await follow(page, startsWith(BLOQUE));
       await expect(page.locator(".space-head")).toBeVisible();
@@ -110,11 +110,15 @@ for (const lang of langs) {
       }
 
       await loginAs(page, "admin");
-      expect(await fontPx(page, ".kicker")).toBeGreaterThanOrEqual(12);
+      expect(await smallText(page, "main"), "activity home").toEqual([]);
       if (phone) expect(await overflow(page), "home").toBeLessThanOrEqual(1);
       if (phone && theme === "dark") {
         await page.screenshot({ ...shot, path: `e2e/artifacts/r-30/home-${lang}-dark-390.png` });
       }
+
+      await page.goto("/app/obras");
+      expect(await fontPx(page, ".kicker")).toBeGreaterThanOrEqual(12);
+      if (phone) expect(await overflow(page), "obras").toBeLessThanOrEqual(1);
 
       // Page content only: the sidebar also lists recent obras.
       const demo = page.getByRole("main").getByRole("link", { name: "E2E Obra Demo" });

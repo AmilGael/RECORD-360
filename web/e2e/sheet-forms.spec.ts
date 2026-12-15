@@ -14,7 +14,7 @@ import { pickRadio } from "./helpers/radio";
 const langs: Lang[] = ["es", "en"];
 
 async function obraPath(page: Page): Promise<string> {
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   return new URL(page.url()).pathname;
 }

@@ -42,6 +42,7 @@ export async function updatePartidaProgress(formData: FormData) {
   revalidatePath(`/app/projects/${partida.projectId}`);
   revalidatePath(`/app/partidas/${partida.id}`);
   revalidatePath("/app");
+  revalidatePath("/app/obras");
 }
 
 /** Panel form. The bare PartidaProgressForm keeps the throw. */

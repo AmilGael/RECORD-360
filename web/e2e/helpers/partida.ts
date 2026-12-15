@@ -89,7 +89,7 @@ export async function createPartidaInWorkspace(page: Page, t: T, name: string): 
 
 /** Opens the e2e partida's Cuaderno, creating the partida in bloque Sala on first use. */
 export async function openTestPartida(page: Page, t: T): Promise<void> {
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   await follow(page, startsWith(BLOQUE));
   await expectWorkspaceReady(page, t);

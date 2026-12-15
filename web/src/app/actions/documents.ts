@@ -206,6 +206,7 @@ export async function createDocument(_prev: DocResult | null, formData: FormData
       })),
     });
     revalidatePath(`/app/projects/${projectId}`);
+    revalidatePath("/app");
     return { ok: true };
   } catch (e) {
     const { t } = await getDict();
@@ -284,6 +285,7 @@ export async function registerDocument(_prev: DocResult | null, formData: FormDa
       data: { projectId, segmentId, kind, title, fileName, url: `/api/media/${key}`, sha256, fileType, thumbKey, uploadedById: user.id! },
     });
     revalidatePath(`/app/projects/${projectId}`);
+    revalidatePath("/app");
     return { ok: true };
   } catch (e) {
     const { t } = await getDict();

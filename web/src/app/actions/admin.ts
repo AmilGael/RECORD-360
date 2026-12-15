@@ -87,6 +87,7 @@ export async function createProject(formData: FormData) {
     return project;
   }));
   revalidatePath("/app");
+  revalidatePath("/app/obras");
 }
 
 export async function createPartida(formData: FormData) {
@@ -160,6 +161,7 @@ export async function createSegment(formData: FormData) {
   }
   revalidatePath(`/app/projects/${projectId}`);
   revalidatePath("/app");
+  revalidatePath("/app/obras");
 }
 
 // Permanent bloque delete (R3.3). Same policy family as purgeProject/purgePartida:
@@ -217,6 +219,7 @@ export async function deleteSegment(formData: FormData) {
     ...messageFields("delete.segment", { name: segment.name, actor: actor?.name ?? null }),
   })));
   revalidatePath(`/app/projects/${segment.projectId}`);
+  revalidatePath("/app");
 }
 
 // Soft delete: archive an obra. Its partidas and immutable registros are
@@ -302,6 +305,7 @@ export async function updateProjectCover(formData: FormData) {
   });
   if (previousKey && previousKey !== coverImageKey) await removeReplacedObject(previousKey, "updateProjectCover");
   revalidatePath("/app");
+  revalidatePath("/app/obras");
   revalidatePath(`/app/projects/${id}`);
 }
 
@@ -357,13 +361,14 @@ export async function purgeProject(formData: FormData) {
   const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignedUserIds])].filter((uid) => uid !== actorId);
 
   revalidatePath("/app");
+  revalidatePath("/app/obras");
   await createNotifications(recipientIds.map((userId) => ({
     companyId,
     userId,
     type: "delete.permanent",
     ...messageFields("delete.project", { name: projectName, actor: actor?.name ?? null }),
   })));
-  redirect("/app");
+  redirect("/app/obras");
 }
 
 export async function createUser(formData: FormData) {
