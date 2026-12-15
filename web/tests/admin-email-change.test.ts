@@ -216,9 +216,11 @@ describe("updateUserEmail", () => {
     authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
     const before = await prisma.user.findUniqueOrThrow({ where: { id: otherAdminId } });
 
+    sendMock.mockReset();
     expect(
       await rejectedText(updateUserEmail(fd({ userId: otherAdminId, email: `takeover-${s}@evil.do` }))),
     ).toBe(dictionaries.es.serverErrors.cannotChangeAdminEmail);
+    expect(sendMock).not.toHaveBeenCalled();
 
     const after = await prisma.user.findUniqueOrThrow({ where: { id: otherAdminId } });
     expect(after.email).toBe(before.email);
@@ -227,6 +229,7 @@ describe("updateUserEmail", () => {
 
   it("lets an admin change their own email without ending their own session", async () => {
     authMock.mockResolvedValue({ user: { id: otherAdminId, companyId, role: "ADMIN" } });
+    sendMock.mockReset();
     const before = await prisma.user.findUniqueOrThrow({ where: { id: otherAdminId } });
     const nextEmail = `adm2-new-${s}@obra.do`;
 
@@ -235,6 +238,19 @@ describe("updateUserEmail", () => {
     const after = await prisma.user.findUniqueOrThrow({ where: { id: otherAdminId } });
     expect(after.email).toBe(nextEmail);
     expect(after.sessionVersion).toBe(before.sessionVersion);
+    // The old address still hears about it, without claiming sessions were closed.
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(sendMock.mock.calls[0][0].to).toBe(before.email);
+    expect(sendMock.mock.calls[0][0].text).not.toContain("sesiones");
+  });
+
+  it("refuses an archived member", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const archived = await prisma.user.create({
+      data: { email: `arch-${s}@x.do`, name: "Arch", role: "RESIDENT", companyId, passwordHash: "x", emailVerifiedAt: new Date(), disabledAt: new Date() },
+    });
+    await expect(updateUserEmail(fd({ userId: archived.id, email: `arch-new-${s}@obra.do` }))).rejects.toThrow(/Forbidden/);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: archived.id } })).email).toBe(`arch-${s}@x.do`);
   });
 
   it("ends the member's sessions and tells the old address when an activated member's email moves", async () => {
@@ -251,6 +267,7 @@ describe("updateUserEmail", () => {
     const msg = sendMock.mock.calls[0][0];
     expect(msg.to).toBe(before.email);
     expect(msg.text).toContain(nextEmail);
+    expect(msg.text).toContain("Se cerraron tus sesiones abiertas.");
   });
 
   it("sends no notice for an unactivated member", async () => {

@@ -119,6 +119,14 @@ export async function updateUserProfile(formData: FormData) {
   const target = await prisma.user.findFirst({ where: { id: userId, companyId: actor.companyId } });
   if (!target || target.role === Role.SUPERADMIN || target.disabledAt) throw new Error("Forbidden");
   if (actor.role === Role.MANAGER && target.role === Role.ADMIN) throw new Error("Forbidden");
+  // A firma signs documents: one admin can't replace another admin's.
+  const signature = formData.get("signature");
+  if (
+    target.role === Role.ADMIN && target.id !== actor.id
+    && signature instanceof File && signature.size > 0
+  ) {
+    throw new UserError("cannotChangeAdminFirma");
+  }
 
   if (await applyProfileChanges(actor, target, formData)) {
     revalidatePath("/app/admin");

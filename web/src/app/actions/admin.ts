@@ -609,7 +609,7 @@ export async function updateUserEmail(formData: FormData) {
 
   const userId = String(formData.get("userId") ?? "");
   const target = await prisma.user.findFirst({ where: { id: userId, companyId: actor.companyId } });
-  if (!target || target.role === Role.SUPERADMIN) throw new Error("Forbidden");
+  if (!target || target.role === Role.SUPERADMIN || target.disabledAt) throw new Error("Forbidden");
   const isSelf = target.id === actor.id;
   if (target.role === Role.ADMIN && !isSelf) throw new UserError("cannotChangeAdminEmail");
 
@@ -619,8 +619,18 @@ export async function updateUserEmail(formData: FormData) {
     return;
   }
 
+  let notice: { oldEmail: string; name: string } | null = null;
   try {
-    await prisma.$transaction(async (tx) => {
+    notice = await prisma.$transaction(async (tx) => {
+      // Lock the row so a concurrent activation or second email change can't
+      // leave the notice and audit pointing at a stale address or state.
+      const [locked] = await tx.$queryRaw<
+        { email: string; name: string; role: Role; disabledAt: Date | null; emailVerifiedAt: Date | null }[]
+      >`SELECT "email", "name", "role", "disabledAt", "emailVerifiedAt" FROM "User" WHERE "id" = ${target.id} FOR UPDATE`;
+      if (!locked || locked.role === Role.SUPERADMIN || locked.disabledAt) throw new Error("Forbidden");
+      if (locked.role === Role.ADMIN && !isSelf) throw new UserError("cannotChangeAdminEmail");
+      if (locked.email === email) return null;
+
       const existing = await tx.user.findFirst({
         where: {
           id: { not: target.id },
@@ -646,9 +656,10 @@ export async function updateUserEmail(formData: FormData) {
         action: "user.email_changed",
         targetType: "User",
         targetId: target.id,
-        summary: `Correo cambiado: ${target.email} → ${email}`,
-        metadata: { oldEmail: target.email, newEmail: email },
+        summary: `Correo cambiado: ${locked.email} → ${email}`,
+        metadata: { oldEmail: locked.email, newEmail: email },
       });
+      return locked.emailVerifiedAt ? { oldEmail: locked.email, name: locked.name } : null;
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -657,8 +668,8 @@ export async function updateUserEmail(formData: FormData) {
     throw e;
   }
 
-  if (target.emailVerifiedAt) {
-    await sendBestEffort(emailChangedNoticeEmail(target.email, target.name, email));
+  if (notice) {
+    await sendBestEffort(emailChangedNoticeEmail(notice.oldEmail, notice.name, email, { sessionsRevoked: !isSelf }));
   }
 
   revalidatePath("/app/admin");
