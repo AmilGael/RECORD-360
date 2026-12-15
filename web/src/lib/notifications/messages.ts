@@ -17,6 +17,7 @@ export const MESSAGE_KEYS = [
   "delete.partida", "delete.segment", "delete.project",
   "informe.ready", "informe.failed",
   "supervision.created", "supervision.replied",
+  "budget.imported",
 ] as const;
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 export type MessageParams = Record<string, string | null>;
@@ -40,6 +41,7 @@ export type MessageParamsMap = {
   "informe.failed": { error: ServerErrorKey };
   "supervision.created": { project: string; critical: string };
   "supervision.replied": { project: string; name: string };
+  "budget.imported": { project: string; count: string };
 };
 
 class BadParams extends Error {}
@@ -106,6 +108,11 @@ function build(key: string, p: MessageParams, lang: Lang): NotificationMessage |
         title: fill(m.supervisionReplied, { project: str(p, "project") }),
         body: fill(m.supervisionRepliedBody, { name: str(p, "name") }),
       };
+    case "budget.imported":
+      return {
+        title: fill(m.budgetImported, { project: str(p, "project"), count: str(p, "count") }),
+        body: null,
+      };
     default: return null;
   }
 }
@@ -164,6 +171,7 @@ const ENGLISH_TEMPLATE_TEXT: Record<MessageKey, string> = (() => {
     "informe.failed": join(d.informes.notifyFailed),
     "supervision.created": join(m.supervisionCreated, m.supervisionCreatedBody),
     "supervision.replied": join(m.supervisionReplied, m.supervisionRepliedBody),
+    "budget.imported": join(m.budgetImported),
   };
 })();
 

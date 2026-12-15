@@ -23,6 +23,7 @@ export const SIZE_CAP: Record<AttachmentType, number> = {
   PDF: 30 * 1024 * 1024,
   AUDIO: 30 * 1024 * 1024,
   VIDEO: 50 * 1024 * 1024,
+  SPREADSHEET: 10 * 1024 * 1024,
 };
 
 /**

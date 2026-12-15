@@ -17,12 +17,24 @@ export const ALLOWED: Record<string, { ext: string; kind: AttachmentType }> = {
   "audio/webm": { ext: ".weba", kind: "AUDIO" },
 };
 
+/** Budget evidence only. Kept out of ALLOWED so a registro cannot upload a spreadsheet. */
+export const BUDGET_ALLOWED: Record<string, { ext: string; kind: "SPREADSHEET" }> = {
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": { ext: ".xlsx", kind: "SPREADSHEET" },
+  "application/vnd.ms-excel": { ext: ".xls", kind: "SPREADSHEET" },
+  "text/csv": { ext: ".csv", kind: "SPREADSHEET" },
+};
+
 /** Extension for an allowed upload MIME type, or undefined if not allowed. */
 export function extensionForType(contentType: string): string | undefined {
-  return ALLOWED[contentType]?.ext;
+  return ALLOWED[contentType]?.ext ?? BUDGET_ALLOWED[contentType]?.ext;
 }
 
 /** AttachmentType (IMAGE/VIDEO/PDF/AUDIO) for an allowed MIME type, or undefined. */
 export function attachmentKindForType(contentType: string): AttachmentType | undefined {
   return ALLOWED[contentType]?.kind;
+}
+
+/** Spreadsheet MIME for a budget upload, or undefined. Never used by registros. */
+export function budgetKindForType(contentType: string): "SPREADSHEET" | undefined {
+  return BUDGET_ALLOWED[contentType]?.kind;
 }

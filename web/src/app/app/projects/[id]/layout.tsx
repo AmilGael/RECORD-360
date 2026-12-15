@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireFreshSession } from "@/lib/auth/session";
 import { getDict } from "@/i18n/server";
-import { hasCompanyWideAccess } from "@/lib/authz/projects";
+import { canManageProjectStructure, hasCompanyWideAccess } from "@/lib/authz/projects";
 import { coverModel } from "@/lib/project/cover";
 import { loadProject } from "@/lib/project/load";
 import { projectProgress } from "@/lib/project/progress";
@@ -52,6 +52,10 @@ export default async function ProjectLayout({
     { id: "ungrouped", name: P.ungrouped, partidas: open(project.partidas) },
   ].filter((group) => group.partidas.length > 0);
   const teamHref = projectTabHref(project.id, "equipo");
+  const canImport = await canManageProjectStructure(
+    { id: sessionUser.id, companyId: sessionUser.companyId, role: sessionUser.role },
+    project.id,
+  );
   const cover = coverModel(project.coverImageKey);
 
   return (
@@ -104,6 +108,7 @@ export default async function ProjectLayout({
             />
           )}
           <OverflowMenu label={P.moreActions}>
+            {canImport && <Link href={`/app/projects/${project.id}/importar`} className="icon-action">{P.importBudget}</Link>}
             {isAdmin && <RenameProjectForm projectId={project.id} currentName={project.name} t={{ rename: P.rename, save: P.save }} />}
             {isOwner && <Link href={`${teamHref}#portada`} className="icon-action"><Upload size={14} />{P.changeCover}</Link>}
             <Link href={`${teamHref}#codigo`} className="icon-action"><QrCode size={14} />{P.qrMenu}</Link>

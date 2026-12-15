@@ -1,0 +1,306 @@
+import { describe, expect, it } from "vitest";
+import type { BudgetCell, BudgetGrid } from "@/lib/budget/cells";
+import { csvGrid, csvSeparator, decodeCsv } from "@/lib/budget/csv";
+import { parseSheet, parseWorkbook } from "@/lib/budget/parse";
+import { detectDecimal, previewDecimal } from "@/lib/budget/quantity";
+import { readBudgetBytes } from "@/lib/budget/read";
+
+function row(...cells: Array<BudgetCell | string | number | null>): BudgetCell[] {
+  return cells.map((cell) => {
+    if (cell == null || cell === "") return {};
+    if (typeof cell === "string") return { w: cell };
+    if (typeof cell === "number") return { n: cell, w: String(cell) };
+    return cell;
+  });
+}
+
+function sheet(name: string, rows: BudgetCell[][], extra?: Partial<BudgetGrid>): BudgetGrid {
+  return { name, rows, ...extra };
+}
+
+const header = row("ITEM", "DESCRIPCION", "UD", "CANT");
+
+describe("budget parser", () => {
+  it("treats any non-letter code with a unit or a quantity as an item", () => {
+    const parsed = parseSheet(sheet("Estructura", [
+      header,
+      row("1", "Cimentacion", "", ""),
+      row("2", "Muro", "m2", 40),
+      row("1.1.1", "Zapata", "m3", 1.5),
+      row("A-1", "Columna", "ud", 4),
+      row("a", "Detalle", "ud", 1),
+    ]), "dot");
+    const byCode = Object.fromEntries(parsed.rows.map((line) => [line.code || line.role, line.role]));
+    expect(byCode["1"]).toBe("chapter");
+    expect(parsed.rows.find((line) => line.code === "1")?.checked).toBe(false);
+    expect(parsed.rows.find((line) => line.code === "2")?.role).toBe("item");
+    expect(parsed.rows.find((line) => line.code === "2")?.checked).toBe(true);
+    expect(parsed.rows.find((line) => line.code === "1.1.1")?.checked).toBe(true);
+    expect(parsed.rows.find((line) => line.code === "A-1")?.checked).toBe(true);
+    expect(parsed.rows.find((line) => line.code === "a")?.role).toBe("label");
+    expect(parsed.rows.find((line) => line.code === "a")?.checked).toBe(false);
+  });
+
+  it("checks description rows on a sheet that has no codes", () => {
+    const parsed = parseSheet(sheet("Lista", [
+      row("Concepto", "Unidad", "Cantidad"),
+      row("Losa", "m2", 8),
+      row("Nota suelta", "", ""),
+    ]), "dot");
+    const item = parsed.rows.find((line) => line.description === "Losa");
+    expect(item?.role).toBe("item");
+    expect(item?.checked).toBe(true);
+    expect(parsed.checked).toBe(true);
+  });
+
+  it("keeps code-less unit rows as sub-lines when the sheet has coded items", () => {
+    const parsed = parseSheet(sheet("Bano", [
+      header,
+      row("2.01", "Acabado", "Pa", 1),
+      row("a", "Pieza", "Pa", 1),
+      row("", "Tornillo", "Pa", 1),
+    ]), "dot");
+    expect(parsed.rows.find((line) => line.description === "Tornillo")?.role).toBe("subline");
+    expect(parsed.rows.find((line) => line.description === "Tornillo")?.checked).toBe(false);
+    expect(parsed.rows.find((line) => line.code === "2.01")?.checked).toBe(true);
+  });
+
+  it("reads a displayed code, not the binary float", () => {
+    const parsed = parseSheet(sheet("Bano", [
+      header,
+      row({ n: 2.0199999999999996, w: "2.02" }, "Muro", "m2", { n: 12, w: "12.00" }),
+    ]), "dot");
+    expect(parsed.rows[0]?.code).toBe("2.02");
+    expect(parsed.rows[0]?.quantity).toBe(12);
+  });
+
+  it("keeps an integer chapter when the row repeats the column titles", () => {
+    const parsed = parseSheet(sheet("Hoja1", [
+      row("", "", "", ""),
+      row("NIVEL 01", "", "", ""),
+      row("Item", "Descripcion", "Cantidad", "Unidad"),
+      row({ n: 1, w: "1.0" }, "Preliminares", "Cantidad", "UD"),
+      row({ n: 1.01, w: "1.01" }, "Muro", 12, "m2"),
+    ]), "dot");
+    expect(parsed.rows.find((line) => line.description === "Preliminares")?.role).toBe("chapter");
+    expect(parsed.rows.find((line) => line.description === "Muro")?.checked).toBe(true);
+    expect(parsed.rows.find((line) => line.description === "Muro")?.bloque).toBe("NIVEL 01");
+  });
+
+  it("leaves a sheet unchecked when the synonyms miss the header, then accepts a manual map", () => {
+    const grid = sheet("Obra", [
+      row("Rubro", "Detalle de obra", "Med", "Metros"),
+      row("1.01", "Muro", "m2", "12.5"),
+    ]);
+    const first = parseWorkbook([grid]);
+    expect(first.sheets[0]?.headerRow).toBeNull();
+    expect(first.sheets[0]?.checked).toBe(false);
+    expect(first.sheets[0]?.omitted).toEqual([
+      { sheet: "Obra", row: 1, reason: "no-header" },
+      { sheet: "Obra", row: 2, reason: "no-header" },
+    ]);
+    const mapped = parseSheet(grid, "dot", {
+      headerRow: 0,
+      mapping: { code: 0, description: 1, unit: 2, quantity: 3 },
+    });
+    expect(mapped.rows[0]?.role).toBe("item");
+    expect(mapped.rows[0]?.quantity).toBe(12.5);
+    expect(mapped.rows[0]?.checked).toBe(true);
+  });
+
+  it("asks once when every text quantity looks like 1.250, then applies the choice to the file", () => {
+    const grid = sheet("Obra", [
+      header,
+      row("1.01", "Muro", "m2", { w: "1.250" }),
+      row("1.02", "Piso", "m2", { w: "2.500" }),
+    ]);
+    const asked = parseWorkbook([grid]);
+    expect(asked.needsDecimal).toBe(true);
+    expect(asked.decimalSamples).toContain("1.250");
+    expect(previewDecimal("1.250")).toEqual({ dot: 1.25, comma: 1250 });
+    expect(parseWorkbook([grid], { decimal: "dot" }).sheets[0]?.rows[0]?.quantity).toBe(1.25);
+    expect(parseWorkbook([grid], { decimal: "comma" }).sheets[0]?.rows[1]?.quantity).toBe(2500);
+  });
+
+  it("uses a numeric cell as a number and ignores its thousands text", () => {
+    const parsed = parseSheet(sheet("Obra", [
+      header,
+      row("1.01", "Muro", "m2", { n: 1250, w: "1,250.00" }),
+      row("1.02", "Piso", "m2", { n: 1.5, w: "1,50" }),
+    ]), "comma");
+    expect(parsed.rows.map((line) => line.quantity)).toEqual([1250, 1.5]);
+  });
+
+  it("decides the decimal mark from a token that is not ambiguous", () => {
+    expect(detectDecimal(["1,250.50"]).mark).toBe("dot");
+    expect(detectDecimal(["1.250,50"]).mark).toBe("comma");
+    expect(detectDecimal(["1,25"]).mark).toBe("comma");
+    expect(detectDecimal(["1.250"]).mark).toBeNull();
+  });
+
+  it("keeps a row with a broken code and a description, and counts every skipped row", () => {
+    const parsed = parseSheet(sheet("Habitacion", [
+      header,
+      row({ error: "#REF!", w: "#REF!" }, "Muro roto", "m2", 3),
+      row("", "", "", "solo un calculo"),
+    ]), "dot");
+    const broken = parsed.rows.find((line) => line.description === "Muro roto");
+    expect(broken?.role).toBe("error");
+    expect(broken?.checked).toBe(false);
+    expect(broken?.warnings).toContain("error-code");
+    expect(parsed.omitted).toEqual([{ sheet: "Habitacion", row: 3, reason: "unrecognized" }]);
+  });
+
+  it("appends a continuation to the original description and leaves the name alone", () => {
+    const parsed = parseSheet(sheet("Cocina", [
+      header,
+      row("1.01", "Muro", "m2", 3),
+      row("", "* incluye el repello", "", ""),
+    ]), "dot");
+    const item = parsed.rows[0];
+    expect(item?.name).toBe("Muro");
+    expect(item?.budgetDescription).toBe("Muro\nincluye el repello");
+    expect(parsed.rows).toHaveLength(1);
+  });
+
+  it("starts a summary sheet unchecked by its name or because most rows are totals", () => {
+    const named = parseSheet(sheet("Sumario general", [
+      header,
+      row("1.01", "Muro", "m2", 3),
+    ]), "dot");
+    expect(named.summary).toBe(true);
+    expect(named.checked).toBe(false);
+
+    const otherName = parseSheet(sheet("Cierre", [
+      header,
+      row("1.01", "Muro", "m2", 3),
+      row("", "Subtotal", "", 9),
+      row("", "ITBIS", "", 1),
+      row("", "Total", "", 10),
+    ]), "dot");
+    expect(otherName.summary).toBe(true);
+    expect(otherName.checked).toBe(false);
+    expect(otherName.rows.filter((line) => line.role === "total")).toHaveLength(3);
+  });
+
+  it("drops the quantity and warns when a formula has no cached value", () => {
+    const parsed = parseSheet(sheet("Habitacion", [
+      header,
+      row("1.01", "Muro", "m2", { uncached: true }),
+    ]), "dot");
+    expect(parsed.rows[0]?.quantity).toBeNull();
+    expect(parsed.rows[0]?.warnings).toContain("uncached");
+    expect(parsed.rows[0]?.role).toBe("item");
+  });
+
+  it("opens a new bloque at a level heading and warns on duplicate codes", () => {
+    const parsed = parseSheet(sheet("2.Nueva Hab.", [
+      header,
+      row("1.01", "Muro", "m2", 3),
+      row("", "2do Nivel", "", ""),
+      row("1.01", "Piso", "m2", 4),
+    ]), "dot");
+    expect(parsed.rows.find((line) => line.description === "Muro")?.bloque).toBe("Nueva Hab");
+    expect(parsed.rows.find((line) => line.description === "Piso")?.bloque).toBe("2do Nivel");
+    expect(parsed.rows.find((line) => line.description === "Piso")?.warnings).toContain("duplicate-code");
+  });
+
+  it("leaves a hidden sheet unchecked and counts a hidden row", () => {
+    const parsed = parseSheet(sheet("Notas", [
+      header,
+      row("1.01", "Muro", "m2", 3),
+      row("1.02", "Oculto", "m2", 1),
+    ], { hidden: true, hiddenRows: [2] }), "dot");
+    expect(parsed.checked).toBe(false);
+    expect(parsed.rows.map((line) => line.description)).toEqual(["Muro"]);
+    expect(parsed.omitted).toEqual([{ sheet: "Notas", row: 3, reason: "hidden" }]);
+  });
+
+  it("warns on text and negative quantities", () => {
+    const parsed = parseSheet(sheet("Obra", [
+      header,
+      row("1.01", "Global", "Pa", { w: "global" }),
+      row("1.02", "Ajuste", "m2", -2),
+    ]), "dot");
+    expect(parsed.rows[0]?.warnings).toContain("quantity-text");
+    expect(parsed.rows[0]?.quantity).toBeNull();
+    expect(parsed.rows[1]?.warnings).toContain("negative");
+    expect(parsed.rows[1]?.quantity).toBe(-2);
+  });
+
+  it("tags an item with the chapter above it", () => {
+    const parsed = parseSheet(sheet("Obra", [
+      header,
+      row("1", "Preliminares", "", ""),
+      row("1.01", "Muro", "m2", 3),
+    ]), "dot");
+    expect(parsed.rows.find((line) => line.code === "1.01")?.chapter).toBe("Preliminares");
+  });
+});
+
+describe("budget csv", () => {
+  it("reads a semicolon file and a comma file", () => {
+    const semi = "Item;Descripcion;Ud;Cant\n1.01;Muro;m2;1,5\n";
+    expect(csvSeparator(semi)).toBe(";");
+    const grid = csvGrid("lista", new TextEncoder().encode(semi));
+    const parsed = parseWorkbook([grid], { decimal: "comma" });
+    expect(parsed.sheets[0]?.rows[0]?.quantity).toBe(1.5);
+    expect(parsed.sheets[0]?.rows[0]?.unit).toBe("m2");
+
+    const comma = 'Item,Descripcion,Ud,Cant\n1.01,"Muro, norte",m2,1.5\n';
+    expect(csvSeparator(comma)).toBe(",");
+    const quoted = parseWorkbook([csvGrid("lista", new TextEncoder().encode(comma))]);
+    expect(quoted.sheets[0]?.rows[0]?.description).toBe("Muro, norte");
+    expect(quoted.sheets[0]?.rows[0]?.quantity).toBe(1.5);
+  });
+
+  it("reads Windows-1252 when the bytes are not UTF-8", () => {
+    const bytes = Uint8Array.from([
+      ..."Item,Descripci".split("").map((char) => char.charCodeAt(0)),
+      0xf3,
+      ..."n,Ud,Cant\n1.01,Muro,m2,2\n".split("").map((char) => char.charCodeAt(0)),
+    ]);
+    expect(decodeCsv(bytes)).toContain("Descripción");
+    const parsed = parseWorkbook([csvGrid("lista", bytes)]);
+    expect(parsed.sheets[0]?.rows[0]?.description).toBe("Muro");
+  });
+});
+
+describe("budget workbook reader", () => {
+  it("reads an xlsx, including a hidden sheet, through SheetJS", async () => {
+    const XLSX = await import("xlsx");
+    const book = XLSX.utils.book_new();
+    const visible = XLSX.utils.aoa_to_sheet([
+      ["ITEM", "DESCRIPCION", "UD", "CANT"],
+      [1.01, "Muro", "m2", 12.5],
+    ]);
+    const hidden = XLSX.utils.aoa_to_sheet([
+      ["ITEM", "DESCRIPCION", "UD", "CANT"],
+      [2, "Piso", "m2", 4],
+    ]);
+    XLSX.utils.book_append_sheet(book, visible, "Obra");
+    XLSX.utils.book_append_sheet(book, hidden, "Oculta");
+    book.Workbook = { Sheets: [{ Hidden: 0 }, { Hidden: 1 }] };
+    const bytes = XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const grids = await readBudgetBytes(new Uint8Array(bytes), "obra.xlsx", async () => XLSX as never);
+    expect(grids.map((grid) => grid.name)).toEqual(["Obra", "Oculta"]);
+    expect(grids[1]?.hidden).toBe(true);
+    const parsed = parseWorkbook(grids);
+    expect(parsed.needsDecimal).toBe(false);
+    expect(parsed.sheets[0]?.checked).toBe(true);
+    expect(parsed.sheets[0]?.rows[0]?.code).toBe("1.01");
+    expect(parsed.sheets[0]?.rows[0]?.quantity).toBe(12.5);
+    expect(parsed.sheets[1]?.checked).toBe(false);
+  });
+
+  it("rejects a password-protected workbook and an unknown extension", async () => {
+    const zip = new TextEncoder().encode("PK\u0003\u0004EncryptionInfo");
+    await expect(readBudgetBytes(zip, "obra.xlsx", async () => {
+      throw new Error("should not parse");
+    })).rejects.toMatchObject({ code: "password" });
+    const tiny = new TextEncoder().encode("hola");
+    await expect(readBudgetBytes(tiny, "obra.pdf", async () => {
+      throw new Error("should not parse");
+    })).rejects.toMatchObject({ code: "format" });
+  });
+});

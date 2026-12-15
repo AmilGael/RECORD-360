@@ -35,6 +35,7 @@ enum AttachmentType {
   VIDEO
   PDF
   AUDIO
+  SPREADSHEET
 }
 
 model Company {
@@ -69,6 +70,7 @@ model User {
   supervisionReplies      SupervisionReply[]      @relation("SupervisionReplyAuthor")
   supervisionReads        SupervisionRead[]
   supervisionPhotoStaging SupervisionPhotoStaging[]
+  budgetImports      BudgetImport[]
   disabledAt         DateTime?
   createdAt          DateTime            @default(now())
 
@@ -105,6 +107,7 @@ model Project {
   informes       Informe[]
   supervisions            Supervision[]
   supervisionPhotoStaging SupervisionPhotoStaging[]
+  budgetImports  BudgetImport[]
   archivedAt     DateTime?
   createdAt      DateTime        @default(now())
 
@@ -146,11 +149,19 @@ model Partida {
   changeRequests ChangeRequestPartida[]
   tags           PartidaTagOnPartida[]
   signatures     Signature[]
+  budgetImportId    String?
+  budgetImport      BudgetImport? @relation(fields: [budgetImportId], references: [id])
+  budgetCode        String?
+  budgetDescription String?
+  budgetUnit        String?
+  budgetQuantity    Decimal?      @db.Decimal(14, 3)
+  budgetSource      String?
   createdAt      DateTime               @default(now())
 
   @@index([segmentId])
   @@index([projectId, completedAt])
   @@index([projectId, dueDate])
+  @@index([budgetImportId])
 }
 
 model Segment {
@@ -355,6 +366,7 @@ enum DocumentKind {
   IDEA
   MINUTA
   PLANO_ACTUALIZADO
+  PRESUPUESTO
 }
 
 model Document {
@@ -370,11 +382,31 @@ model Document {
   fileType     AttachmentType
   thumbKey     String?      // presentation miniature; never replaces url/sha256
   uploadedById String
+  budgetImport BudgetImport?
   createdAt    DateTime     @default(now())
 
   @@index([projectId, kind, createdAt])
   @@index([thumbKey])
   @@index([segmentId])
+}
+
+// One confirmed import of a PRESUPUESTO document. The document stays as the
+// evidence file. Undo soft-deletes the partidas and never deletes this row.
+model BudgetImport {
+  id                String    @id @default(cuid())
+  projectId         String
+  project           Project   @relation(fields: [projectId], references: [id])
+  documentId        String    @unique
+  document          Document  @relation(fields: [documentId], references: [id])
+  importedById      String
+  importedBy        User      @relation(fields: [importedById], references: [id])
+  lineCount         Int
+  createdSegmentIds String[]  @default([])
+  partidas          Partida[]
+  createdAt         DateTime  @default(now())
+
+  @@index([projectId])
+  @@index([importedById])
 }
 
 // AI-generated informe (spec R2.2 "Report" table). Deterministic PDF reports are

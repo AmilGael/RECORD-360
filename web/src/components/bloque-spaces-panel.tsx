@@ -91,7 +91,7 @@ export function BloqueSpacesPanel({
     acc[item.fileType] ??= [];
     acc[item.fileType].push(item);
     return acc;
-  }, { IMAGE: [], VIDEO: [], PDF: [], AUDIO: [] });
+  }, { IMAGE: [], VIDEO: [], PDF: [], AUDIO: [], SPREADSHEET: [] });
 
   return (
     // Bloque switcher and spaces sit above the open space so users never have to

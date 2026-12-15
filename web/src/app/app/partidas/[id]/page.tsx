@@ -27,6 +27,7 @@ import { BackButton } from "@/components/back-button";
 import { projectHrefWithParams } from "@/lib/project/space-links";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 import { ProgressChart } from "@/components/progress-chart";
+import { BudgetFacts } from "@/components/budget-facts";
 import { getPartidaProgressHistory } from "@/lib/progress/history";
 import { displayProgressEntry } from "@/lib/progress/text";
 
@@ -151,6 +152,20 @@ export default async function PartidaPage({
         ]}
       />
       <h1 className="h-lg partida-detail-title">{partida.name}</h1>
+      {partida.budgetDescription && partida.budgetImport && (
+        <BudgetFacts
+          budget={{
+            code: partida.budgetCode ?? "",
+            description: partida.budgetDescription,
+            unit: partida.budgetUnit ?? "",
+            quantity: partida.budgetQuantity?.toString() ?? null,
+            source: partida.budgetSource ?? "",
+            fileUrl: partida.budgetImport.document.url,
+            fileName: partida.budgetImport.document.fileName ?? "",
+          }}
+          t={t.budget}
+        />
+      )}
       <div className="partida-detail-actions">
         <PartidaVerifyButton
           partidaId={partida.id}

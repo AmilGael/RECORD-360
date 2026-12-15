@@ -4,6 +4,7 @@ import type { PartidaPreview } from "@/lib/partida/preview";
 import { formatRecordTime } from "@/lib/format/datetime";
 import { Pin } from "@/components/icons";
 import { OverflowMenu } from "@/components/overflow-menu";
+import { BudgetFacts } from "@/components/budget-facts";
 import { BloqueLabel } from "@/components/bloque-label";
 import { LocaleDateInput } from "@/components/locale-date-input";
 import { formatDueDate, isPastDue } from "@/lib/partida/due-date";
@@ -56,6 +57,16 @@ export type PanelCopy = {
   categories: Record<string, string>;
   progressEntry: string;
   history: ProgressChartCopy;
+  budget?: {
+    blockTitle: string;
+    code: string;
+    description: string;
+    unit: string;
+    quantity: string;
+    emptyQuantity: string;
+    source: string;
+    fileLink: string;
+  };
 };
 
 type SegmentOption = { id: string; name: string };
@@ -260,6 +271,7 @@ export function PartidaPanelView({
           ? <span className="state-badge is-concluded">{t.concluded}</span>
           : <span className="state-badge is-active tabular">{progressPct}%</span>}
       </div>
+      {preview?.budget && t.budget && <BudgetFacts budget={preview.budget} t={t.budget} />}
       {dueDate && (
         <p className="partida-due mono">
           {t.dueLabel}: {formatDueDate(dueDate, lang)}
