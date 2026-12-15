@@ -12,7 +12,7 @@ import { resolveSegment } from "@/lib/project/segments";
 import { requireProjectStructureAccess } from "@/lib/authz/projects";
 import { writeAudit } from "@/lib/audit/log";
 import { mailer, sendBestEffort } from "@/lib/email";
-import { accountActivationEmail, passwordResetLinkEmail } from "@/lib/email/templates";
+import { accountActivationEmail, emailChangedNoticeEmail, passwordResetLinkEmail } from "@/lib/email/templates";
 import { createActivationToken, activationUrl, createToken, resetUrl } from "@/lib/auth/tokens";
 import { requireFreshSession } from "@/lib/auth/session";
 import { parseEmail } from "@/lib/auth/email";
@@ -597,6 +597,11 @@ export async function restoreUser(formData: FormData) {
  * Change a company member's email address. ADMIN-only, same company.
  * Keeps `emailVerifiedAt` unchanged so active members can keep signing in and
  * unactivated members stay pending; the admin vouches for the new address.
+ *
+ * Takeover guards: an admin can't move another admin's address (email change
+ * plus a reset link would hand over that admin's account and firma), the
+ * member's open sessions are revoked, and an activated member is told at the
+ * old address.
  */
 export async function updateUserEmail(formData: FormData) {
   const actor = await requireFreshSession();
@@ -605,6 +610,8 @@ export async function updateUserEmail(formData: FormData) {
   const userId = String(formData.get("userId") ?? "");
   const target = await prisma.user.findFirst({ where: { id: userId, companyId: actor.companyId } });
   if (!target || target.role === Role.SUPERADMIN) throw new Error("Forbidden");
+  const isSelf = target.id === actor.id;
+  if (target.role === Role.ADMIN && !isSelf) throw new UserError("cannotChangeAdminEmail");
 
   const email = parseEmail(formData.get("email"));
   if (email === target.email) {
@@ -626,7 +633,8 @@ export async function updateUserEmail(formData: FormData) {
 
       await tx.user.update({
         where: { id: target.id },
-        data: { email },
+        // Another person's sessions end; the admin's own session stays.
+        data: isSelf ? { email } : { email, sessionVersion: { increment: 1 } },
       });
       await tx.verificationToken.updateMany({
         where: { userId: target.id, consumedAt: null },
@@ -647,6 +655,10 @@ export async function updateUserEmail(formData: FormData) {
       throw new UserError("emailUnavailable");
     }
     throw e;
+  }
+
+  if (target.emailVerifiedAt) {
+    await sendBestEffort(emailChangedNoticeEmail(target.email, target.name, email));
   }
 
   revalidatePath("/app/admin");
