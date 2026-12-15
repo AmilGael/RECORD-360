@@ -80,6 +80,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       repliesHeading: S.replies,
       signatureHeading: S.signature,
       noReplies: S.noReplies,
+      missingPhoto: S.missingPhoto,
+      missingSignature: S.missingSignature,
       columns: { bloque: S.area, low: S.priorityLow, medium: S.priorityMedium, critical: S.priorityCritical },
       summary: [...summary.entries()].map(([bloque, counts]) => ({ bloque, ...counts })),
       observations,

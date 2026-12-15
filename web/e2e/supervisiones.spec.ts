@@ -34,7 +34,7 @@ test("a supervisor records offline and a resident reads, replies, and downloads 
   const wide = path.join(dir, "wide.jpg");
   const tall = path.join(dir, "tall.jpg");
   const firma = path.join(dir, "firma.png");
-  await sharp({ create: { width: 640, height: 480, channels: 3, background: "#c4564a" } }).jpeg().toFile(wide);
+  await sharp({ create: { width: 4032, height: 3024, channels: 3, background: "#c4564a" } }).jpeg().toFile(wide);
   await sharp({ create: { width: 480, height: 640, channels: 3, background: "#3d6b58" } }).jpeg().toFile(tall);
   await writeFile(firma, PNG);
 
@@ -100,14 +100,46 @@ test("a supervisor records offline and a resident reads, replies, and downloads 
   });
 
   let syncs = 0;
+  const uploads: { part: string; body: Buffer }[] = [];
   page.on("request", (req) => {
-    if (req.method() === "POST" && new URL(req.url()).pathname === "/api/supervisiones/sync") syncs += 1;
+    const url = new URL(req.url());
+    if (req.method() === "POST" && url.pathname === "/api/supervisiones/sync") syncs += 1;
+  });
+  // A fetch() Blob body is not on the request event. The route sees the bytes
+  // the phone actually sends, which are the bytes the server stores.
+  await page.route("**/api/supervisiones/uploads/put?*", async (route) => {
+    const req = route.request();
+    const raw = req.postDataBuffer();
+    if (raw) uploads.push({ part: new URL(req.url()).searchParams.get("part") ?? "", body: Buffer.from(raw) });
+    await route.continue();
   });
   await page.getByRole("button", { name: S.save }).click();
   await expect(page.locator(".supervision-capture").getByRole("alert")).toContainText(S.pending);
 
   await page.context().setOffline(false);
   await expect.poll(() => syncs, { timeout: 30_000 }).toBe(1);
+
+  const views: { bytes: number; width: number; height: number }[] = [];
+  const pdfSizes: number[] = [];
+  for (const item of uploads) {
+    if (item.part === "view") {
+      const meta = await sharp(item.body).metadata();
+      views.push({ bytes: item.body.length, width: meta.width ?? 0, height: meta.height ?? 0 });
+    } else if (item.part === "pdf") {
+      pdfSizes.push(item.body.length);
+    }
+  }
+  expect(views.length).toBeGreaterThan(0);
+  for (const view of views) expect(Math.max(view.width, view.height)).toBeLessThanOrEqual(1600);
+  for (const size of pdfSizes) expect(size).toBeLessThanOrEqual(16 * 1024);
+  const view = views.reduce((best, item) =>
+    Math.max(item.width, item.height) > Math.max(best.width, best.height) ? item : best,
+  );
+  const siblingBytes = Math.max(...pdfSizes);
+  await writeFile(
+    path.join(dir, `photo-sizes-${info.project.name}.json`),
+    JSON.stringify({ view, siblingBytes, views, pdfSizes }, null, 2),
+  );
 
   await page.goto(`${base}/supervisiones`);
   await page.waitForLoadState("networkidle");

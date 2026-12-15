@@ -46,7 +46,7 @@ export function inspectViewPhoto(buf: Buffer): ImageFacts {
 
 /**
  * The PDF sibling is a JPEG of the same picture, small enough to embed.
- * Longest edge <= 320, size <= 60 KB, aspect within 2% of the view photo.
+ * Longest edge <= 320, size <= 16 KB, aspect within 2% of the view photo.
  */
 export function inspectPdfSibling(buf: Buffer, view: { width: number; height: number }): ImageFacts {
   if (buf.length > PDF_MAX_BYTES) throw new UserError("supervisionPdfSibling");

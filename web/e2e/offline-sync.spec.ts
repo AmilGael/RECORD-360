@@ -111,7 +111,10 @@ test("a legacy file-type failure can drop the unsupported attachment and seal th
   const text = `Recover legacy capture ${Date.now()}`;
   const partidaId = new URL(page.url()).pathname.split("/").pop()!;
   await page.evaluate(({ text, partidaId }) => new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open("raphl-offline", 1);
+    // The app has already opened this database at its current version.
+    // A lower version is rejected. The registros store is still the one a
+    // queued entry lives in after the upgrade.
+    const request = indexedDB.open("raphl-offline");
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;

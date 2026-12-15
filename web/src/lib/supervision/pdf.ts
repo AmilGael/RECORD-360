@@ -22,6 +22,8 @@ export type SupervisionPdfInput = {
   repliesHeading: string;
   signatureHeading: string;
   noReplies: string;
+  missingPhoto: string;
+  missingSignature: string;
   columns: { bloque: string; low: string; medium: string; critical: string };
   summary: Array<{ bloque: string; low: number; medium: number; critical: number }>;
   observations: Array<{
@@ -75,7 +77,7 @@ export function buildSupervisionPdf(input: SupervisionPdfInput): Promise<Buffer>
         try {
           doc.image(photo, { fit: [240, 180] });
         } catch {
-          doc.font(FONT).fontSize(9).fillColor("#666").text("—");
+          doc.font(FONT).fontSize(9).fillColor("#666").text(text(input.missingPhoto));
         }
         doc.moveDown(0.3);
       }
@@ -100,7 +102,7 @@ export function buildSupervisionPdf(input: SupervisionPdfInput): Promise<Buffer>
       try {
         doc.image(input.signaturePng, { fit: [180, 80] });
       } catch {
-        doc.font(FONT).fontSize(9).text("—");
+        doc.font(FONT).fontSize(9).text(text(input.missingSignature));
       }
     }
 

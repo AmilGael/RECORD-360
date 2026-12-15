@@ -18,9 +18,13 @@ export const FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
 /** View photo after the phone resize. The server rejects anything larger. */
 export const VIEW_MAX_BYTES = Math.floor(1.5 * 1024 * 1024);
 
-/** PDF sibling: longest edge, byte cap, and how far its aspect may drift. */
+/**
+ * PDF sibling: longest edge, byte cap, and how far its aspect may drift.
+ * 300 siblings at this cap stay under Netlify's 6 MB buffered response
+ * (the worst-case PDF test asserts under 5.5 MB).
+ */
 export const PDF_MAX_EDGE = 320;
-export const PDF_MAX_BYTES = 60 * 1024;
+export const PDF_MAX_BYTES = 16 * 1024;
 export const PDF_ASPECT_TOLERANCE = 0.02;
 
 export const PAGE_SIZE = 20;

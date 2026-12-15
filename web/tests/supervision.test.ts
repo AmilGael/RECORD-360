@@ -14,7 +14,7 @@ import { markSupervisionRead } from "@/lib/supervision/read";
 import { listSupervisions, loadSealInput } from "@/lib/supervision/query";
 import { sweepExpiredStaging } from "@/lib/supervision/cleanup";
 import { supervisionSeal, verifyReplyChain, verifySupervisionSeal, type SealInput } from "@/lib/supervision/seal";
-import { GENESIS_HASH, MAX_DESCRIPTION, MAX_REPLY } from "@/lib/supervision/limits";
+import { GENESIS_HASH, MAX_DESCRIPTION, MAX_REPLY, PDF_MAX_BYTES } from "@/lib/supervision/limits";
 import { INCLUDE_COMPANY_SEAL, buildSupervisionPdf } from "@/lib/supervision/pdf";
 import { putPhoto } from "@/lib/supervision/upload-client";
 import { PUT as putUpload } from "@/app/api/supervisiones/uploads/put/route";
@@ -189,6 +189,46 @@ describe("supervision seal", () => {
     const view = inspectViewPhoto(jpeg(40, 10));
     expect(() => inspectPdfSibling(jpeg(20, 20), view)).toThrow(UserError);
     expect(inspectPdfSibling(jpeg(8, 2), view).width).toBe(8);
+  });
+
+  it("rejects a PDF sibling over 16 KB and accepts one at the cap", () => {
+    const view = inspectViewPhoto(jpeg(40, 10));
+    const core = jpeg(8, 2);
+    const atCap = jpeg(8, 2, PDF_MAX_BYTES - core.length);
+    expect(atCap.length).toBe(PDF_MAX_BYTES);
+    expect(inspectPdfSibling(atCap, view).bytes).toBe(PDF_MAX_BYTES);
+    expect(() => inspectPdfSibling(jpeg(8, 2, PDF_MAX_BYTES - core.length + 1), view)).toThrow(UserError);
+  });
+
+  it("keeps a 300-photo report under 5.5 MB at the 16 KB cap", async () => {
+    const sibling = jpeg(8, 8, PDF_MAX_BYTES - jpeg(8, 8).length);
+    expect(sibling.length).toBe(PDF_MAX_BYTES);
+    const description = "m".repeat(MAX_DESCRIPTION);
+    const observations = Array.from({ length: 200 }, (_, index) => ({
+      number: index + 1,
+      bloque: "Sin bloque",
+      priority: "Crítica",
+      description,
+      photos: Array.from({ length: index < 100 ? 2 : 1 }, () => sibling),
+    }));
+    expect(observations.reduce((sum, observation) => sum + observation.photos.length, 0)).toBe(300);
+    const built = await buildSupervisionPdf({
+      projectName: "Obra",
+      title: "Supervisión",
+      authorLine: "Ada",
+      summaryHeading: "Resumen",
+      repliesHeading: "Respuestas",
+      signatureHeading: "Firma",
+      noReplies: "Ninguna",
+      missingPhoto: "Sin foto",
+      missingSignature: "Sin firma",
+      columns: { bloque: "Bloque", low: "Leve", medium: "Media", critical: "Crítica" },
+      summary: [{ bloque: "Sin bloque", low: 0, medium: 0, critical: 200 }],
+      observations,
+      replies: [],
+      signaturePng: PNG,
+    });
+    expect(built.length).toBeLessThan(Math.floor(5.5 * 1024 * 1024));
   });
 });
 
@@ -694,6 +734,8 @@ describe("supervision reads, replies, notifications and pdf", () => {
       repliesHeading: "Respuestas",
       signatureHeading: "Firma",
       noReplies: "Ninguna",
+      missingPhoto: "Sin foto",
+      missingSignature: "Sin firma",
       columns: { bloque: "Bloque", low: "Leve", medium: "Media", critical: "Crítica" },
       summary: [{ bloque: "Sin bloque", low: 0, medium: 190, critical: 10 }],
       observations: observations.map((observation, index) => ({
