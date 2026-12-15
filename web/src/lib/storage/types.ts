@@ -11,4 +11,8 @@ export interface Storage {
    *  (and its platform body-size ceiling). Optional: local-disk storage can't
    *  presign, and callers fall back to the server-action upload path. */
   presignPut?(opts: { contentType: string; size: number }): Promise<{ url: string; key: string }>;
+  /** Presign a PUT for a key this app already minted. */
+  presignPutAt?(key: string, opts: { contentType: string; size: number }): Promise<{ url: string; key: string }>;
+  /** Write bytes to a key this app already minted (local upload route). */
+  putAt?(key: string, file: { buffer: Buffer; contentType: string }): Promise<void>;
 }

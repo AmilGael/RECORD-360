@@ -83,6 +83,37 @@ export class S3Storage implements Storage {
     return { url, key };
   }
 
+  async presignPutAt(key: string, opts: { contentType: string; size: number }) {
+    const ext = extensionForType(opts.contentType);
+    if (!ext) throw new Error(`Unsupported file type: ${opts.contentType}`);
+    const safe = key.split("/").pop() ?? key;
+    const url = await getSignedUrl(
+      this.client,
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: safe,
+        ContentType: opts.contentType,
+        ContentLength: opts.size,
+      }),
+      { expiresIn: 15 * 60, signableHeaders: new Set(["content-type", "content-length"]) },
+    );
+    return { url, key: safe };
+  }
+
+  async putAt(key: string, file: { buffer: Buffer; contentType: string }) {
+    const ext = extensionForType(file.contentType);
+    if (!ext) throw new Error(`Unsupported file type: ${file.contentType}`);
+    const safe = key.split("/").pop() ?? key;
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: safe,
+        Body: file.buffer,
+        ContentType: file.contentType,
+      }),
+    );
+  }
+
   async remove(key: string) {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }

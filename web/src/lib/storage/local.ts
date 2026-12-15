@@ -6,6 +6,7 @@ import type { Storage } from "./types";
 import { extensionForType } from "./mime";
 
 const ROOT = path.join(process.cwd(), ".uploads");
+const MINTED_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+$/i;
 
 export class LocalDiskStorage implements Storage {
   async put(file: { buffer: Buffer; filename: string; contentType: string }) {
@@ -19,6 +20,17 @@ export class LocalDiskStorage implements Storage {
     const key = `${randomUUID()}${ext}`;
     await writeFile(path.join(ROOT, key), file.buffer);
     return { key, url: `/api/media/${key}` };
+  }
+
+  async putAt(key: string, file: { buffer: Buffer; contentType: string }) {
+    const ext = extensionForType(file.contentType);
+    if (!ext) throw new Error(`Unsupported file type: ${file.contentType}`);
+    const safe = path.basename(key);
+    if (!MINTED_KEY_RE.test(safe) || !safe.toLowerCase().endsWith(ext)) {
+      throw new Error("Refusing to write an unexpected storage key");
+    }
+    if (!existsSync(ROOT)) mkdirSync(ROOT, { recursive: true });
+    await writeFile(path.join(ROOT, safe), file.buffer);
   }
 
   async remove(key: string) {
