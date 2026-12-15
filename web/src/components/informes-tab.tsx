@@ -36,11 +36,13 @@ export function InformesHistory({
   informes,
   t,
   now,
+  downloadError,
   emptyHint,
 }: {
   informes: InformeRow[];
   t: T;
   now: number;
+  downloadError: string;
   emptyHint?: string;
 }) {
   const router = useRouter();
@@ -79,7 +81,13 @@ export function InformesHistory({
   return (
     <div className="repo-list">
       {informes.map((job) => (
-        <InformeHistoryRow key={job.id} job={job} t={t} clock={Math.max(now, clock)} />
+        <InformeHistoryRow
+          key={job.id}
+          job={job}
+          t={t}
+          clock={Math.max(now, clock)}
+          downloadError={downloadError}
+        />
       ))}
     </div>
   );
@@ -95,6 +103,7 @@ export function InformesTab({
   now,
   lang,
   hasCompanySeal = true,
+  isAdmin = false,
   history,
 }: {
   projectId: string;
@@ -109,8 +118,21 @@ export function InformesTab({
   /** Server-computed for every role. Without a seal neither AI generation nor
    * PDF export is permitted, preventing persisted-but-unexportable informes. */
   hasCompanySeal?: boolean;
+  /** ADMIN can upload the seal, so the missing-seal notice links them to Settings. */
+  isAdmin?: boolean;
 }) {
   const ui = dictionaries[lang].ui;
+  const downloadError = dictionaries[lang].serverErrors.generic;
+  const noSealNotice = isAdmin ? (
+    <>
+      {t.noSealAdminNotice}{" "}
+      <Link href="/app/settings#empresa" className="underline font-semibold text-[var(--accent-text)]">
+        {t.goToSettings}
+      </Link>
+    </>
+  ) : (
+    t.noSealNotice
+  );
   const [state, formAction, pending] = useActionState<InformeResult | null, FormData>(createInforme, null);
   const [brief, setBrief] = useState("");
   const [archetype, setArchetype] = useState<string>("");
@@ -241,7 +263,7 @@ export function InformesTab({
             {!hasCompanySeal && (
               <p role="note" className="text-xs text-[var(--steel)] m-0 flex items-center gap-1.5 flex-1 min-w-[200px]">
                 <AlertTriangle size={14} className="text-[var(--brass)] shrink-0" />
-                <span>{t.noSealNotice}</span>
+                <span>{noSealNotice}</span>
               </p>
             )}
           </div>
@@ -263,12 +285,12 @@ export function InformesTab({
               {state.missingFirma ? (
                 <>
                   {t.missingFirma}{" "}
-                  <Link href="/app/admin" className="underline font-semibold text-[var(--accent-text)]">
-                    {t.goToEquipo}
+                  <Link href="/app/settings#firma" className="underline font-semibold text-[var(--accent-text)]">
+                    {t.goToSettings}
                   </Link>
                 </>
               ) : state.missingSeal ? (
-                t.noSealNotice
+                noSealNotice
               ) : (
                 state.error
               )}
@@ -287,6 +309,7 @@ export function InformesTab({
           </div>
           <DownloadLink
             href={`/api/projects/${projectId}/report`}
+            errorMessage={downloadError}
             className="btn btn-ghost w-full justify-center no-underline"
           >
             <Download size={14} />
@@ -294,7 +317,7 @@ export function InformesTab({
           </DownloadLink>
           {!hasCompanySeal && (
             <p className="text-xs text-[var(--steel)] m-0" role="note">
-              {t.noSealNotice}
+              {noSealNotice}
             </p>
           )}
         </section>
@@ -304,7 +327,13 @@ export function InformesTab({
         {history ?? (
           <>
             <h2 className="h-md m-0">{ui.historyHeading}</h2>
-            <InformesHistory informes={informes} t={t} now={now} emptyHint={t.hint} />
+            <InformesHistory
+              informes={informes}
+              t={t}
+              now={now}
+              downloadError={downloadError}
+              emptyHint={t.hint}
+            />
           </>
         )}
       </section>
@@ -312,7 +341,17 @@ export function InformesTab({
   );
 }
 
-function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: number }) {
+function InformeHistoryRow({
+  job,
+  t,
+  clock,
+  downloadError,
+}: {
+  job: InformeRow;
+  t: T;
+  clock: number;
+  downloadError: string;
+}) {
   const [state, action, pending] = useActionState(retryInforme, null);
   const elapsed = Math.floor(Math.max(0, clock - job.startedAt) / 1_000);
   const minutes = Math.floor(elapsed / 60);
@@ -366,8 +405,8 @@ function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: nu
             {state.missingFirma ? (
               <>
                 {t.missingFirma}{" "}
-                <Link href="/app/admin" className="underline text-[var(--accent-text)]">
-                  {t.goToEquipo}
+                <Link href="/app/settings#firma" className="underline text-[var(--accent-text)]">
+                  {t.goToSettings}
                 </Link>
               </>
             ) : (
@@ -384,7 +423,11 @@ function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: nu
 
       <div className="flex items-center gap-2 shrink-0">
         {job.status === "READY" && (
-          <DownloadLink href={`/api/informes/${job.id}/pdf`} className="btn btn-ghost btn-sm no-underline">
+          <DownloadLink
+            href={`/api/informes/${job.id}/pdf`}
+            errorMessage={downloadError}
+            className="btn btn-ghost btn-sm no-underline"
+          >
             <Download size={14} />
             <span>{t.downloadPdf}</span>
           </DownloadLink>

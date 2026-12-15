@@ -10,6 +10,7 @@ vi.mock("@/lib/email", () => ({ mailer: { send: sendMock }, sendBestEffort: send
 vi.mock("next/cache", () => ({ revalidatePath: revalidateMock }));
 
 import { createUser } from "@/app/actions/admin";
+import { dictionaries } from "@/i18n/dictionaries";
 import { rejectedText } from "./helpers/user-message";
 
 const tag = `inv-${Date.now()}`;
@@ -60,5 +61,33 @@ describe("createUser (invite via activation link)", () => {
   it("rejects an attempt to create a SUPERADMIN (privilege escalation)", async () => {
     await expect(createUser(fd({ name: "Esc", email: `${tag}-esc@x.com`, role: "SUPERADMIN" }))).rejects.toThrow();
     expect(await prisma.user.findUnique({ where: { email: `${tag}-esc@x.com` } })).toBeNull();
+  });
+
+  it("rejects invalid emails including control/format characters", async () => {
+    expect(await rejectedText(createUser(fd({ name: "Bad", email: "bad-email", role: "RESIDENT" })))).toBe(
+      dictionaries.es.serverErrors.invalidEmail,
+    );
+    expect(await rejectedText(createUser(fd({ name: "ZeroWidth", email: "a\u200b@b.do", role: "RESIDENT" })))).toBe(
+      dictionaries.es.serverErrors.invalidEmail,
+    );
+  });
+
+  it("catches case-insensitive duplicates in the same and other companies", async () => {
+    const legacyEmail = `Mixed-${tag}@Obra.DO`;
+    await prisma.user.create({
+      data: { email: legacyEmail, name: "Legacy", role: Role.RESIDENT, companyId, passwordHash: "x" },
+    });
+    expect(
+      await rejectedText(createUser(fd({ name: "Dup", email: legacyEmail.toLowerCase(), role: "RESIDENT" }))),
+    ).toBe(dictionaries.es.serverErrors.emailTaken);
+
+    const otherCo = await prisma.company.create({ data: { name: `${tag}-ci-other-${Math.random()}` } });
+    const otherEmail = `OtherMixed-${tag}@Obra.DO`;
+    await prisma.user.create({
+      data: { email: otherEmail, name: "Other", role: Role.RESIDENT, companyId: otherCo.id, passwordHash: "x" },
+    });
+    expect(
+      await rejectedText(createUser(fd({ name: "Probe", email: otherEmail.toLowerCase(), role: "RESIDENT" }))),
+    ).toBe(dictionaries.es.serverErrors.emailUnavailable);
   });
 });

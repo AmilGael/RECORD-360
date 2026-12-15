@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
+import { updateUserEmailForm } from "@/app/actions/admin";
 import { updateUserProfileForm } from "@/app/actions/profile";
 import { FileField } from "@/components/file-field";
 import { Pencil } from "@/components/icons";
@@ -10,6 +11,9 @@ import { useToast } from "@/components/ui/toast";
 
 type T = {
   editProfile: string;
+  emailLabel?: string;
+  emailHint?: string;
+  emailSavedProfileError?: string;
   phone: string;
   phoneHint: string;
   photo: string;
@@ -29,7 +33,7 @@ type T = {
 };
 
 type Result =
-  | { ok: true; seq: number }
+  | { ok: true; changed: boolean; seq: number }
   | { ok: false; error: string; seq: number };
 
 // Mirrors uploadBrandedImage's server-side limit (lib/storage/image-upload.ts).
@@ -37,21 +41,17 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const SIGNATURE_TYPES = new Set(["image/png"]);
 
-async function submitProfile(prev: Result | null, formData: FormData): Promise<Result> {
-  const result = await updateUserProfileForm(null, formData);
-  const seq = (prev?.seq ?? 0) + 1;
-  if (result?.error) return { ok: false, error: result.error, seq };
-  return { ok: true, seq };
-}
+/** Labels the file preview field reads; MemberProfileForm's `t` and the Settings forms both satisfy it. */
+export type FilePreviewLabels = Pick<T, "invalidFormat" | "fileTooLarge" | "chooseFile">;
 
-function validateFile(file: File, kind: "photo" | "signature", t: T): string | null {
+export function validateFile(file: File, kind: "photo" | "signature", t: FilePreviewLabels): string | null {
   const allowed = kind === "signature" ? SIGNATURE_TYPES : PHOTO_TYPES;
   if (!allowed.has(file.type)) return t.invalidFormat;
   if (file.size > MAX_IMAGE_BYTES) return t.fileTooLarge;
   return null;
 }
 
-function FilePreviewField({
+export function FilePreviewField({
   name,
   accept,
   hint,
@@ -62,6 +62,7 @@ function FilePreviewField({
   previewLabel,
   t,
   onValidate,
+  formErrorId,
 }: {
   name: string;
   accept: string;
@@ -71,11 +72,18 @@ function FilePreviewField({
   currentUrl: string | null;
   currentLabel: string;
   previewLabel: string;
-  t: T;
+  t: FilePreviewLabels;
   onValidate: (error: string | null) => void;
+  formErrorId?: string;
 }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const onValidateRef = useRef(onValidate);
+  onValidateRef.current = onValidate;
+  const labelId = useId();
+  const hintId = useId();
+  const errorId = useId();
 
   useEffect(() => {
     return () => {
@@ -83,8 +91,19 @@ function FilePreviewField({
     };
   }, [previewUrl]);
 
+  useEffect(() => {
+    const form = wrapRef.current?.closest("form");
+    if (!form) return;
+    const clear = () => {
+      setPreviewUrl(null);
+      setLocalError(null);
+      onValidateRef.current(null);
+    };
+    form.addEventListener("reset", clear);
+    return () => form.removeEventListener("reset", clear);
+  }, []);
+
   function onChange(e: React.ChangeEvent<HTMLInputElement>) {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
     const file = e.target.files?.[0];
     if (!file) {
       setPreviewUrl(null);
@@ -94,9 +113,10 @@ function FilePreviewField({
     }
     const err = validateFile(file, kind, t);
     if (err) {
+      // Clear the rejected file immediately so Save is not permanently locked.
       setPreviewUrl(null);
       setLocalError(err);
-      onValidate(err);
+      onValidate(null);
       e.target.value = "";
       return;
     }
@@ -105,21 +125,25 @@ function FilePreviewField({
     setPreviewUrl(URL.createObjectURL(file));
   }
 
+  const describedBy = [hintId, localError ? errorId : undefined, formErrorId].filter(Boolean).join(" ");
+
   return (
-    <div className="form-group m-0">
-      <span className="form-label block">{label}</span>
+    <div ref={wrapRef} className="form-group m-0">
+      <span id={labelId} className="form-label block">{label}</span>
       <div className="mt-1.5">
         <FileField
           name={name}
           accept={accept}
           onChange={onChange}
           label={t.chooseFile}
-          aria-label={label}
+          aria-labelledby={labelId}
+          aria-describedby={describedBy}
+          aria-invalid={Boolean(localError) || undefined}
         />
       </div>
-      <p className="mono text-[0.75rem] text-[var(--steel)] mt-1.5 mb-0">{hint}</p>
+      <p id={hintId} className="mono text-[0.75rem] text-[var(--steel)] mt-1.5 mb-0">{hint}</p>
       {localError && (
-        <p role="alert" className="form-error mt-1.5 mb-0">
+        <p id={errorId} role="alert" className="form-error mt-1.5 mb-0">
           {localError}
         </p>
       )}
@@ -160,6 +184,8 @@ function FilePreviewField({
 export function MemberProfileForm({
   userId,
   memberName,
+  email,
+  isAdmin = false,
   phone,
   photoUrl,
   signatureUrl,
@@ -167,13 +193,70 @@ export function MemberProfileForm({
 }: {
   userId: string;
   memberName?: string;
+  email?: string;
+  isAdmin?: boolean;
   phone: string | null;
   photoUrl: string | null;
   signatureUrl: string | null;
   t: T;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, formAction] = useActionState<Result | null, FormData>(submitProfile, null);
+  const [emailValue, setEmailValue] = useState(email ?? "");
+  const [phoneValue, setPhoneValue] = useState(phone ?? "");
+  const errorId = useId();
+  const emailHintId = useId();
+
+  useEffect(() => {
+    setEmailValue(email ?? "");
+  }, [email]);
+
+  useEffect(() => {
+    setPhoneValue(phone ?? "");
+  }, [phone]);
+
+  const [state, formAction] = useActionState<Result | null, FormData>(
+    async (prev, formData) => {
+      const seq = (prev?.seq ?? 0) + 1;
+      const rawEmail = isAdmin && formData.has("email") ? String(formData.get("email") ?? "") : null;
+      const emailChanged =
+        rawEmail !== null &&
+        rawEmail.trim() !== (email ?? "") &&
+        rawEmail.trim().toLowerCase().normalize("NFC") !== (email ?? "");
+
+      const rawPhone = String(formData.get("phone") ?? "").trim();
+      const phoneChanged = rawPhone !== (phone ?? "");
+      const photo = formData.get("photo");
+      const hasPhoto = photo instanceof File && photo.size > 0;
+      const signature = formData.get("signature");
+      const hasSignature = signature instanceof File && signature.size > 0;
+      const profileChanged = phoneChanged || hasPhoto || hasSignature;
+
+      if (!emailChanged && !profileChanged) {
+        return { ok: true, changed: false, seq };
+      }
+
+      if (emailChanged) {
+        const emailFd = new FormData();
+        emailFd.set("userId", userId);
+        emailFd.set("email", rawEmail);
+        const emailResult = await updateUserEmailForm(null, emailFd);
+        if (emailResult?.error) return { ok: false, error: emailResult.error, seq };
+      }
+
+      if (profileChanged) {
+        const profileResult = await updateUserProfileForm(null, formData);
+        if (profileResult?.error) {
+          const message = emailChanged && t.emailSavedProfileError
+            ? t.emailSavedProfileError.replace("{error}", profileResult.error)
+            : profileResult.error;
+          return { ok: false, error: message, seq };
+        }
+      }
+
+      return { ok: true, changed: true, seq };
+    },
+    null,
+  );
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [signatureError, setSignatureError] = useState<string | null>(null);
   const handledSeq = useRef(0);
@@ -192,9 +275,15 @@ export function MemberProfileForm({
   useEffect(() => {
     if (!state?.ok || state.seq === handledSeq.current) return;
     handledSeq.current = state.seq;
-    toast({ message: t.savedChanges ?? t.saveProfile, variant: "success" });
+    if (state.changed) {
+      toast({ message: t.savedChanges ?? t.saveProfile, variant: "success" });
+    }
     setOpen(false);
   }, [state, t.savedChanges, t.saveProfile, toast]);
+
+  const emailDescribedBy = [t.emailHint ? emailHintId : undefined, showError ? errorId : undefined]
+    .filter(Boolean)
+    .join(" ") || undefined;
 
   return (
     <>
@@ -203,6 +292,10 @@ export function MemberProfileForm({
         className="btn btn-ghost btn-sm"
         onClick={() => {
           setStaleSeq(state?.seq ?? 0);
+          setEmailValue(email ?? "");
+          setPhoneValue(phone ?? "");
+          setPhotoError(null);
+          setSignatureError(null);
           setOpen(true);
         }}
       >
@@ -220,6 +313,31 @@ export function MemberProfileForm({
         <form action={formAction} className="flex flex-col gap-4">
           <input type="hidden" name="userId" value={userId} />
 
+          {isAdmin && (
+            <div className="form-group m-0">
+              <label className="form-label" htmlFor={`member-email-${userId}`}>
+                {t.emailLabel}
+              </label>
+              <input
+                id={`member-email-${userId}`}
+                name="email"
+                type="email"
+                required
+                value={emailValue}
+                onChange={(e) => setEmailValue(e.target.value)}
+                autoComplete="email"
+                aria-describedby={emailDescribedBy}
+                aria-invalid={showError || undefined}
+                className="input w-full mt-1"
+              />
+              {t.emailHint && (
+                <p id={emailHintId} className="mono text-[0.75rem] text-[var(--steel)] mt-1.5 mb-0">
+                  {t.emailHint}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="form-group m-0">
             <label className="form-label" htmlFor={`member-phone-${userId}`}>
               {t.phone}
@@ -227,11 +345,14 @@ export function MemberProfileForm({
             <input
               id={`member-phone-${userId}`}
               name="phone"
-              defaultValue={phone ?? ""}
+              value={phoneValue}
+              onChange={(e) => setPhoneValue(e.target.value)}
               maxLength={30}
               placeholder={t.phoneHint}
               inputMode="tel"
               autoComplete="tel"
+              aria-describedby={showError ? errorId : undefined}
+              aria-invalid={showError || undefined}
               className="input w-full mt-1"
             />
           </div>
@@ -247,6 +368,7 @@ export function MemberProfileForm({
             previewLabel={t.newPhotoPreview}
             t={t}
             onValidate={setPhotoError}
+            formErrorId={showError ? errorId : undefined}
           />
 
           <FilePreviewField
@@ -260,10 +382,11 @@ export function MemberProfileForm({
             previewLabel={t.newSignaturePreview}
             t={t}
             onValidate={setSignatureError}
+            formErrorId={showError ? errorId : undefined}
           />
 
           {showError && state && !state.ok && (
-            <p role="alert" className="form-error m-0">
+            <p id={errorId} role="alert" className="form-error m-0">
               {state.error}
             </p>
           )}

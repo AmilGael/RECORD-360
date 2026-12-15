@@ -15,10 +15,18 @@ vi.mock("@/lib/storage", () => ({
   storage: { put: vi.fn(), get: vi.fn(async () => Readable.from([PNG_1PX])) },
 }));
 
+// Wrap the real builder so tests can read the signer it was given.
+vi.mock("@/lib/report/pdf", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/report/pdf")>();
+  return { ...real, buildReportPdf: vi.fn(real.buildReportPdf) };
+});
+
 import { GET } from "@/app/api/informes/[id]/pdf/route";
+import { buildReportPdf } from "@/lib/report/pdf";
+import { storage } from "@/lib/storage";
 
 let companyId = "", outCompanyId = "", noSealCompanyId = "", managerId = "", outsiderId = "", noSealManagerId = "", projectId = "", informeId = "";
-let noSealProjectId = "", noSealInformeId = "", archetypeInformeId = "";
+let noSealProjectId = "", noSealInformeId = "", archetypeInformeId = "", snapshotInformeId = "";
 
 beforeAll(async () => {
   const s = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -38,6 +46,16 @@ beforeAll(async () => {
     data: {
       projectId, requestedById: managerId, brief: "Para el propietario", archetype: "OWNER",
       contentMd: "# Resumen Ejecutivo\nTodo en orden.",
+      model: "claude-sonnet-4-6",
+    },
+  })).id;
+
+  // Made under the signer's earlier name and firma (owner decision 1).
+  snapshotInformeId = (await prisma.informe.create({
+    data: {
+      projectId, requestedById: managerId, brief: "Con firma antigua",
+      requesterName: "Mgr IP Antiguo", requesterSignatureKey: "firma-ip-old.png",
+      contentMd: "# Resumen Ejecutivo\nFirmado antes del cambio.",
       model: "claude-sonnet-4-6",
     },
   })).id;
@@ -81,6 +99,28 @@ describe("informe PDF route", () => {
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     const buf = Buffer.from(await res.arrayBuffer());
     expect(buf.subarray(0, 5).toString()).toBe("%PDF-");
+  });
+  it("prints the signer stored on the informe, not the current name and firma", async () => {
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    vi.mocked(buildReportPdf).mockClear();
+    vi.mocked(storage.get).mockClear();
+    const res = await call(snapshotInformeId);
+    expect(res.status).toBe(200);
+    const input = vi.mocked(buildReportPdf).mock.calls[0][0];
+    expect(input.generatedBy).toBe("Mgr IP Antiguo");
+    expect(input.informe?.requesterName).toBe("Mgr IP Antiguo");
+    const keys = vi.mocked(storage.get).mock.calls.map(([key]) => key);
+    expect(keys).toContain("firma-ip-old.png");
+    expect(keys).not.toContain("firma-ip.png");
+  });
+  it("falls back to the current signer for informes made before the snapshot", async () => {
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    vi.mocked(buildReportPdf).mockClear();
+    vi.mocked(storage.get).mockClear();
+    const res = await call(informeId);
+    expect(res.status).toBe(200);
+    expect(vi.mocked(buildReportPdf).mock.calls[0][0].informe?.requesterName).toBe("Mgr IP");
+    expect(vi.mocked(storage.get).mock.calls.map(([key]) => key)).toContain("firma-ip.png");
   });
   it("cross-tenant access is 404", async () => {
     authMock.mockResolvedValue({ user: { id: outsiderId, companyId: outCompanyId, role: "MANAGER" } });

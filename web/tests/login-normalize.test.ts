@@ -39,8 +39,9 @@ function loginRequest(ip: string) {
 }
 
 describe("normalizeEmail", () => {
-  it("trims and lowercases, and maps null/undefined to an empty string", () => {
+  it("trims, lowercases, NFC-normalizes, and maps null/undefined to an empty string", () => {
     expect(normalizeEmail("  Juan@Example.DO ")).toBe("juan@example.do");
+    expect(normalizeEmail("Jos\u0065\u0301@Example.DO")).toBe("josé@example.do");
     expect(normalizeEmail(null)).toBe("");
     expect(normalizeEmail(undefined)).toBe("");
   });

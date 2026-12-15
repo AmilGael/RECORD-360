@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { AlertCircle, Check, Eye, EyeOff } from "@/components/icons";
 
 const MIN_LEN = 12;
+const MAX_BYTES = 72;
 
 export function PasswordField({
   id,
@@ -12,6 +13,8 @@ export function PasswordField({
   minLength,
   showLabel = "Mostrar contraseña",
   hideLabel = "Ocultar contraseña",
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: {
   id: string;
   name?: string;
@@ -20,6 +23,8 @@ export function PasswordField({
   minLength?: number;
   showLabel?: string;
   hideLabel?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
 
@@ -33,6 +38,8 @@ export function PasswordField({
         minLength={minLength}
         className="input"
         autoComplete={autoComplete}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid || undefined}
       />
       <button
         type="button"
@@ -56,28 +63,39 @@ export function PasswordFields({
   showLabel = "Mostrar contraseña",
   hideLabel = "Ocultar contraseña",
   ruleLabel = "Mínimo 12 caracteres",
+  tooLongLabel,
   matchLabel = "Las contraseñas coinciden",
   differLabel = "Las contraseñas no coinciden",
+  errorId,
+  invalid,
 }: {
   password: string;
   confirm: string;
   showLabel?: string;
   hideLabel?: string;
   ruleLabel?: string;
+  tooLongLabel?: string;
   matchLabel?: string;
   differLabel?: string;
+  errorId?: string;
+  invalid?: boolean;
 }) {
   const passwordId = useId();
   const confirmId = useId();
+  const hintsId = useId();
   const [pw, setPw] = useState("");
   const [cf, setCf] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [showCf, setShowCf] = useState(false);
 
-  const lengthOk = pw.length >= MIN_LEN;
+  const tooLong = new TextEncoder().encode(pw).length > MAX_BYTES;
+  const lengthOk = pw.length >= MIN_LEN && !tooLong;
   const lengthStarted = pw.length > 0;
   const confirmStarted = cf.length > 0;
   const matches = confirmStarted && pw === cf;
+  const describedBy = [hintsId, errorId].filter(Boolean).join(" ");
+  const pwInvalid = Boolean(invalid || (lengthStarted && !lengthOk));
+  const cfInvalid = Boolean(invalid || (confirmStarted && !matches));
 
   return (
     <>
@@ -94,6 +112,8 @@ export function PasswordFields({
             minLength={MIN_LEN}
             className="input"
             autoComplete="new-password"
+            aria-describedby={describedBy}
+            aria-invalid={pwInvalid || undefined}
           />
           <button
             type="button"
@@ -120,6 +140,8 @@ export function PasswordFields({
             minLength={MIN_LEN}
             className="input"
             autoComplete="new-password"
+            aria-describedby={describedBy}
+            aria-invalid={cfInvalid || undefined}
           />
           <button
             type="button"
@@ -133,13 +155,19 @@ export function PasswordFields({
         </div>
       </div>
 
-      <div className="auth-password-hints" aria-live="polite">
+      <div id={hintsId} className="auth-password-hints" aria-live="polite">
         <span
-          className={`auth-hint-item${lengthOk ? " is-ok" : lengthStarted ? " is-bad" : ""}`}
+          className={`auth-hint-item${pw.length >= MIN_LEN ? " is-ok" : lengthStarted ? " is-bad" : ""}`}
         >
           <Check size={13} />
           <span>{ruleLabel}</span>
         </span>
+        {tooLong && tooLongLabel && (
+          <span className="auth-hint-item is-bad">
+            <AlertCircle size={13} />
+            <span>{tooLongLabel}</span>
+          </span>
+        )}
         {confirmStarted && (
           <span className={`auth-hint-item ${matches ? "is-ok" : "is-bad"}`}>
             {matches ? <Check size={13} /> : <AlertCircle size={13} />}

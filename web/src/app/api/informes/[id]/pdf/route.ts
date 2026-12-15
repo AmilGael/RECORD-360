@@ -9,6 +9,7 @@ import { requireFreshSession } from "@/lib/auth/session";
 import { getDict } from "@/i18n/server";
 import { archetypeName } from "@/lib/informes/archetypes";
 import { zonedDate } from "@/lib/time/zone";
+import { informeSigner } from "@/lib/informes/signer";
 
 async function keyToBuffer(key: string | null): Promise<Buffer | null> {
   if (!key) return null;
@@ -40,12 +41,15 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       where: { id: informe.requestedById, companyId: user.companyId },
       select: { name: true, signatureKey: true },
     });
+    // The signer as they were when the informe was made; older rows fall back
+    // to the requester as they are now.
+    const signer = informeSigner(informe, requester);
 
     // Labels follow the reader; the stored text prints as it was written.
     const { lang, t } = await getDict();
     const scope = informe.partidaId ? "partida" as const : informe.segmentId ? "segment" as const : "project" as const;
     const [firmaPng, sealPng] = await Promise.all([
-      keyToBuffer(requester?.signatureKey ?? null),
+      keyToBuffer(signer.signatureKey),
       keyToBuffer(informe.project.company.sealKey),
     ]);
     if (!sealPng) return missingSealResponse(t.informes.noSealNotice);
@@ -66,11 +70,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         registros: [],
         cambios: [],
       },
-      generatedBy: requester?.name ?? t.common.unknownName,
+      generatedBy: signer.name ?? t.common.unknownName,
       sealPng,
       informe: {
         contentMd: informe.contentMd,
-        requesterName: requester?.name ?? t.common.unknownName,
+        requesterName: signer.name ?? t.common.unknownName,
         firmaPng,
         archetypeLabel: informe.archetype ? archetypeName(informe.archetype, lang) : null,
       },

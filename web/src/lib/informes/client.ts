@@ -7,9 +7,9 @@ import { UserError } from "@/lib/errors/user-error";
 // user-visible wait.
 export const INFORME_MODEL = "claude-sonnet-5-5";
 // The prompt contract caps output at 900 words. Sonnet 5.5's tokenizer uses
-// ~30% more tokens than Sonnet 4.6 for the same text, so the old 2048 would
-// sit right at the edge for 900 Spanish words; 3072 restores the headroom.
-export const INFORME_MAX_TOKENS = 3072;
+// ~30% more tokens than Sonnet 4.6 for the same text; 4096 gives comfortable
+// headroom so legitimate reports do not hit the max_tokens guard below.
+export const INFORME_MAX_TOKENS = 4096;
 export const INFORME_TIMEOUT_MS = 50_000;
 export const INFORME_MAX_RETRIES = 1;
 
@@ -32,17 +32,24 @@ export async function generateInformeContent(system: string, userMessage: string
     timeout: INFORME_TIMEOUT_MS,
     maxRetries: INFORME_MAX_RETRIES,
   }); // reads ANTHROPIC_API_KEY
-  const res = await client.messages.create({
-    model: INFORME_MODEL,
-    max_tokens: INFORME_MAX_TOKENS,
-    // Sonnet 5.5 rejects `thinking: {type: "disabled"}` with a 400.
-    // `between_tools` is its thinking-off setting (Sonnet 5.5 only, effort
-    // high or below, no other field). SDK 0.104 predates it, hence the cast.
-    thinking: { type: "between_tools" } as unknown as Anthropic.ThinkingConfigParam,
-    output_config: { effort: "low" },
-    system,
-    messages: [{ role: "user", content: userMessage }],
-  });
+  const res = await client.messages.create(
+    {
+      model: INFORME_MODEL,
+      max_tokens: INFORME_MAX_TOKENS,
+      // Sonnet 5.5 rejects `thinking: {type: "disabled"}` with a 400.
+      // `between_tools` is its thinking-off setting (Sonnet 5.5 only, effort
+      // high or below, no other field). SDK 0.104 predates it, hence the cast.
+      thinking: { type: "between_tools" } as unknown as Anthropic.ThinkingConfigParam,
+      output_config: { effort: "low" },
+      system,
+      messages: [{ role: "user", content: userMessage }],
+    },
+    // Cap the total wait across the initial call and any SDK retry so a retry
+    // cannot push the request past Netlify's 60-second ceiling.
+    { signal: AbortSignal.timeout(INFORME_TIMEOUT_MS) },
+  );
+  // A cut-off response must not be stored as READY.
+  if (res.stop_reason === "max_tokens") throw new UserError("informeFailed");
   // A safety decline is an HTTP 200 with stop_reason "refusal"; any partial
   // text in it is not a report.
   if (res.stop_reason === "refusal") throw new UserError("informeEmpty");

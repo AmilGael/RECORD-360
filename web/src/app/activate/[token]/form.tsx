@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import Link from "next/link";
 import { activateAccount, type ActivateState } from "@/app/actions/activation";
 import { PasswordFields } from "@/components/password-fields";
@@ -23,12 +23,15 @@ export function ActivateAccountForm({
     | "showPassword"
     | "hidePassword"
     | "passwordRule"
+    | "passwordTooLong"
     | "passwordsMatch"
     | "passwordsDiffer"
     | "backToLogin"
   >;
 }) {
   const [state, action, pending] = useActionState(activateAccount, initial);
+  const errorId = useId();
+  const hasError = state.status === "error";
 
   return (
     <form action={action}>
@@ -39,8 +42,8 @@ export function ActivateAccountForm({
         </div>
         <h1 className="auth-title">{copy.title}</h1>
 
-        {state.status === "error" && (
-          <div role="alert" className="auth-alert is-error mt-4">
+        {hasError && (
+          <div id={errorId} role="alert" className="auth-alert is-error mt-4">
             <AlertCircle size={16} />
             <span>{state.message}</span>
           </div>
@@ -55,8 +58,11 @@ export function ActivateAccountForm({
             showLabel={ui.showPassword}
             hideLabel={ui.hidePassword}
             ruleLabel={ui.passwordRule}
+            tooLongLabel={ui.passwordTooLong}
             matchLabel={ui.passwordsMatch}
             differLabel={ui.passwordsDiffer}
+            errorId={hasError ? errorId : undefined}
+            invalid={hasError}
           />
 
           <SubmitButton

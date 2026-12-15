@@ -10,7 +10,7 @@ import { notificationsHref } from "@/lib/notifications/href";
 import { laneForNotificationQuery, type Lane } from "@/lib/work/action-rules";
 import { BackButton } from "@/components/back-button";
 import { FiltersSheet } from "@/components/filters-sheet";
-import { Filter } from "@/components/icons";
+import { Filter, Sliders } from "@/components/icons";
 import { LocaleDateInput } from "@/components/locale-date-input";
 import { NotificationsBoard } from "@/components/notifications-board";
 import { CustomSelect } from "@/components/ui/select";
@@ -233,6 +233,12 @@ export default async function NotificationsPage({
           <div className="page-head-title">
             <h1 className="h-lg">{N.title}</h1>
           </div>
+        </div>
+        <div className="page-head-actions">
+          <Link href="/app/settings#notificaciones" className="btn btn-ghost btn-sm">
+            <Sliders size={13} />
+            <span>{N.settingsLink}</span>
+          </Link>
         </div>
       </header>
 

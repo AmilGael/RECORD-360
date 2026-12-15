@@ -13,7 +13,8 @@ for (const lang of ["es", "en"] as const) {
       await setLang(page, lang);
       await setTheme(page, theme);
       await loginAs(page, "admin");
-      await page.goto("/app/admin");
+      // The company seal lives in Settings -> Empresa (ADMIN only).
+      await page.goto("/app/settings#empresa");
       await page.waitForLoadState("networkidle");
       const seal = page.locator("form").filter({ has: page.locator('input[name="seal"]') });
       await seal.getByRole("button", { name: t.admin.sealUpload }).click();

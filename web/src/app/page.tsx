@@ -25,7 +25,7 @@ export default async function Landing() {
           <Link href="/" className="brand"><b>Raphel<span className="dot" aria-hidden="true">.</span></b><span className="tag">{t.common.blackBox}</span></Link>
           <div className="lp-nav-links">
             <a href="#flujo" className="lp-anchor">{L.navHow}</a>
-            <LanguageSwitcher current={lang} />
+            <LanguageSwitcher current={lang} label={t.ui.languageLabel} />
             <Link href="/login" className="btn btn-ghost" style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>{L.ctaEnter}</Link>
             <Link href="/request-access" className="btn btn-outline" style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>{L.ctaAccess} <span className="arrow">→</span></Link>
           </div>
@@ -142,7 +142,7 @@ export default async function Landing() {
         <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 28px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
           <span className="brand"><b>Raphel<span className="dot" aria-hidden="true">.</span></b></span>
           <span className="mono text-steel" style={{ fontSize: "0.75rem", letterSpacing: "0.08em" }}>{L.footerTagline} · SANTO DOMINGO · © 2026</span>
-          <LanguageSwitcher current={lang} />
+          <LanguageSwitcher current={lang} label={t.ui.languageLabel} />
         </div>
       </footer>
     </div>
