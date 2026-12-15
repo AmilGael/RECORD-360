@@ -167,7 +167,7 @@ test("R-21 coarse-pointer 44px controls and 16px input floor on phone at 360px",
   await assertNoHorizontalOverflow(page, "login 360px");
 
   await loginAs(page, "admin");
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   const obraUrl = new URL(page.url()).pathname;
 
