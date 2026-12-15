@@ -19,15 +19,13 @@ export function PurgeProjectButton({
   t,
 }: {
   projectId: string;
-  name?: string;
+  name: string;
   t: T;
 }) {
-  const typedConfirmation = name
-    ? {
-        label: t.confirmTypeLabel ? `${t.confirmTypeLabel} (${name})` : name,
-        value: name,
-      }
-    : undefined;
+  const typedConfirmation = {
+    label: t.confirmTypeLabel ? `${t.confirmTypeLabel} (${name})` : name,
+    value: name,
+  };
 
   return (
     <ConfirmDialog
@@ -40,7 +38,7 @@ export function PurgeProjectButton({
         </>
       }
       triggerClassName="btn btn-danger-soft btn-sm"
-      title={name ? `${t.purge}: ${name}` : t.purge}
+      title={`${t.purge}: ${name}`}
       body={t.purgeConfirm}
       confirmLabel={t.purge}
       cancelLabel={t.cancel ?? t.no}

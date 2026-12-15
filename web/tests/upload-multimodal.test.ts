@@ -1,14 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { prepareAttachments } from "@/lib/registro/upload";
 import type { Storage } from "@/lib/storage/types";
+import { makeFixtureFile } from "./helpers/fixtures";
 
 const fakeStorage: Storage = {
   async put({ filename }) { return { key: `k-${filename}`, url: `/api/media/k-${filename}` }; },
   async get() { throw new Error("not used"); },
 };
 
-function file(name: string, type: string, bytes = 10): File {
-  return new File([new Uint8Array(bytes)], name, { type });
+function file(name: string, type: string, bytes = 0): File {
+  if (bytes === 0 && name.startsWith("z.")) return new File([], name, { type });
+  return makeFixtureFile(name, type, bytes);
 }
 
 describe("prepareAttachments (multimodal)", () => {

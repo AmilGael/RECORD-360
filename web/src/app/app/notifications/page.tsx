@@ -1,8 +1,9 @@
-import { auth } from "@/auth";
+import { redirect } from "next/navigation";
+import { requireFreshSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getDict } from "@/i18n/server";
 import Link from "next/link";
-import type { NotificationSeverity, Role } from "@prisma/client";
+import type { NotificationSeverity } from "@prisma/client";
 import { projectAccessWhere } from "@/lib/authz/projects";
 import { EVENT_KEYS, type EventKey } from "@/lib/notifications/events";
 import { countUnreadByLane, getNotificationSections } from "@/lib/notifications/sections";
@@ -42,10 +43,8 @@ export default async function NotificationsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const session = await auth();
-  const userId = (session?.user as { id?: string } | undefined)?.id;
-  if (!userId) return null;
-  const sessionUser = session!.user as { id: string; companyId: string; role: Role };
+  const sessionUser = await requireFreshSession().catch(() => redirect("/login"));
+  const userId = sessionUser.id;
 
   const { t, lang } = await getDict();
   const N = t.notifications;
@@ -290,6 +289,9 @@ export default async function NotificationsPage({
           ungrouped: t.project.ungrouped,
           unreadPager: N.unreadPager,
           readPager: N.readPager,
+          pageEmpty: N.pageEmpty,
+          pageEmptyHint: N.pageEmptyHint,
+          goToPage: N.goToPage,
           pager: t.pager,
           severity: t.severity,
           savedChanges: U.savedChanges,

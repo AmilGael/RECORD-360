@@ -1,9 +1,10 @@
 "use client";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { createChangeRequest, type CreateChangeRequestState } from "@/app/actions/cambios";
+import { ActionForm } from "@/components/action-form";
 import { ClipboardPlus } from "@/components/icons";
 import { FileField } from "@/components/file-field";
-import { dictionaries, type Lang } from "@/i18n/dictionaries";
+import type { Lang } from "@/i18n/dictionaries";
 import { LocaleDateTimeInput } from "@/components/locale-date-input";
 import { datetimeLocalToIso, useDatetimeLocalMin } from "@/lib/time/local-input";
 import { GpsStatus, type GpsCopy } from "@/components/gps-status";
@@ -31,6 +32,10 @@ type T = {
   severityCritical: string;
   gps: GpsCopy;
   gpsRequired: string;
+  savedChanges: string;
+  noResults: string;
+  removeItem: string;
+  segmentRequired: string;
 };
 
 const INITIAL: CreateChangeRequestState = { status: "idle" };
@@ -57,7 +62,6 @@ export function CambiosCreate({
   /** Called once a request is created (the side sheet closes on it). */
   onSuccess?: () => void;
 }) {
-  const ui = dictionaries[lang].ui;
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const toastRef = useRef(toast);
@@ -81,22 +85,22 @@ export function CambiosCreate({
   // where the device zone is known. Without JS the raw value still posts and
   // the server reads it in APP_TIME_ZONE.
   const [segmentError, setSegmentError] = useState<string | null>(null);
-  const submit = (fd: FormData) => {
+  const prepareFormData = (fd: FormData) => {
     if (!fixedSegment && selectedSegments.length === 0) {
-      setSegmentError(dictionaries[lang].serverErrors.segmentRequired);
-      return;
+      setSegmentError(t.segmentRequired);
+      return false as const;
     }
     setSegmentError(null);
     const iso = datetimeLocalToIso(String(fd.get("reminderDueAt") ?? ""));
     if (iso) fd.set("reminderDueAt", iso);
-    formAction(fd);
+    return fd;
   };
 
   // A solicitud needs a location (WS5 §6): submit waits for a fix, and the
   // server validates it again (lib/cambios/validate.ts).
   useEffect(() => {
     if (state.status !== "success") return;
-    toastRef.current({ message: ui.savedChanges, variant: "success" });
+    toastRef.current({ message: t.savedChanges, variant: "success" });
     // In the side sheet the form closes now: a fresh GPS fix for a next
     // request would start and be thrown away, so skip the reset.
     if (onSuccessRef.current) {
@@ -108,7 +112,7 @@ export function CambiosCreate({
     setSeverity("");
     setSelectedSegments([]);
     resetGps();
-  }, [state, resetGps, ui.savedChanges]);
+  }, [state, resetGps, t.savedChanges]);
 
   const titleId = useId();
   const descriptionId = useId();
@@ -118,9 +122,11 @@ export function CambiosCreate({
   const gpsFailed = gps.state !== "idle" && gps.state !== "acquiring" && gps.state !== "acquired";
 
   return (
-    <form
+    <ActionForm
       ref={formRef}
-      action={submit}
+      onAction={formAction}
+      pending={pending}
+      transform={prepareFormData}
       {...gps.startProps}
       className="flex flex-col gap-3.5"
     >
@@ -231,10 +237,11 @@ export function CambiosCreate({
             options={segments.map((s) => ({ value: s.id, label: s.name }))}
             placeholder={t.fieldPartidas}
             searchPlaceholder={t.fieldPartidas}
-            emptyText={ui.noResults}
+            emptyText={t.noResults}
             required
+            nativeRequired={false}
             ariaLabel={t.fieldPartidas}
-            removeLabel={ui.removeItem}
+            removeLabel={t.removeItem}
           />
         </div>
       )}
@@ -274,6 +281,6 @@ export function CambiosCreate({
           <span>{t.new}</span>
         </button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

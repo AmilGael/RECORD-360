@@ -1,6 +1,6 @@
 import { Suspense, type ComponentProps } from "react";
-import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { notFound, redirect } from "next/navigation";
+import { requireFreshSession } from "@/lib/auth/session";
 import { getDict } from "@/i18n/server";
 import { loadProject } from "@/lib/project/load";
 import { projectProgress } from "@/lib/project/progress";
@@ -14,8 +14,7 @@ import type { Lang } from "@/i18n/dictionaries";
 
 export default async function AnaliticaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await auth();
-  const sessionUser = session!.user as { id: string; companyId: string; role: Role };
+  const sessionUser = await requireFreshSession().catch(() => redirect("/login"));
   const { lang, t } = await getDict();
   const P = t.project;
 
@@ -112,8 +111,8 @@ async function AnaliticaDetail({
         progress: 0,
         concluded: 0,
         partidas: 0,
-        openCambios: analytics.requests.open,
-        criticalAlerts: analytics.requests.criticalAlerts,
+        openCambios: 0,
+        criticalAlerts: 0,
         overdueReminders: 0,
         last7Days: analytics.weekly.last7Days,
         photoPct: analytics.photo.overall.pct,

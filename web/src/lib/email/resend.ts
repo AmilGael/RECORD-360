@@ -1,3 +1,4 @@
+import "server-only";
 import type { EmailMessage, Mailer } from "./types";
 
 /**
@@ -25,6 +26,7 @@ export class ResendMailer implements Mailer {
         html: msg.html,
         ...(msg.text ? { text: msg.text } : {}),
       }),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => "");

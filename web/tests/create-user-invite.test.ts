@@ -79,7 +79,7 @@ describe("createUser (invite via activation link)", () => {
     });
     expect(
       await rejectedText(createUser(fd({ name: "Dup", email: legacyEmail.toLowerCase(), role: "RESIDENT" }))),
-    ).toBe(dictionaries.es.serverErrors.emailTaken);
+    ).toBe(dictionaries.es.serverErrors.emailUnavailable);
 
     const otherCo = await prisma.company.create({ data: { name: `${tag}-ci-other-${Math.random()}` } });
     const otherEmail = `OtherMixed-${tag}@Obra.DO`;

@@ -326,4 +326,53 @@ describe("resolveChangeRequest", () => {
     const countAfter = await prisma.notification.count({ where: { link: { contains: cr.id } } });
     expect(countAfter).toBe(countBefore);
   });
+
+  it("handles concurrent double INTEGRATE atomically: one succeeds, one fails with changeAlreadyResolved, markers and audit written once", async () => {
+    const cr = await openCR(residentId, [segmentA]);
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    const results = await Promise.allSettled([
+      resolveChangeRequest(fd({ changeRequestId: cr.id, action: "INTEGRATE", resolutionNote: "Aprobado 1" })),
+      resolveChangeRequest(fd({ changeRequestId: cr.id, action: "INTEGRATE", resolutionNote: "Aprobado 2" })),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    if (rejected[0].status === "rejected") {
+      expect(rejected[0].reason?.key).toBe("changeAlreadyResolved");
+    }
+
+    expect(await prisma.registro.count({ where: { changeRequestId: cr.id } })).toBe(2); // 1 marker per active partida (pA, pB)
+    expect(await prisma.auditLog.count({ where: { targetId: cr.id, action: "change_request.integrated" } })).toBe(1);
+  });
+
+  it("handles concurrent INTEGRATE vs REJECT atomically: exactly one wins and writes its audit", async () => {
+    const cr = await openCR(residentId, [segmentA]);
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    const results = await Promise.allSettled([
+      resolveChangeRequest(fd({ changeRequestId: cr.id, action: "INTEGRATE", resolutionNote: "Integra" })),
+      resolveChangeRequest(fd({ changeRequestId: cr.id, action: "REJECT", resolutionNote: "Rechaza" })),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    if (rejected[0].status === "rejected") {
+      expect(rejected[0].reason?.key).toBe("changeAlreadyResolved");
+    }
+
+    const finalCr = await prisma.changeRequest.findUniqueOrThrow({ where: { id: cr.id } });
+    expect(["INTEGRATED", "REJECTED"]).toContain(finalCr.status);
+    if (finalCr.status === "INTEGRATED") {
+      expect(await prisma.registro.count({ where: { changeRequestId: cr.id } })).toBe(2);
+      expect(await prisma.auditLog.count({ where: { targetId: cr.id, action: "change_request.integrated" } })).toBe(1);
+      expect(await prisma.auditLog.count({ where: { targetId: cr.id, action: "change_request.rejected" } })).toBe(0);
+    } else {
+      expect(await prisma.registro.count({ where: { changeRequestId: cr.id } })).toBe(0);
+      expect(await prisma.auditLog.count({ where: { targetId: cr.id, action: "change_request.rejected" } })).toBe(1);
+      expect(await prisma.auditLog.count({ where: { targetId: cr.id, action: "change_request.integrated" } })).toBe(0);
+    }
+  });
 });

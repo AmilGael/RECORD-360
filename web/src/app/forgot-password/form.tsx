@@ -2,6 +2,7 @@
 import { useActionState, useId } from "react";
 import Link from "next/link";
 import { requestPasswordReset, type ForgotPasswordState } from "@/app/actions/password-reset";
+import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { AlertCircle, CheckCircle } from "@/components/icons";
 import type { Dict } from "@/i18n/dictionaries";
@@ -47,7 +48,7 @@ export function ForgotPasswordForm({
   }
 
   return (
-    <form action={action}>
+    <ActionForm onAction={action} pending={pending}>
       <div className="auth-card-body">
         <div className="auth-kicker">
           <span className="auth-kicker-dot" aria-hidden="true" />
@@ -102,6 +103,6 @@ export function ForgotPasswordForm({
       <div className="auth-card-foot">
         <Link href="/login">{backToLogin}</Link>
       </div>
-    </form>
+    </ActionForm>
   );
 }

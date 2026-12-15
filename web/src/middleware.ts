@@ -10,6 +10,6 @@ export const config = {
     // `landing/` is the public marketing-asset folder (hero art etc.) — without
     // this exclusion the auth middleware intercepts the files and serves the
     // login page HTML in their place.
-    "/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|apple-touch-icon.png|offline|landing/).*)",
+    "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|apple-touch-icon.png|offline(?:/|$)|landing/).*)",
   ],
 };

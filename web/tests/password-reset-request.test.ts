@@ -15,11 +15,14 @@ function fd(o: Record<string, string>) { const f = new FormData(); for (const [k
 const call = (email: string, extra: Record<string, string> = {}) =>
   requestPasswordReset({ status: "idle" }, fd({ email, ...extra }));
 
-async function mkUser(s: string, data: { emailVerifiedAt?: Date | null; disabledAt?: Date | null } = {}) {
+async function mkUser(
+  s: string,
+  data: { email?: string; emailVerifiedAt?: Date | null; disabledAt?: Date | null } = {},
+) {
   const co = await prisma.company.create({ data: { name: `${tag}-${s}` } });
   return prisma.user.create({
     data: {
-      email: `${tag}-${s}@example.com`, name: "T", role: Role.ADMIN, companyId: co.id,
+      email: data.email ?? `${tag}-${s}@example.com`, name: "T", role: Role.ADMIN, companyId: co.id,
       passwordHash: "x", emailVerifiedAt: data.emailVerifiedAt === undefined ? new Date() : data.emailVerifiedAt,
       disabledAt: data.disabledAt ?? null,
     },
@@ -29,8 +32,8 @@ const tokenCount = (userId: string) =>
   prisma.verificationToken.count({ where: { userId, purpose: TokenPurpose.PASSWORD_RESET } });
 
 afterAll(async () => {
-  await prisma.verificationToken.deleteMany({ where: { user: { email: { contains: tag } } } });
-  await prisma.user.deleteMany({ where: { email: { contains: tag } } });
+  await prisma.verificationToken.deleteMany({ where: { user: { email: { contains: tag, mode: "insensitive" } } } });
+  await prisma.user.deleteMany({ where: { email: { contains: tag, mode: "insensitive" } } });
   await prisma.company.deleteMany({ where: { name: { contains: tag } } });
   await prisma.loginAttempt.deleteMany({ where: { key: { startsWith: "reset:" } } });
   await prisma.$disconnect();
@@ -83,7 +86,41 @@ describe("requestPasswordReset", () => {
     expect(sixth.status).toBe("error");
   });
 
+  it("caps one address at 3 requests per hour across IPs with the same neutral answer", async () => {
+    const u = await mkUser("per-email");
+    for (let i = 0; i < 3; i++) {
+      headerGet.mockReturnValue(`5.5.5.${i + 1}`);
+      expect(await call(u.email)).toEqual({ status: "sent" });
+    }
+    // The 4th, from a fresh IP and in different case, mints nothing and looks like success.
+    headerGet.mockReturnValue("5.5.5.99");
+    expect(await call(u.email.toUpperCase())).toEqual({ status: "sent" });
+    expect(await tokenCount(u.id)).toBe(3);
+    expect(sendMock).toHaveBeenCalledTimes(3);
+    // Unknown addresses get the identical answer once capped too.
+    for (let i = 0; i < 4; i++) expect(await call(`${tag}-ghost@example.com`)).toEqual({ status: "sent" });
+  });
+
   it("rejects an empty email with an error (before any lookup)", async () => {
     expect((await call("")).status).toBe("error");
+  });
+
+  it("matches a single legacy mixed-case email just like login", async () => {
+    const u = await mkUser("legacy", { email: `Legacy-${tag}@Example.COM` });
+    const res = await call(`legacy-${tag}@example.com`);
+    expect(res).toEqual({ status: "sent" });
+    expect(await tokenCount(u.id)).toBe(1);
+    expect(sendMock).toHaveBeenCalledOnce();
+    expect(sendMock.mock.calls[0][0].to).toBe(u.email);
+  });
+
+  it("returns neutral without minting a token when two rows differ only by case", async () => {
+    const a = await mkUser("twin-a", { email: `Twin-${tag}@example.com` });
+    const b = await mkUser("twin-b", { email: `twin-${tag}@Example.com` });
+    const res = await call(`twin-${tag}@example.com`);
+    expect(res).toEqual({ status: "sent" });
+    expect(await tokenCount(a.id)).toBe(0);
+    expect(await tokenCount(b.id)).toBe(0);
+    expect(sendMock).not.toHaveBeenCalled();
   });
 });

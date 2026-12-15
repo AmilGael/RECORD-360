@@ -2,6 +2,7 @@
 import { useActionState, useId } from "react";
 import Link from "next/link";
 import { resetPassword, type ResetPasswordState } from "@/app/actions/password-reset";
+import { ActionForm } from "@/components/action-form";
 import { PasswordFields } from "@/components/password-fields";
 import { SubmitButton } from "@/components/submit-button";
 import { AlertCircle } from "@/components/icons";
@@ -33,7 +34,7 @@ export function ResetPasswordForm({
   const hasError = state.status === "error";
 
   return (
-    <form action={action}>
+    <ActionForm onAction={action} pending={pending}>
       <div className="auth-card-body">
         <div className="auth-kicker">
           <span className="auth-kicker-dot" aria-hidden="true" />
@@ -78,6 +79,6 @@ export function ResetPasswordForm({
         <Link href="/forgot-password">{ui.requestNewLink}</Link>
         <Link href="/login">{ui.backToLogin}</Link>
       </div>
-    </form>
+    </ActionForm>
   );
 }

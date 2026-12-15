@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/db";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
+import { rateLimitReset } from "@/lib/auth/rate-limit";
 
 const authMock = vi.hoisted(() => vi.fn());
 const generateMock = vi.hoisted(() => vi.fn());
@@ -40,8 +41,19 @@ beforeAll(async () => {
   projectId = (await prisma.project.create({ data: { companyId, name: `Inf Obra ${s}`, registrationCode: generateRegistrationCode() } })).id;
 });
 
+beforeEach(async () => {
+  await Promise.all([
+    rateLimitReset(`informe:user:${managerId}`),
+    rateLimitReset(`informe:company:${companyId}`),
+  ]);
+});
+
 afterAll(async () => {
   delete process.env.ANTHROPIC_API_KEY;
+  await Promise.all([
+    rateLimitReset(`informe:user:${managerId}`),
+    rateLimitReset(`informe:company:${companyId}`),
+  ]);
   await prisma.notification.deleteMany({ where: { companyId } });
   await prisma.informe.deleteMany({ where: { projectId } });
   await prisma.project.deleteMany({ where: { companyId } });

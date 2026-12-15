@@ -1,8 +1,8 @@
 "use server";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit/log";
-import { parseSegment } from "@/lib/registro/validate";
-import { Role } from "@prisma/client";
+import { parseEntityName, parseSegment } from "@/lib/registro/validate";
+import { Prisma, Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireProjectStructureAccess, projectAccessWhere } from "@/lib/authz/projects";
 import { requireFreshSession } from "@/lib/auth/session";
@@ -24,17 +24,10 @@ async function requireManager() {
   return user;
 }
 
-function parseName(raw: FormDataEntryValue | null, kind: "project" | "partida", max = 120) {
-  const value = String(raw ?? "").trim().replace(/\s+/g, " ");
-  if (!value) throw new UserError(kind === "project" ? "projectNameRequired" : "partidaNameRequired");
-  if (value.length > max) throw new UserError(kind === "project" ? "projectNameTooLong" : "partidaNameTooLong");
-  return value;
-}
-
 export async function renameProject(formData: FormData) {
   const user = await requireManager();
   const projectId = String(formData.get("projectId"));
-  const name = parseName(formData.get("name"), "project");
+  const name = parseEntityName(formData.get("name"), "project");
 
   const project = await prisma.project.findFirst({
     where: { id: projectId, companyId: user.companyId },
@@ -83,25 +76,32 @@ export async function renameSegment(formData: FormData) {
   });
   if (duplicate) throw new UserError("blockNameDuplicate");
 
-  await prisma.$transaction(async (tx) => {
-    await tx.segment.update({ where: { id: segment.id }, data: { name } });
-    await writeAudit(tx, {
-      companyId: user.companyId,
-      actorId: user.id,
-      action: "segment.rename",
-      targetType: "Segment",
-      targetId: segment.id,
-      summary: `Bloque renombrado: ${segment.name} -> ${name}`,
-      metadata: { projectId: segment.projectId, oldName: segment.name, newName: name },
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.segment.update({ where: { id: segment.id }, data: { name } });
+      await writeAudit(tx, {
+        companyId: user.companyId,
+        actorId: user.id,
+        action: "segment.rename",
+        targetType: "Segment",
+        targetId: segment.id,
+        summary: `Bloque renombrado: ${segment.name} -> ${name}`,
+        metadata: { projectId: segment.projectId, oldName: segment.name, newName: name },
+      });
     });
-  });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      throw new UserError("blockNameDuplicate");
+    }
+    throw err;
+  }
   revalidatePath(`/app/projects/${segment.projectId}`);
 }
 
 export async function renamePartida(formData: FormData) {
   const user = await requireSession();
   const partidaId = String(formData.get("partidaId"));
-  const name = parseName(formData.get("name"), "partida");
+  const name = parseEntityName(formData.get("name"), "partida");
 
   const partida = await prisma.partida.findFirst({
     where: { id: partidaId, deletedAt: null, project: projectAccessWhere(user) },
@@ -175,6 +175,22 @@ export async function movePartida(formData: FormData) {
   }
 
   await prisma.$transaction(async (tx) => {
+    const [lockedPartida] = await tx.$queryRaw<
+      Array<{ id: string; deletedAt: Date | null; completedAt: Date | null; segmentId: string | null }>
+    >`SELECT "id", "deletedAt", "completedAt", "segmentId" FROM "Partida" WHERE "id" = ${partida.id} FOR UPDATE`;
+    if (!lockedPartida || lockedPartida.deletedAt) throw new Error("Forbidden");
+    if (lockedPartida.segmentId === segmentId) return;
+
+    if (segmentId) {
+      const [lockedSegment] = await tx.$queryRaw<
+        Array<{ id: string; closedAt: Date | null }>
+      >`SELECT "id", "closedAt" FROM "Segment" WHERE "id" = ${segmentId} AND "projectId" = ${partida.projectId} FOR UPDATE`;
+      if (!lockedSegment) throw new UserError("invalidBlock");
+      if (lockedSegment.closedAt && !lockedPartida.completedAt) {
+        throw new UserError("blockClosedMove");
+      }
+    }
+
     await tx.partida.update({ where: { id: partida.id }, data: { segmentId } });
     await writeAudit(tx, {
       companyId: user.companyId,
@@ -183,7 +199,7 @@ export async function movePartida(formData: FormData) {
       targetType: "Partida",
       targetId: partida.id,
       summary: `Partida movida: ${partida.name}`,
-      metadata: { projectId: partida.projectId, oldSegmentId: partida.segmentId, newSegmentId: segmentId },
+      metadata: { projectId: partida.projectId, oldSegmentId: lockedPartida.segmentId, newSegmentId: segmentId },
     });
   });
   revalidatePath(`/app/projects/${partida.projectId}`);

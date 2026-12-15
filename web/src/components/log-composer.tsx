@@ -13,7 +13,7 @@ import { SYNC_ACCEPTED_EVENT, nextCaptureState, syncErrorText, type CaptureState
 import type { Lang } from "@/i18n/dictionaries";
 import { classifyDictationError, mergeTranscript } from "@/lib/dictation";
 import { LocaleDateTimeInput } from "@/components/locale-date-input";
-import { datetimeLocalToIso, useDatetimeLocalMin } from "@/lib/time/local-input";
+import { useDatetimeLocalMin, validateClientReminder } from "@/lib/time/local-input";
 import { SealChip } from "@/components/seal-chip";
 import { GpsStatus, type GpsCopy } from "@/components/gps-status";
 import { useGpsFix } from "@/components/use-gps-fix";
@@ -109,9 +109,10 @@ function AttachmentPreview({ file, removeLabel, disabled, onRemove }: {
 }
 
 export function LogComposer({
-  partidaId, t, gpsCopy, syncErrors, locations, correction, reply, lang,
+  partidaId, userId, t, gpsCopy, syncErrors, locations, correction, reply, lang,
 }: {
   partidaId: string;
+  userId: string;
   t: ComposerT;
   gpsCopy: GpsCopy;
   syncErrors: SyncErrorLabels;
@@ -221,6 +222,11 @@ export function LogComposer({
       setError(t.error);
       return;
     }
+    const reminderCheck = validateClientReminder(String(fd.get("reminderDueAt") ?? ""));
+    if (!reminderCheck.ok) {
+      setError(reminderCheck.reason === "past" ? syncErrors.reminder_future : syncErrors.reminder_invalid);
+      return;
+    }
     if (!coords && !allowNoLocation.current) {
       gps.start();
       setAskNoLocation(true);
@@ -231,6 +237,7 @@ export function LogComposer({
     const item: QueuedRegistro = {
       id: crypto.randomUUID(),
       partidaId,
+      userId,
       text,
       category: (String(fd.get("category") ?? "").trim()) || null,
       gpsLat: coords?.lat ?? null,
@@ -238,7 +245,7 @@ export function LogComposer({
       locationLabel: (String(fd.get("location") ?? "").trim()) || null,
       correctionOfId: correction?.id ?? null,
       replyToId: reply?.id ?? null,
-      reminderDueAt: datetimeLocalToIso(String(fd.get("reminderDueAt") ?? "")) || null,
+      reminderDueAt: reminderCheck.iso,
       clientCapturedAt: new Date().toISOString(),
       attachments: files.map((f) => ({ blob: f, filename: f.name, contentType: f.type })),
       status: "pending",

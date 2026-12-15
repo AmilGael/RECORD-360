@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useRef } from "react";
 import { updateNotificationPrefsForm } from "@/app/actions/notification-prefs";
+import { ActionForm } from "@/components/action-form";
 import { MUTABLE_EVENT_KEYS, type MutableEventKey } from "@/lib/notifications/event-keys";
 import { SubmitButton } from "@/components/submit-button";
 import { useToast } from "@/components/ui/toast";
@@ -33,7 +34,7 @@ async function submitPrefs(prev: Result | null, formData: FormData): Promise<Res
  * value per checked box (nothing checked unmutes everything).
  */
 export function NotificationPrefsForm({ muted, labels }: { muted: string[]; labels: NotificationPrefsLabels }) {
-  const [state, formAction] = useActionState<Result | null, FormData>(submitPrefs, null);
+  const [state, formAction, pending] = useActionState<Result | null, FormData>(submitPrefs, null);
   const handledSeq = useRef(0);
   const introId = useId();
   const alwaysId = useId();
@@ -51,7 +52,7 @@ export function NotificationPrefsForm({ muted, labels }: { muted: string[]; labe
   const describedBy = [introId, alwaysId, hasError ? errorId : undefined].filter(Boolean).join(" ");
 
   return (
-    <form action={formAction} className="grid gap-3.5">
+    <ActionForm onAction={formAction} pending={pending} className="grid gap-3.5">
       <p id={introId} className="m-0 text-sm">{labels.intro}</p>
       <fieldset
         className="grid gap-2 m-0 p-0 border-0"
@@ -77,6 +78,6 @@ export function NotificationPrefsForm({ muted, labels }: { muted: string[]; labe
           {labels.save}
         </SubmitButton>
       </div>
-    </form>
+    </ActionForm>
   );
 }

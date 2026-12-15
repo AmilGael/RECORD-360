@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
-import { auth } from "@/auth";
+import { requireFreshSession } from "@/lib/auth/session";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getDict } from "@/i18n/server";
 import { LogComposer } from "@/components/log-composer";
 import { RecordCard } from "@/components/record-card";
@@ -18,7 +18,6 @@ import { pageWindow } from "@/lib/feed/paginate";
 import { SubmitButton } from "@/components/submit-button";
 import { concludePartidaForm, reopenPartidaForm } from "@/app/actions/lifecycle";
 import { InlineActionForm } from "@/components/inline-action-form";
-import type { Role } from "@prisma/client";
 import { formatRecordTime } from "@/lib/format/datetime";
 import { signatureCaption } from "@/lib/format/role";
 import { SealChip } from "@/components/seal-chip";
@@ -35,8 +34,7 @@ export default async function PartidaPage({
 }) {
   const { id } = await params;
   const { correctionOf, replyTo, page: pageParam } = await searchParams;
-  const session = await auth();
-  const sessionUser = session!.user as { id: string; companyId: string; role: Role };
+  const sessionUser = await requireFreshSession().catch(() => redirect("/login"));
   const companyId = sessionUser.companyId;
   const isAdmin = hasCompanyWideAccess(sessionUser.role);
   const isOwner = sessionUser.role === "ADMIN"; // Archiving requires ADMIN.
@@ -76,10 +74,6 @@ export default async function PartidaPage({
   const replyTarget = replyTo
     ? await prisma.registro.findFirst({ where: { id: replyTo, partidaId: partida.id } })
     : null;
-  const correctionCopy =
-    lang === "es"
-      ? { notice: "Corrigiendo", cancelLabel: "Cancelar", correct: "Corregir", replyNotice: "Respondiendo a", reply: "Responder" }
-      : { notice: "Correcting", cancelLabel: "Cancel", correct: "Correct", replyNotice: "Replying to", reply: "Reply" };
   // The banner names the entry by its time and text; its hash opens from the seal.
   const target = (r: NonNullable<typeof correctionTarget>, notice: string) => ({
     id: r.id,
@@ -88,10 +82,10 @@ export default async function PartidaPage({
     hash: r.hash,
     sealWord: t.record.sealWord,
     notice,
-    cancelLabel: correctionCopy.cancelLabel,
+    cancelLabel: t.record.cancelLabel,
   });
-  const correction = correctionTarget ? target(correctionTarget, correctionCopy.notice) : null;
-  const reply = replyTarget ? target(replyTarget, correctionCopy.replyNotice) : null;
+  const correction = correctionTarget ? target(correctionTarget, t.record.correctingNotice) : null;
+  const reply = replyTarget ? target(replyTarget, t.record.replyNotice) : null;
   // The partida's place in its bloque workspace: the Volver fallback and the
   // bloque crumb both land there with this partida selected.
   const bloqueHref = projectHrefWithParams(partida.projectId, {
@@ -113,6 +107,7 @@ export default async function PartidaPage({
     correction_target: t.offlineCapture.errorCorrectionTarget,
     reply_target: t.offlineCapture.errorReplyTarget,
     captured_at: t.offlineCapture.errorCapturedAt,
+    gps_invalid: t.offlineCapture.errorGpsInvalid,
   };
 
   return (
@@ -157,9 +152,10 @@ export default async function PartidaPage({
       </div>
       <div className="partida-detail-grid">
         <div className="partida-timeline">
-          <LogComposer partidaId={partida.id} t={t.composer} gpsCopy={t.gps} syncErrors={syncErrors} locations={locationLabels} correction={correction} reply={reply} lang={lang} />
+          <LogComposer partidaId={partida.id} userId={sessionUser.id} t={t.composer} gpsCopy={t.gps} syncErrors={syncErrors} locations={locationLabels} correction={correction} reply={reply} lang={lang} />
           <PendingEntries
             partidaId={partida.id}
+            userId={sessionUser.id}
             t={{
               ...t.offlineCapture,
               syncTitle: t.pendingWork.syncTitle,
@@ -176,8 +172,8 @@ export default async function PartidaPage({
               t={{
                 ...t.record,
                 categories: t.composer.categories,
-                correct: correctionCopy.correct,
-                reply: correctionCopy.reply,
+                correct: t.record.correct,
+                reply: t.record.reply,
                 capturado: t.offlineCapture.capturado,
                 sellado: t.offlineCapture.sellado,
                 media: {

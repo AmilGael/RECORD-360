@@ -19,6 +19,7 @@ export function EntriesByAuthorChart({
     person: string;
     count: string;
     unnamed: string;
+    others: string;
   };
 }) {
   const total = rows.reduce((s, r) => s + r.n, 0);
@@ -44,7 +45,7 @@ export function EntriesByAuthorChart({
             <span id="analitica-authors-title" hidden>{t.title}</span>
             <span id="analitica-authors-desc" hidden>{summary}</span>
             {rows.map((r) => {
-              const name = r.name ?? t.unnamed;
+              const name = r.isOthers ? t.others : (r.name ?? t.unnamed);
               return (
                 <div key={r.authorId} className="analitica-author-row">
                   <span className="analitica-author-name" title={name}>{name}</span>
@@ -71,7 +72,7 @@ export function EntriesByAuthorChart({
                     <tbody>
                       {rows.map((r) => (
                         <tr key={r.authorId}>
-                          <td data-label={t.person}>{r.name ?? t.unnamed}</td>
+                          <td data-label={t.person}>{r.isOthers ? t.others : (r.name ?? t.unnamed)}</td>
                           <td data-label={t.count} className="mono tabular">{r.n}</td>
                         </tr>
                       ))}

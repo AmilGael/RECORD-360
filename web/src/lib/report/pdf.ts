@@ -6,6 +6,7 @@ import type { Lang } from "@/i18n/dictionaries";
 import { formatPeriodDate } from "@/lib/format/period";
 import { formatCalendarDay, formatDate } from "@/lib/format/datetime";
 import { pdfAttachmentCount, pdfCategory, pdfChangeState, pdfLabels, pdfTime, sanitizePdfText } from "./text";
+import { resolveAppUrl } from "@/lib/app-url";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PDFDocument = require("pdfkit") as typeof import("pdfkit");
 
@@ -61,16 +62,27 @@ function rule(doc: InstanceType<typeof PDFDocument>, color = RULE, width = 0.5) 
  * `autoFirstPage` creates page 0 before any caller code runs, so the first
  * page can't be caught by a "pageAdded" listener registered after the fact —
  * it is stamped once explicitly here, then the listener covers every
- * subsequent page. Each call embeds sealPng as a fresh image XObject (pdfkit
- * only caches images passed as a string path, not a Buffer), so this does not
- * collapse into a single shared object across pages.
+ * subsequent page. The image is opened once via `doc.openImage(sealPng)` so
+ * pdfkit embeds a single shared image XObject and references it on every page
+ * (O(1) image objects regardless of page count).
  */
 export function stampSealOnEveryPage(doc: InstanceType<typeof PDFDocument>, sealPng: Buffer | null): void {
   if (!sealPng) return;
+  let opened: unknown;
+  try {
+    opened = (doc as unknown as { openImage(src: Buffer): unknown }).openImage(sealPng);
+  } catch (err) {
+    console.error("[report/pdf] skipping invalid seal image", err);
+    return;
+  }
   const draw = () => {
-    const x = doc.page.width - SEAL_MARGIN_RIGHT - SEAL_SIZE;
-    const y = doc.page.height - SEAL_BOTTOM_OFFSET;
-    doc.image(sealPng, x, y, { fit: [SEAL_SIZE, SEAL_SIZE] });
+    try {
+      const x = doc.page.width - SEAL_MARGIN_RIGHT - SEAL_SIZE;
+      const y = doc.page.height - SEAL_BOTTOM_OFFSET;
+      doc.image(opened as string, x, y, { fit: [SEAL_SIZE, SEAL_SIZE] });
+    } catch (err) {
+      console.error("[report/pdf] failed to draw seal image", err);
+    }
   };
   draw();
   doc.on("pageAdded", draw);
@@ -124,10 +136,14 @@ export async function buildReportPdf(opts: {
 
   // ── Header: company, obra, scope, range, code + QR ─────────────────────────
   const qr = await QRCode.toBuffer(
-    `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/verify/${data.project.registrationCode}`,
+    `${resolveAppUrl()}/verify/${data.project.registrationCode}`,
     { margin: 1, width: 110 },
   );
-  doc.image(qr, doc.page.width - 50 - 80, 50, { width: 80 });
+  try {
+    doc.image(qr, doc.page.width - 50 - 80, 50, { width: 80 });
+  } catch (err) {
+    console.error("[report/pdf] failed to draw QR image", err);
+  }
 
   doc.font(FONT_BOLD).fontSize(18).fillColor(PRIMARY).text(sanitizePdfText(data.project.companyName), 50, 50, { width: doc.page.width - 200 });
   doc.font(FONT_NORMAL).fontSize(11).fillColor(MUTED);
@@ -175,7 +191,11 @@ export async function buildReportPdf(opts: {
     doc.font(FONT_BOLD).fontSize(10).fillColor(PRIMARY).text(`${L.requestedBy}: ${sanitizePdfText(informe.requesterName)}`);
     if (informe.firmaPng) {
       doc.moveDown(0.3);
-      doc.image(informe.firmaPng, { fit: [160, 60] });
+      try {
+        doc.image(informe.firmaPng, { fit: [160, 60] });
+      } catch (err) {
+        console.error("[report/pdf] skipping invalid firma image", err);
+      }
     }
   } else {
     // ── Deterministic body: partidas summary, registros, cambios ─────────────

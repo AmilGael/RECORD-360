@@ -1,7 +1,7 @@
 // What "needs my action" means. The notification lanes and their badge,
 // Pendientes and the obras list all read it from here.
 import { Prisma, type NotificationSeverity } from "@prisma/client";
-import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
+import { hasCompanyWideAccess, projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
 import { todayAsStoredDate } from "@/lib/partida/due-date";
 import { prisma } from "@/lib/db";
 import { LEGACY_TYPE_ALIASES, type EventKey } from "@/lib/notifications/events";
@@ -55,14 +55,22 @@ export function unresolvedCriticalSql(): Prisma.Sql {
   ), false)`;
 }
 
-/** Solicitudes and alerts nobody has closed, on the obras this user can open. */
-export function openRequestWhere(user: SessionUser): Prisma.ChangeRequestWhereInput {
-  return { status: "OPEN", project: projectAccessWhere(user) };
+function activeProjectAccessWhere(user: SessionUser): Prisma.ProjectWhereInput {
+  return { AND: [projectAccessWhere(user), { archivedAt: null }] };
 }
 
-/** Registro reminders nobody has resolved, on the obras this user can open. */
+/** Solicitudes and alerts nobody has closed, on active obras this user can open. */
+export function openRequestWhere(user: SessionUser): Prisma.ChangeRequestWhereInput {
+  return { status: "OPEN", project: activeProjectAccessWhere(user) };
+}
+
+/** Registro reminders nobody has resolved, on active obras this user can open. */
 export function openReminderWhere(user: SessionUser): Prisma.RegistroWhereInput {
-  return { reminderDueAt: { not: null }, reminderResolvedAt: null, partida: { deletedAt: null, project: projectAccessWhere(user) } };
+  return {
+    reminderDueAt: { not: null },
+    reminderResolvedAt: null,
+    partida: { deletedAt: null, project: activeProjectAccessWhere(user) },
+  };
 }
 
 /**
@@ -74,29 +82,36 @@ export function overduePartidaWhere(user: SessionUser, now: Date = new Date()): 
     deletedAt: null,
     completedAt: null,
     dueDate: { lt: todayAsStoredDate(now) },
-    project: { AND: [projectAccessWhere(user), { archivedAt: null }] },
+    project: activeProjectAccessWhere(user),
   };
 }
+
+const MAX_UNSIGNED_CONCLUDED_LIST = 200;
 
 /**
  * FROM and WHERE of the concluded partidas with no signature made at or after
  * their conclusion, so reopening and concluding again asks for a new one.
- * Anyone who can open the obra sees them: the owner has not said which role
- * must sign. Archived partidas and archived obras are left out. Raw SQL because
- * the comparison is between columns of two tables. Null when the user has no
- * obra. The obra ids travel as one array, so they never reach the bind limit.
+ * Anyone who can open the active obra sees them. Archived partidas and archived
+ * obras are excluded. Tenant + assignment scoping is inlined into the SQL so
+ * no separate project lookup query is needed.
  */
-async function unsignedConcludedSql(user: SessionUser, projectId?: string): Promise<Prisma.Sql | null> {
-  const projects = await prisma.project.findMany({
-    where: { AND: [projectAccessWhere(user), ...(projectId ? [{ id: projectId }] : [])] },
-    select: { id: true },
-  });
-  if (projects.length === 0) return null;
+function unsignedConcludedSql(user: SessionUser, projectId?: string): Prisma.Sql {
+  const assignmentFilter = hasCompanyWideAccess(user.role)
+    ? Prisma.empty
+    : Prisma.sql`AND EXISTS (
+        SELECT 1 FROM "ProjectAssignment" pa
+        WHERE pa."projectId" = pr."id" AND pa."userId" = ${user.id}
+      )`;
+  const projectFilter = projectId ? Prisma.sql`AND pr."id" = ${projectId}` : Prisma.empty;
   return Prisma.sql`
     FROM "Partida" p
-    JOIN "Project" pr ON pr."id" = p."projectId" AND pr."archivedAt" IS NULL
-    WHERE p."projectId" = ANY(${projects.map((x) => x.id)})
-      AND p."deletedAt" IS NULL AND p."completedAt" IS NOT NULL
+    JOIN "Project" pr ON pr."id" = p."projectId"
+    WHERE pr."companyId" = ${user.companyId}
+      AND pr."archivedAt" IS NULL
+      ${assignmentFilter}
+      ${projectFilter}
+      AND p."deletedAt" IS NULL
+      AND p."completedAt" IS NOT NULL
       AND NOT EXISTS (
         SELECT 1 FROM "Signature" s WHERE s."partidaId" = p."id" AND s."signedAt" >= p."completedAt"
       )`;
@@ -104,18 +119,18 @@ async function unsignedConcludedSql(user: SessionUser, projectId?: string): Prom
 
 /** How many wait for a signature, counted by the database (every /app page asks). */
 export async function countUnsignedConcluded(user: SessionUser): Promise<number> {
-  const from = await unsignedConcludedSql(user);
-  if (!from) return 0;
+  const from = unsignedConcludedSql(user);
   const [{ count }] = await prisma.$queryRaw<{ count: number }[]>`SELECT COUNT(*)::int AS "count" ${from}`;
   return count;
 }
 
 export type UnsignedConcluded = { id: string; name: string; completedAt: Date; projectId: string; projectName: string };
 
-/** The same partidas, read in one statement so completedAt is always the one that matched. */
+/** The same partidas, capped to the most recent 200 so unpaginated callers stay bounded. */
 export async function listUnsignedConcluded(user: SessionUser, projectId?: string): Promise<UnsignedConcluded[]> {
-  const from = await unsignedConcludedSql(user, projectId);
-  if (!from) return [];
+  const from = unsignedConcludedSql(user, projectId);
   return prisma.$queryRaw<UnsignedConcluded[]>`
-    SELECT p."id", p."name", p."completedAt", p."projectId", pr."name" AS "projectName" ${from}`;
+    SELECT p."id", p."name", p."completedAt", p."projectId", pr."name" AS "projectName" ${from}
+    ORDER BY p."completedAt" DESC
+    LIMIT ${MAX_UNSIGNED_CONCLUDED_LIST}`;
 }

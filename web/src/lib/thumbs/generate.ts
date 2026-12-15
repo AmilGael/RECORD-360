@@ -78,14 +78,30 @@ async function pdfThumb(file: File, job: Job): Promise<Blob | null> {
   }
 }
 
+/** Attachment types for which `generateThumbnail` can produce a miniature. */
+export function isThumbnailableFileType(fileType: string): boolean {
+  return fileType === "IMAGE" || fileType === "PDF";
+}
+
+/**
+ * Scale factor for rendering a PDF page into a thumbnail canvas so that
+ * neither width nor height exceeds `maxSide`. Prevents tall, narrow PDF pages
+ * from producing enormous canvases that crash mobile browsers.
+ */
+export function thumbScaleForViewport(width: number, height: number, maxSide = LONG_SIDE): number {
+  const longest = Math.max(width, height);
+  if (!Number.isFinite(longest) || longest <= 0) return 1;
+  return maxSide / longest;
+}
+
 async function renderFirstPage(pdf: PDFDocumentProxy): Promise<Blob | null> {
   const page = await pdf.getPage(1);
   const base = page.getViewport({ scale: 1 });
-  const scale = base.width > 0 ? LONG_SIDE / base.width : 1;
+  const scale = thumbScaleForViewport(base.width, base.height, LONG_SIDE);
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(viewport.width));
-  canvas.height = Math.max(1, Math.round(viewport.height));
+  canvas.width = Math.min(LONG_SIDE, Math.max(1, Math.round(viewport.width)));
+  canvas.height = Math.min(LONG_SIDE, Math.max(1, Math.round(viewport.height)));
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   // pdfjs 4.10.38 throws "Canvas is not specified" unless the element is passed;

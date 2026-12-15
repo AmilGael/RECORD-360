@@ -97,6 +97,7 @@ describe("informe PDF route", () => {
     // whitelist is what keeps this header unbreakable from a project name.
     expect(res.headers.get("Content-Disposition")).toMatch(/^inline; filename=".+\.pdf"$/);
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const buf = Buffer.from(await res.arrayBuffer());
     expect(buf.subarray(0, 5).toString()).toBe("%PDF-");
   });

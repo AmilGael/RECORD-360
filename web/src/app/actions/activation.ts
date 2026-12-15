@@ -13,6 +13,8 @@ export type ActivateState = { status: "idle" | "error"; message?: string };
 const WINDOW_MS = 60 * 60_000;
 const ACTIVATE_MAX = 10;
 
+class ActivationRaceError extends Error {}
+
 export async function activateAccount(_prev: ActivateState, formData: FormData): Promise<ActivateState> {
   const ip = clientIp(await headers());
   if (await rateLimit(`activate:${ip}`, ACTIVATE_MAX, WINDOW_MS)) {
@@ -39,30 +41,40 @@ export async function activateAccount(_prev: ActivateState, formData: FormData):
   if (!account || account.disabledAt) return { status: "error", message: await userText("linkInvalid") };
 
   const passwordHash = await bcrypt.hash(password, 10);
-  await prisma.$transaction(async (tx) => {
-    // Atomically claim THIS token (guards on consumedAt: null). Under Postgres read-committed,
-    // a racing request that already consumed it matches 0 rows here → we abort, preventing
-    // double-activation of a single-use token.
-    const claimed = await tx.verificationToken.updateMany({
-      where: { id: valid.id, consumedAt: null },
-      data: { consumedAt: new Date() },
+  try {
+    await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      // Atomically claim THIS token (guards on consumedAt: null). Under Postgres read-committed,
+      // a racing request that already consumed it matches 0 rows here → we abort, preventing
+      // double-activation of a single-use token.
+      const claimed = await tx.verificationToken.updateMany({
+        where: { id: valid.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      if (claimed.count !== 1) throw new ActivationRaceError();
+      // Invalidate any other outstanding activation tokens for this user.
+      await consumeActivationTokens(tx, valid.userId, now);
+      // Guard user update on disabledAt: null so a concurrent disable aborts cleanly.
+      const updated = await tx.user.updateMany({
+        where: { id: valid.userId, disabledAt: null },
+        data: { passwordHash, emailVerifiedAt: now },
+      });
+      if (updated.count !== 1) throw new ActivationRaceError();
+      await writeAudit(tx, {
+        companyId: account.companyId,
+        actorId: account.id,
+        action: "user.activated",
+        targetType: "User",
+        targetId: account.id,
+        summary: `Cuenta activada (${account.email})`,
+      });
     });
-    if (claimed.count !== 1) throw new Error("Token already consumed");
-    // Invalidate any other outstanding activation tokens for this user.
-    await consumeActivationTokens(tx, valid.userId);
-    const user = await tx.user.update({
-      where: { id: valid.userId },
-      data: { passwordHash, emailVerifiedAt: new Date() },
-    });
-    await writeAudit(tx, {
-      companyId: user.companyId,
-      actorId: user.id,
-      action: "user.activated",
-      targetType: "User",
-      targetId: user.id,
-      summary: `Account activated (${user.email})`,
-    });
-  });
+  } catch (err) {
+    if (err instanceof ActivationRaceError) {
+      return { status: "error", message: await userText("linkInvalid") };
+    }
+    throw err;
+  }
 
   redirect("/login?activated=1");
 }

@@ -408,3 +408,18 @@ describe("raphel-app.css progress pulse", () => {
     expect(off.length).toBeGreaterThan(0);
   });
 });
+
+describe("raphel-app.css Analítica card alert & bar chart", () => {
+  it("gives .analitica-card-alert higher specificity than .analitica-card span", () => {
+    const alertRule = block(".raphel-app .analitica-card .analitica-card-alert");
+    expect(alertRule.get("color")).toBe("var(--state-blocked)");
+  });
+
+  it("prevents flex-shrink from flattening tall weekly bars", () => {
+    const fill = block(".raphel-app .analitica-bar-fill");
+    const val = block(".raphel-app .analitica-bar-val");
+    expect(fill.get("flex-shrink")).toBe("0");
+    expect(fill.get("position")).toBe("relative");
+    expect(val.get("position")).toBe("absolute");
+  });
+});

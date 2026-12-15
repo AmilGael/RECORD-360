@@ -12,12 +12,20 @@
  * when it lands (its popstate is ignored) and any push waits for it.
  */
 export type SheetHistoryWindow = {
-  history: { readonly state: unknown; pushState(state: unknown, unused: string): void; back(): void };
+  history: {
+    readonly state: unknown;
+    pushState(state: unknown, unused: string, url?: string | URL | null): void;
+    back(): void;
+  };
   addEventListener(type: "popstate", listener: () => void): void;
   removeEventListener(type: "popstate", listener: () => void): void;
 };
 
-export function createSheetHistory(win: SheetHistoryWindow, onPop: () => void) {
+export function createSheetHistory(
+  win: SheetHistoryWindow,
+  onPop: () => void,
+  beforePush?: () => string | URL | void,
+) {
   let active = false; // between push() and release()
   let entry = false; // our entry is on the stack
   let ignoring = false; // our own back() is in flight
@@ -27,8 +35,11 @@ export function createSheetHistory(win: SheetHistoryWindow, onPop: () => void) {
 
   const onSheetEntry = () => (win.history.state as { sheet?: boolean } | null)?.sheet === true;
   const pushEntry = () => {
+    const url = beforePush?.();
     const state = win.history.state;
-    win.history.pushState({ ...(state && typeof state === "object" ? state : {}), sheet: true }, "");
+    const nextState = { ...(state && typeof state === "object" ? state : {}), sheet: true };
+    if (url !== undefined) win.history.pushState(nextState, "", url);
+    else win.history.pushState(nextState, "");
     entry = true;
   };
   const attach = () => {

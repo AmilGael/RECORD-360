@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ChangeStatus, RequestKind, RequestSeverity } from "@prisma/client";
 import { formatDate, formatTimestamp } from "@/lib/format/datetime";
-import { dictionaries, type Lang } from "@/i18n/dictionaries";
+import type { Lang } from "@/i18n/dictionaries";
 import type { CambiosCreate } from "@/components/cambios-create";
 import { CambiosCreateSheet } from "@/components/cambios-create-sheet";
 import { EmptyState } from "@/components/empty-state";
@@ -42,6 +42,17 @@ type ListT = {
   holdDeadline: string;
   holdNoDeadline: string;
   seal: string;
+  segmentCountOne: string;
+  segmentsCount: string;
+  clearSearch: string;
+  reminderFuture: string;
+  filterAll: string;
+  filterStatusLabel: string;
+  filterOpen: string;
+  filterIntegrated: string;
+  filterRejected: string;
+  searchPlaceholder: string;
+  noResultsHint: string;
 } & React.ComponentProps<typeof CambiosCreate>["t"];
 
 type StatusFilter = "ALL" | ChangeStatus;
@@ -67,15 +78,13 @@ export function CambiosList({
   lang: Lang;
   t: ListT;
 }) {
-  const dict = dictionaries[lang];
-  const ui = dict.ui;
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [query, setQuery] = useState("");
 
   const kindLabel = (k: RequestKind) => (k === "ALERT" ? t.kindAlert : t.kindChange);
   const severityLabel = (s: RequestSeverity) => (s === "CRITICAL" ? t.severityCritical : t.severityImportant);
   const segmentUnitLabel = (n: number) =>
-    n === 1 ? ui.segmentCountOne : ui.segmentsCount.replace("{n}", String(n));
+    n === 1 ? t.segmentCountOne : t.segmentsCount.replace("{n}", String(n));
 
   const counts = useMemo(() => {
     let open = 0;
@@ -116,7 +125,7 @@ export function CambiosList({
       fixedSegment={fixedSegment}
       t={t}
       lang={lang}
-      futureMessage={dict.serverErrors.reminderFuture}
+      futureMessage={t.reminderFuture}
       closeLabel={t.close}
     />
   );
@@ -133,13 +142,13 @@ export function CambiosList({
   }
 
   const filterItems = [
-    { value: "ALL" as const, label: dict.notifications.filters.statusAll, count: counts.all },
-    { value: "OPEN" as const, label: dict.changes.filterOpen, count: counts.open },
-    { value: "INTEGRATED" as const, label: dict.changes.filterIntegrated, count: counts.integrated },
-    { value: "REJECTED" as const, label: dict.changes.filterRejected, count: counts.rejected },
+    { value: "ALL" as const, label: t.filterAll, count: counts.all },
+    { value: "OPEN" as const, label: t.filterOpen, count: counts.open },
+    { value: "INTEGRATED" as const, label: t.filterIntegrated, count: counts.integrated },
+    { value: "REJECTED" as const, label: t.filterRejected, count: counts.rejected },
   ];
 
-  const searchLabel = dict.changes.searchPlaceholder;
+  const searchLabel = t.searchPlaceholder;
   const now = new Date(nowMs);
 
   return (
@@ -149,7 +158,7 @@ export function CambiosList({
           items={filterItems}
           value={statusFilter}
           onChange={setStatusFilter}
-          ariaLabel={dict.notifications.filters.statusLabel}
+          ariaLabel={t.filterStatusLabel}
           className="max-w-full overflow-x-auto"
         />
 
@@ -172,7 +181,7 @@ export function CambiosList({
                   type="button"
                   className="search-clear"
                   onClick={() => setQuery("")}
-                  aria-label={ui.clearSearch}
+                  aria-label={t.clearSearch}
                 >
                   <X size={14} />
                 </button>
@@ -186,8 +195,8 @@ export function CambiosList({
       {filtered.length === 0 ? (
         <EmptyState
           icon={<Search size={20} />}
-          title={ui.noResults}
-          hint={dict.pendingWork.noResultsHint}
+          title={t.noResults}
+          hint={t.noResultsHint}
           action={
             <button
               type="button"
@@ -197,7 +206,7 @@ export function CambiosList({
                 setQuery("");
               }}
             >
-              {ui.clearSearch}
+              {t.clearSearch}
             </button>
           }
         />

@@ -3,8 +3,10 @@
 // getNotificationSections pages on top of it. Text is folded the same way as
 // obra search.
 import { Prisma, type NotificationSeverity } from "@prisma/client";
+import type { Lang } from "@/i18n/dictionaries";
 import { foldedLike } from "@/lib/text/sql-fold";
 import { LEGACY_TYPE_ALIASES, type EventKey } from "./events";
+import { matchingEnglishMessageKeys } from "./messages";
 import { searchLikePattern } from "@/lib/text/fold";
 import { laneSql, type Lane } from "@/lib/work/action-rules";
 
@@ -40,7 +42,7 @@ function utcTimestampSql(instant: Date): Prisma.Sql {
  * the database as an IN list. `status` unread and read leave out rows marked
  * Hecho; `done` selects only those.
  */
-export function notificationWhereSql(userId: string, f: NotificationFilters): Prisma.Sql {
+export function notificationWhereSql(userId: string, f: NotificationFilters, lang: Lang = "es"): Prisma.Sql {
   const parts: Prisma.Sql[] = [Prisma.sql`"userId" = ${userId}`];
   if (f.status === "unread") parts.push(Prisma.sql`"readAt" IS NULL AND "doneAt" IS NULL`);
   if (f.status === "read") parts.push(Prisma.sql`"readAt" IS NOT NULL AND "doneAt" IS NULL`);
@@ -48,15 +50,29 @@ export function notificationWhereSql(userId: string, f: NotificationFilters): Pr
   if (f.lane) parts.push(laneSql(f.lane));
   if (f.projectId) parts.push(Prisma.sql`"projectId" = ${f.projectId}`);
   if (f.type) {
-    const legacy = legacyAliasesFor(f.type);
-    parts.push(legacy.length
-      ? Prisma.sql`("eventKey" = ${f.type} OR "type" IN (${Prisma.join(legacy)}))`
-      : Prisma.sql`"eventKey" = ${f.type}`);
+    if (f.type === "partida.deleted") {
+      parts.push(
+        Prisma.sql`("eventKey" = 'partida.deleted' OR ("eventKey" IS NULL AND "type" = 'delete.permanent' AND "messageKey" = 'delete.partida'))`,
+      );
+    } else {
+      const legacy = legacyAliasesFor(f.type);
+      parts.push(legacy.length
+        ? Prisma.sql`("eventKey" = ${f.type} OR "type" IN (${Prisma.join(legacy)}))`
+        : Prisma.sql`"eventKey" = ${f.type}`);
+    }
   }
   if (f.severity) parts.push(Prisma.sql`"severity" = CAST(${f.severity} AS "NotificationSeverity")`);
   if (f.from) parts.push(Prisma.sql`"createdAt" >= ${utcTimestampSql(f.from)}`);
   if (f.to) parts.push(Prisma.sql`"createdAt" <= ${utcTimestampSql(f.to)}`);
   const pattern = f.q ? searchLikePattern(f.q) : null;
-  if (pattern) parts.push(Prisma.sql`(${foldedLike(Prisma.raw(`title`), pattern)} OR ${foldedLike(Prisma.raw(`body`), pattern)})`);
+  if (pattern) {
+    const enKeys = lang === "en" ? matchingEnglishMessageKeys(f.q!) : [];
+    const textMatch = Prisma.sql`${foldedLike(Prisma.raw(`title`), pattern)} OR ${foldedLike(Prisma.raw(`body`), pattern)}`;
+    parts.push(
+      enKeys.length > 0
+        ? Prisma.sql`(${textMatch} OR "messageKey" IN (${Prisma.join(enKeys)}))`
+        : Prisma.sql`(${textMatch})`,
+    );
+  }
   return Prisma.join(parts, " AND ");
 }

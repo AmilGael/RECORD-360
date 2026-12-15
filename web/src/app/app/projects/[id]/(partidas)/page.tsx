@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { auth } from "@/auth";
+import { requireFreshSession } from "@/lib/auth/session";
 import { notFound, redirect } from "next/navigation";
 import { getDict } from "@/i18n/server";
 import { PartidaWorkspace } from "@/components/partida-workspace";
@@ -13,11 +13,11 @@ import { PartidaRecycle } from "@/components/partida-recycle";
 import { ObraSearch } from "@/components/obra-search";
 import { hasCompanyWideAccess } from "@/lib/authz/projects";
 import { BloqueSpacesPanel, type SpaceKey } from "@/components/bloque-spaces-panel";
-import type { DocumentKind, Role } from "@prisma/client";
+import type { DocumentKind } from "@prisma/client";
 import { BloqueCards } from "@/components/bloque-cards";
 import { MediaGalleries, type MediaItem } from "@/components/media-galleries";
 import { isMediaTab, type MediaTab } from "@/components/media-tabs";
-import { searchProject } from "@/lib/project/search";
+import { normalizeProjectSearchQuery, searchProject } from "@/lib/project/search";
 import { projectHrefWithParams } from "@/lib/project/space-links";
 import { UNGROUPED_FILTER } from "@/lib/project/partida-filter";
 import { parseDayBound } from "@/lib/time/zone";
@@ -37,14 +37,13 @@ export default async function ProjectPage({
 }) {
   const { id } = await params;
   const search = await searchParams;
+  const sessionUser = await requireFreshSession().catch(() => redirect("/login"));
   // Old links that select a tab by query param (bookmarks, notifications stored
   // before the tabs became routes) land on the matching route, other params kept.
   const legacyTarget = legacyTabTarget(id, search);
   if (legacyTarget) redirect(legacyTarget);
 
   const { p: selectedId, q, block, space, media, mpage, tags, pmin, pmax, cambios, ffrom, fto, rem } = search;
-  const session = await auth();
-  const sessionUser = session!.user as { id: string; companyId: string; role: Role };
   const isAdmin = hasCompanyWideAccess(sessionUser.role);
   const isOwner = sessionUser.role === "ADMIN"; // delete/recycle is ADMIN-only
   const { lang, t } = await getDict();
@@ -142,8 +141,7 @@ export default async function ProjectPage({
     : { segments: [], ungrouped: [], total: 0, hasFilters: false };
 
   // Partidas in the workspace's bloque before any filter: tells "this bloque has
-  // none yet" apart from "nothing matches". `block` itself counts as a filter in
-  // filterPartidaGroups, so hasFilters cannot.
+  // none yet" apart from "nothing matches".
   const scopeTotal = blockParam === UNGROUPED_FILTER
     ? project.partidas.length
     : project.segments.find((s) => s.id === blockParam)?.partidas.length ?? 0;
@@ -259,8 +257,9 @@ export default async function ProjectPage({
     ffrom: ffrom ?? null, fto: fto ?? null,
   };
   // Overview data — only computed when NOT in the bloque workspace view.
-  const searchResults = !inBloqueView && partidaFilters.q
-    ? await searchProject(sessionUser, id, partidaFilters.q)
+  const obraSearchQuery = normalizeProjectSearchQuery(q);
+  const searchResults = !inBloqueView && obraSearchQuery
+    ? await searchProject(sessionUser, id, obraSearchQuery)
     : null;
 
   // Deletable = empty by the same rule the action enforces.
@@ -341,6 +340,7 @@ export default async function ProjectPage({
         <div className="block-main">
           {selectedSpaceBlock && <JumpLink targetId="bloque-cuaderno" label={P.jumpCuaderno} />}
           <PartidaWorkspace
+            key={blockParam}
             projectId={project.id}
             segments={treeSegments}
             ungrouped={treeUngrouped}
@@ -477,7 +477,7 @@ export default async function ProjectPage({
       />
       <ObraSearch
         projectId={project.id}
-        initialQuery={partidaFilters.q}
+        initialQuery={obraSearchQuery}
         initialResults={searchResults}
         t={{
           searchObra: P.searchObra, filter: P.filter, searchLoading: P.searchLoading, searchError: P.searchError,

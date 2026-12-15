@@ -17,7 +17,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/lib/email", () => ({ mailer: { send: sendMock }, sendBestEffort: sendMock }));
 
-import { resetUserPassword } from "@/app/actions/admin";
+import { resendInvite, resetUserPassword } from "@/app/actions/admin";
 
 let s = "";
 let companyId = "";
@@ -141,5 +141,32 @@ describe("resetUserPassword (link-based)", () => {
   it("rejects a cross-tenant target", async () => {
     asAdmin();
     await expect(resetUserPassword(fd(otherCompanyUserId))).rejects.toThrow(/Forbidden|Not found/i);
+  });
+
+  it("forbids SUPERADMIN and disabled targets in resetUserPassword and resendInvite", async () => {
+    asAdmin();
+    const superAdmin = await prisma.user.create({
+      data: { email: `sa-${s}@x.do`, name: "SA", role: "SUPERADMIN", companyId, passwordHash: "x", emailVerifiedAt: new Date() },
+    });
+    const superAdminPending = await prisma.user.create({
+      data: { email: `sap-${s}@x.do`, name: "SAP", role: "SUPERADMIN", companyId, emailVerifiedAt: null },
+    });
+    const disabledActive = await prisma.user.create({
+      data: { email: `disa-${s}@x.do`, name: "DisA", role: "RESIDENT", companyId, passwordHash: "x", emailVerifiedAt: new Date(), disabledAt: new Date() },
+    });
+    const disabledPending = await prisma.user.create({
+      data: { email: `disp-${s}@x.do`, name: "DisP", role: "RESIDENT", companyId, emailVerifiedAt: null, disabledAt: new Date() },
+    });
+    try {
+      await expect(resetUserPassword(fd(superAdmin.id))).rejects.toThrow(/Forbidden/i);
+      await expect(resetUserPassword(fd(disabledActive.id))).rejects.toThrow(/Forbidden/i);
+      await expect(resendInvite(fd(superAdminPending.id))).rejects.toThrow(/Forbidden/i);
+      await expect(resendInvite(fd(disabledPending.id))).rejects.toThrow(/Forbidden/i);
+      expect(sendMock).not.toHaveBeenCalled();
+    } finally {
+      await prisma.user.deleteMany({
+        where: { id: { in: [superAdmin.id, superAdminPending.id, disabledActive.id, disabledPending.id] } },
+      });
+    }
   });
 });

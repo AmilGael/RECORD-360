@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AlertCircle, Bell, Folder, LogOut, PanelLeft, Settings, ShieldCheck, Users } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { SignOutForm } from "@/components/sign-out-form";
 
 export type AppSidebarProps = {
   isAdmin: boolean;
@@ -14,6 +15,8 @@ export type AppSidebarProps = {
   currentLang: "es" | "en";
   theme: "light" | "dark";
   user?: { name: string; roleLabel: string; roleClass: string };
+  /** Signed-in user id: scopes the unsynced-registros check on sign-out. */
+  userId: string;
   recentSites?: { id: string; name: string }[];
   collapsed?: boolean;
   onToggleCollapse?: () => void;
@@ -22,6 +25,7 @@ export type AppSidebarProps = {
     navigation: string;
     preferences: string;
     signOut: string;
+    signOutPendingConfirm: string;
     theme: { light: string; dark: string };
     language?: string;
     brandTagline: string;
@@ -46,6 +50,7 @@ export function AppSidebar({
   currentLang,
   theme,
   user,
+  userId,
   recentSites = [],
   collapsed = false,
   onToggleCollapse,
@@ -184,7 +189,7 @@ export function AppSidebar({
           <ThemeSwitcher initialTheme={theme} labels={labels.theme} />
           <LanguageSwitcher current={currentLang} label={labels.language} />
         </div>
-        <form action={onSignOut}>
+        <SignOutForm action={onSignOut} userId={userId} pendingConfirm={labels.signOutPendingConfirm}>
           <button
             type="submit"
             className="sidebar-signout"
@@ -194,7 +199,7 @@ export function AppSidebar({
             <LogOut size={15} />
             <span className="rail-hide-collapsed">{labels.signOut}</span>
           </button>
-        </form>
+        </SignOutForm>
       </div>
     </aside>
   );

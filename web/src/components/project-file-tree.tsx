@@ -8,6 +8,7 @@ import { PartidaCardGrid, ROW_LAYOUT_THRESHOLD } from "@/components/partida-card
 import { EmptyState } from "@/components/empty-state";
 import { applyPartidaNameFilter, shouldAdoptUrlQuery } from "@/lib/project/partida-filter";
 import { partidaCardModel } from "@/lib/partida/card-model";
+import { replaceUrlPreservingState } from "@/lib/ui/replace-url";
 import type { Lang } from "@/i18n/dictionaries";
 
 export type PartidaTreeRow = {
@@ -72,12 +73,15 @@ export function ProjectFileTree({
   // The last q this box wrote to the URL. A refresh echoes it (or an older one)
   // back as filters.q; neither may overwrite what is being typed.
   const lastWritten = useRef(filters.q);
+  const prevBlock = useRef(filters.block);
   useEffect(() => {
+    const blockChanged = prevBlock.current !== filters.block;
+    prevBlock.current = filters.block;
     const inUrl = new URL(window.location.href).searchParams.get("q") ?? "";
-    if (!shouldAdoptUrlQuery(filters.q, lastWritten.current, inUrl)) return;
+    if (!shouldAdoptUrlQuery(filters.q, lastWritten.current, inUrl, blockChanged)) return;
     lastWritten.current = filters.q;
     setQ(filters.q);
-  }, [filters.q]);
+  }, [filters.q, filters.block]);
 
   const named = useMemo(
     () => applyPartidaNameFilter(segments, ungrouped, q, filters.hasFilters),
@@ -93,7 +97,7 @@ export function ProjectFileTree({
       if (next === current) return;
       if (next) url.searchParams.set("q", next);
       else url.searchParams.delete("q");
-      window.history.replaceState(null, "", url);
+      replaceUrlPreservingState(url);
     }, 250);
     return () => window.clearTimeout(id);
   }, [q]);
