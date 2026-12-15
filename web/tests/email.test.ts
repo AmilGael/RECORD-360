@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { ResendMailer } from "@/lib/email/resend";
 import { createMailer } from "@/lib/email";
 import { LogMailer } from "@/lib/email/log";
-import { passwordResetLinkEmail } from "@/lib/email/templates";
+import { emailChangedNoticeEmail, passwordResetLinkEmail } from "@/lib/email/templates";
 
 describe("ResendMailer.send", () => {
   const fetchMock = vi.fn();
@@ -55,5 +55,20 @@ describe("templates", () => {
     expect(msg.html).toContain("&lt;b&gt;Ana&lt;/b&gt;"); // name escaped
     expect(msg.text).toMatch(/2 horas/); // states the short validity window
     expect(msg.text).not.toMatch(/contraseña temporal/i); // never a credential
+  });
+});
+
+describe("emailChangedNoticeEmail", () => {
+  it("escapes the name and new address in HTML and only claims closed sessions when they were", () => {
+    const revoked = emailChangedNoticeEmail("old@x.do", "<b>Ana</b>", "new\"><script>@x.do", { sessionsRevoked: true });
+    expect(revoked.to).toBe("old@x.do");
+    expect(revoked.html).not.toContain("<b>Ana</b>");
+    expect(revoked.html).not.toContain("<script>");
+    expect(revoked.html).toContain("&lt;b&gt;Ana&lt;/b&gt;");
+    expect(revoked.text).toContain("Se cerraron tus sesiones abiertas.");
+
+    const self = emailChangedNoticeEmail("old@x.do", "Ana", "new@x.do", { sessionsRevoked: false });
+    expect(self.text).not.toContain("sesiones");
+    expect(self.html).not.toContain("sesiones");
   });
 });

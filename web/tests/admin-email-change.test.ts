@@ -4,7 +4,9 @@ import { dictionaries } from "@/i18n/dictionaries";
 
 const authMock = vi.hoisted(() => vi.fn());
 const revalidatePathMock = vi.hoisted(() => vi.fn());
+const sendMock = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth: authMock }));
+vi.mock("@/lib/email", () => ({ mailer: { send: sendMock }, sendBestEffort: sendMock }));
 vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
 
 import { updateUserEmail, updateUserEmailForm } from "@/app/actions/admin";
@@ -21,6 +23,7 @@ let residentId = "";
 let unverifiedId = "";
 let legacyMixedId = "";
 let outsiderId = "";
+let otherAdminId = "";
 
 const initialResidentEmail = `res-${s}@x.do`;
 const managerEmail = `mgr-${s}@x.do`;
@@ -61,6 +64,11 @@ beforeAll(async () => {
   legacyMixedId = (
     await prisma.user.create({
       data: { email: legacyMixedEmail, name: "Legacy", role: "SUPERVISOR", companyId, passwordHash: "x", emailVerifiedAt: new Date() },
+    })
+  ).id;
+  otherAdminId = (
+    await prisma.user.create({
+      data: { email: `adm2-${s}@x.do`, name: "Adm2", role: "ADMIN", companyId, passwordHash: "x", emailVerifiedAt: new Date() },
     })
   ).id;
   outsiderId = (
@@ -202,5 +210,72 @@ describe("updateUserEmail", () => {
 
     expect(await verifyActivationToken(activationToken)).toBeNull();
     expect(await verifyToken(resetToken, TokenPurpose.PASSWORD_RESET)).toBeNull();
+  });
+
+  it("refuses to move another admin's email, and changes nothing", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: otherAdminId } });
+
+    sendMock.mockReset();
+    expect(
+      await rejectedText(updateUserEmail(fd({ userId: otherAdminId, email: `takeover-${s}@evil.do` }))),
+    ).toBe(dictionaries.es.serverErrors.cannotChangeAdminEmail);
+    expect(sendMock).not.toHaveBeenCalled();
+
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: otherAdminId } });
+    expect(after.email).toBe(before.email);
+    expect(after.sessionVersion).toBe(before.sessionVersion);
+  });
+
+  it("lets an admin change their own email without ending their own session", async () => {
+    authMock.mockResolvedValue({ user: { id: otherAdminId, companyId, role: "ADMIN" } });
+    sendMock.mockReset();
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: otherAdminId } });
+    const nextEmail = `adm2-new-${s}@obra.do`;
+
+    await updateUserEmail(fd({ userId: otherAdminId, email: nextEmail }));
+
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: otherAdminId } });
+    expect(after.email).toBe(nextEmail);
+    expect(after.sessionVersion).toBe(before.sessionVersion);
+    // The old address still hears about it, without claiming sessions were closed.
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(sendMock.mock.calls[0][0].to).toBe(before.email);
+    expect(sendMock.mock.calls[0][0].text).not.toContain("sesiones");
+  });
+
+  it("refuses an archived member", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    const archived = await prisma.user.create({
+      data: { email: `arch-${s}@x.do`, name: "Arch", role: "RESIDENT", companyId, passwordHash: "x", emailVerifiedAt: new Date(), disabledAt: new Date() },
+    });
+    await expect(updateUserEmail(fd({ userId: archived.id, email: `arch-new-${s}@obra.do` }))).rejects.toThrow(/Forbidden/);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: archived.id } })).email).toBe(`arch-${s}@x.do`);
+  });
+
+  it("ends the member's sessions and tells the old address when an activated member's email moves", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    sendMock.mockReset();
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: residentId } });
+    const nextEmail = `res-notice-${s}@obra.do`;
+
+    await updateUserEmail(fd({ userId: residentId, email: nextEmail }));
+
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: residentId } });
+    expect(after.sessionVersion).toBe(before.sessionVersion + 1);
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    const msg = sendMock.mock.calls[0][0];
+    expect(msg.to).toBe(before.email);
+    expect(msg.text).toContain(nextEmail);
+    expect(msg.text).toContain("Se cerraron tus sesiones abiertas.");
+  });
+
+  it("sends no notice for an unactivated member", async () => {
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    sendMock.mockReset();
+
+    await updateUserEmail(fd({ userId: unverifiedId, email: `unv-quiet-${s}@obra.do` }));
+
+    expect(sendMock).not.toHaveBeenCalled();
   });
 });

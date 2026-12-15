@@ -14,6 +14,7 @@ vi.mock("@/lib/storage", () => ({
 
 import { updateUserProfile, updateCompanySeal } from "@/app/actions/profile";
 import { rejectedText } from "./helpers/user-message";
+import { dictionaries } from "@/i18n/dictionaries";
 import { makeFixtureFile } from "./helpers/fixtures";
 
 let companyId = "", otherCompanyId = "", adminId = "", managerId = "", residentId = "", outsiderId = "";
@@ -127,6 +128,26 @@ describe("updateUserProfile", () => {
     authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
     await expect(updateUserProfile(fd({ userId: adminId, signature: png("forged.png") }))).rejects.toThrow(/Forbidden/);
     await expect(updateUserProfile(fd({ userId: adminId, phone: "809-999-9999" }))).rejects.toThrow(/Forbidden/);
+  });
+
+  it("forbids one ADMIN from replacing another ADMIN's firma, but allows their own", async () => {
+    const s = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const peer = await prisma.user.create({
+      data: { email: `peer-${s}@x.do`, name: "Peer", role: "ADMIN", companyId, passwordHash: "x" },
+    });
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    expect(await rejectedText(updateUserProfile(fd({ userId: peer.id, signature: png("forged.png") })))).toBe(
+      dictionaries.es.serverErrors.cannotChangeAdminFirma,
+    );
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: peer.id } })).signatureKey).toBeNull();
+
+    // A peer's phone is not a signing credential, so it stays editable.
+    await updateUserProfile(fd({ userId: peer.id, phone: "809-222-2222" }));
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: peer.id } })).phone).toBe("809-222-2222");
+
+    authMock.mockResolvedValue({ user: { id: peer.id, companyId, role: "ADMIN" } });
+    await updateUserProfile(fd({ userId: peer.id, signature: png("own.png") }));
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: peer.id } })).signatureKey).toBeTruthy();
   });
 
   it("forbids editing a SUPERADMIN or a disabled target", async () => {
