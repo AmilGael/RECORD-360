@@ -6,6 +6,8 @@ import {
   INFORME_TIMEOUT_MS,
   isCreditExhaustedError,
 } from "@/lib/informes/client";
+import { generationErrorKey } from "@/lib/informes/error-text";
+import { UserError } from "@/lib/errors/user-error";
 
 const apiError = (status: number, message: string) =>
   new Anthropic.APIError(status, { type: "error", error: { message } }, message, undefined);
@@ -50,6 +52,20 @@ describe("Informe request budget", () => {
   it("stays below Netlify's synchronous ceiling and bounds retries/output", () => {
     expect(INFORME_TIMEOUT_MS).toBe(50_000);
     expect(INFORME_MAX_RETRIES).toBe(1);
-    expect(INFORME_MAX_TOKENS).toBe(3072);
+    expect(INFORME_MAX_TOKENS).toBe(4096);
+  });
+});
+
+describe("generationErrorKey", () => {
+  it("maps abort and timeout errors to informeBusy", () => {
+    expect(generationErrorKey(new Anthropic.APIConnectionTimeoutError())).toBe("informeBusy");
+    expect(generationErrorKey(new Anthropic.APIUserAbortError())).toBe("informeBusy");
+    expect(generationErrorKey(new DOMException("The operation timed out.", "TimeoutError"))).toBe("informeBusy");
+    expect(generationErrorKey(new DOMException("The operation was aborted.", "AbortError"))).toBe("informeBusy");
+  });
+
+  it("preserves UserError keys such as informeFailed and informeEmpty", () => {
+    expect(generationErrorKey(new UserError("informeFailed"))).toBe("informeFailed");
+    expect(generationErrorKey(new UserError("informeEmpty"))).toBe("informeEmpty");
   });
 });
