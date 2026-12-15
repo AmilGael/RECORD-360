@@ -7,12 +7,13 @@ import { dictionaries, type Lang } from "../src/i18n/dictionaries";
 import { BLOQUE, OBRA, PARTIDA, expectWorkspaceReady, follow, selectPartida, startsWith } from "./helpers/partida";
 
 // Project tabs are real routes under a shared layout. Runs on the phone
-// (390px) and desktop projects: the six Spanish and English labels must fit
+// (390px) and desktop projects: the Spanish and English labels must fit
 // without the page scrolling sideways (the strip slides instead).
 
 const langs: Lang[] = ["es", "en"];
 const ROUTES = [
   { id: "partidas", segment: "" },
+  { id: "supervisiones", segment: "/supervisiones" },
   { id: "planos", segment: "/planos" },
   { id: "solicitudes", segment: "/solicitudes" },
   { id: "analitica", segment: "/analitica" },
@@ -40,6 +41,7 @@ for (const lang of langs) {
   const t = dictionaries[lang];
   const labels = {
     partidas: t.project.tabPartidas,
+    supervisiones: t.project.tabSupervisiones,
     planos: t.project.tabPlanos,
     solicitudes: t.project.tabSolicitudes,
     analitica: t.project.tabAnalytics,
@@ -85,6 +87,7 @@ for (const lang of langs) {
   const t = dictionaries[lang];
   const labels = {
     partidas: t.project.tabPartidas,
+    supervisiones: t.project.tabSupervisiones,
     planos: t.project.tabPlanos,
     solicitudes: t.project.tabSolicitudes,
     analitica: t.project.tabAnalytics,
@@ -116,7 +119,7 @@ for (const lang of langs) {
         };
       });
 
-      // Six labels do not fit a phone. The row slides, and the hidden edge fades
+      // The labels do not fit a phone. The row slides, and the hidden edge fades
       // so Analítica, Informes and Equipo are not cut off with no cue.
       if (phone) {
         await expect.poll(async () => (await measure()).overflow).toBeGreaterThan(4);

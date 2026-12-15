@@ -7,9 +7,10 @@ import {
 } from "@/lib/project/tabs";
 
 describe("PROJECT_TABS", () => {
-  it("lists the six tabs in order with their route segments", () => {
+  it("lists the tabs in order with their route segments", () => {
     expect(PROJECT_TABS.map((t) => t.id)).toEqual([
       "partidas",
+      "supervisiones",
       "planos",
       "solicitudes",
       "analitica",
@@ -18,6 +19,7 @@ describe("PROJECT_TABS", () => {
     ]);
     expect(PROJECT_TABS.map((t) => t.segment)).toEqual([
       "",
+      "supervisiones",
       "planos",
       "solicitudes",
       "analitica",
@@ -26,6 +28,7 @@ describe("PROJECT_TABS", () => {
     ]);
     expect(PROJECT_TABS.map((t) => t.labelKey)).toEqual([
       "tabPartidas",
+      "tabSupervisiones",
       "tabPlanos",
       "tabSolicitudes",
       "tabAnalytics",
@@ -137,6 +140,7 @@ describe("activeProjectTab", () => {
   });
 
   it("matches sub-routes", () => {
+    expect(activeProjectTab("/app/projects/P1/supervisiones", "P1")).toBe("supervisiones");
     expect(activeProjectTab("/app/projects/P1/planos", "P1")).toBe("planos");
     expect(activeProjectTab("/app/projects/P1/planos/", "P1")).toBe("planos");
     expect(activeProjectTab("/app/projects/P1/solicitudes", "P1")).toBe("solicitudes");

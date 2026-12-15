@@ -121,6 +121,8 @@ jobs:
       E2E_ADMIN_PASSWORD: ci-e2e-admin-not-secret
       E2E_RESIDENT_EMAIL: e2e-resident@raphel.test
       E2E_RESIDENT_PASSWORD: ci-e2e-resident-not-secret
+      E2E_SUPERVISOR_EMAIL: e2e-supervisor@raphel.test
+      E2E_SUPERVISOR_PASSWORD: ci-e2e-supervisor-not-secret
 
     steps:
       - uses: actions/checkout@v7
@@ -147,6 +149,9 @@ jobs:
             npx tsx scripts/create-admin.ts
           ADMIN_EMAIL="$E2E_RESIDENT_EMAIL" ADMIN_ROLE=RESIDENT ADMIN_NAME="E2E Residente" \
             ADMIN_COMPANY="E2E Constructora" ADMIN_PASSWORD="$E2E_RESIDENT_PASSWORD" \
+            npx tsx scripts/create-admin.ts
+          ADMIN_EMAIL="$E2E_SUPERVISOR_EMAIL" ADMIN_ROLE=SUPERVISOR ADMIN_NAME="E2E Supervisor" \
+            ADMIN_COMPANY="E2E Constructora" ADMIN_PASSWORD="$E2E_SUPERVISOR_PASSWORD" \
             npx tsx scripts/create-admin.ts
 
       - name: Playwright version

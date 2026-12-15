@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import { openDB } from "idb";
 import { IndexedDbQueue } from "@/lib/offline/queue";
+import { syncQueue } from "@/lib/offline/sync";
 import type { QueuedRegistro } from "@/lib/offline/types";
 
 function item(id: string, partidaId = "p1"): QueuedRegistro {
@@ -51,6 +53,31 @@ describe("IndexedDbQueue", () => {
     expect((await q.all())[0].error).toBe("boom");
     await q.remove("a");
     expect(await q.all()).toHaveLength(0);
+  });
+
+  it("keeps a version 1 pending registro and still syncs it", async () => {
+    const name = `upgrade-${Math.random()}`;
+    const opened = await openDB(name, 1, {
+      upgrade(db) {
+        const store = db.createObjectStore("registros", { keyPath: "id" });
+        store.createIndex("partidaId", "partidaId");
+      },
+    });
+    await opened.put("registros", item("legacy"));
+    opened.close();
+
+    const upgraded = new IndexedDbQueue(name);
+    expect((await upgraded.all()).map((row) => row.id)).toEqual(["legacy"]);
+    expect((await upgraded.all())[0].status).toBe("pending");
+
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ id: "server-1" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+    const result = await syncQueue({ queue: upgraded, fetchFn, isOnline: () => true, force: true });
+    expect(result.synced).toBe(1);
+    expect(await upgraded.all()).toHaveLength(0);
+    expect(fetchFn).toHaveBeenCalledOnce();
   });
 
   it("pendingCount counts pending + error (not syncing)", async () => {
