@@ -35,7 +35,9 @@ export type RowWarning =
   | "uncached"
   | "range"
   | "error-code"
-  | "duplicate-code";
+  | "duplicate-code"
+  | "out-of-sequence"
+  | "optional";
 
 export type ReviewRow = {
   sheet: string;
@@ -242,10 +244,13 @@ export function parseSheet(
 
   const drafts: Draft[] = [];
   let codedItems = false;
-  const consider = (row: BudgetCell[]): { code: string; codeError: boolean; typed: boolean; unit: string; quantity: Measured; description: string } | null => {
+  let sawTypedCode = false;
+  let sawFormulaCode = false;
+  const consider = (row: BudgetCell[]): { code: string; codeError: boolean; kind: "formula" | "typed" | "text"; unit: string; quantity: Measured; description: string } | null => {
     const codeCell = at(row, mapping.code);
     const description = cellText(at(row, mapping.description));
-    if (codeCell?.error) return { code: "", codeError: true, typed: false, unit: "", quantity: { value: null, warnings: [] }, description };
+    const kind = codeCell?.typed === true ? "typed" : codeCell?.typed === false ? "formula" : "text";
+    if (codeCell?.error) return { code: "", codeError: true, kind, unit: "", quantity: { value: null, warnings: [] }, description };
     let unit = cellText(at(row, mapping.unit));
     const qtyCell = at(row, mapping.quantity);
     const qtyText = cellText(qtyCell);
@@ -258,15 +263,21 @@ export function parseSheet(
       ? { value: null, warnings: [] as RowWarning[] }
       : measureQuantity(qtyCell, mark);
     const code = cellText(codeCell);
-    return { code, codeError: false, typed: Boolean(codeCell?.typed), unit, quantity, description };
+    return { code, codeError: false, kind, unit, quantity, description };
   };
 
   for (let index = headerRow + 1; index < grid.rows.length; index += 1) {
     const looked = consider(grid.rows[index] ?? []);
-    if (!looked || looked.codeError || isSingleLetter(looked.code)) continue;
-    if (!looked.code || isIntegerCode(looked.code) && !looked.unit && looked.quantity.value == null && !looked.quantity.warnings.includes("quantity-text")) continue;
-    if (looked.code && (looked.unit || looked.quantity.value != null)) codedItems = true;
+    if (!looked || looked.codeError || isSingleLetter(looked.code) || !looked.code) continue;
+    if (looked.kind === "typed") sawTypedCode = true;
+    if (looked.kind === "formula") sawFormulaCode = true;
+    if (isIntegerCode(looked.code) && !looked.unit && looked.quantity.value == null && !looked.quantity.warnings.includes("quantity-text")) continue;
+    if (looked.unit || looked.quantity.value != null) codedItems = true;
   }
+  // A hand-typed budget, including every CSV, has no formula codes. One line
+  // out of order must not uncheck the rest. The backward rule is only for a
+  // sheet that mixes formula codes with typed numbers, like a pasted fragment.
+  const mixedCodes = sawTypedCode && sawFormulaCode;
 
   const levelBefore = grid.rows.slice(0, headerRow).find((row) => levelHeading(cellText(at(row, mapping.description))));
   const earlyLevel = levelBefore ? levelHeading(cellText(at(levelBefore, mapping.description))) : null;
@@ -284,8 +295,7 @@ export function parseSheet(
   }
 
   let previousItem: Draft | null = null;
-  let lastMajor: number | null = null;
-  let stray = false;
+  let highestMajor: number | null = null;
   for (let index = headerRow + 1; index < grid.rows.length; index += 1) {
     const row = grid.rows[index] ?? [];
     if (grid.hiddenRows?.includes(index)) {
@@ -348,21 +358,23 @@ export function parseSheet(
     }
     if (role === "chapter") previousItem = null;
     const major = majorOf(code);
-    if (role === "item" && looked.typed && major != null && lastMajor != null && major < lastMajor && major !== 1) stray = true;
-    else if (role === "item" && looked.typed && major === 1) stray = false;
-    else if (role === "item" && !looked.typed) stray = false;
+    const excluded = role === "item" && isExcludedLine(description);
+    const outOfSequence = mixedCodes && role === "item" && looked.kind === "typed" && major != null && highestMajor != null && major < highestMajor;
+    if (major != null && (highestMajor == null || major > highestMajor)) highestMajor = major;
+    const warnings = [...looked.quantity.warnings];
+    if (excluded) warnings.push("optional");
+    if (outOfSequence) warnings.push("out-of-sequence");
     const draft: Draft = {
       row: index + 1,
       role,
-      checked: role === "item" && !stray && !isExcludedLine(description),
+      checked: role === "item" && !excluded && !outOfSequence,
       code,
       description,
       unit: looked.unit,
       quantity: looked.quantity.value,
-      warnings: [...looked.quantity.warnings],
+      warnings,
       budgetText: description,
     };
-    if (role === "item" && major != null) lastMajor = major;
     if (role === "item" || role === "subline") previousItem = draft;
     drafts.push(draft);
   }
