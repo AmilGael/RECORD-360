@@ -367,3 +367,27 @@ One entry per quest PR. Audience: Gamaliel and the next AI agent working in this
   - Not a required check yet. Watch it for one to two weeks of PRs for flakes before making it required.
   - CI covers only `direct:false` uploads (no R2). The production R2 check from Q5 still stands.
 
+## Q12: Supervisiones (feat/supervisiones, 2026-12-14)
+
+- **What users will notice:** A Supervisiones tab sits after Partidas. During a walkthrough the supervisor adds observations with photos, a bloque (or Sin bloque), and a priority that shows its color and its name: Leve, Media, Crítica. The draft stays on the phone. Saving seals one dated folio. Anyone on the obra can open it. Opening marks it read, and the detail says who read it. Replies are capped. The PDF downloads. There is no company seal on it.
+- **What changed in code:**
+  - The grant returns, per photo, a presigned storage URL or a one-photo app URL. The phone PUTs the blob to that URL. Confirm, in batches of 20, checks magic bytes, size, dimensions, and the real sha256, and checks the PDF sibling is a JPEG, at most 320 px on the long edge, at most 60 KB, and within 2% of the photo's aspect. Sync only checks that every referenced row is verified. It does not read the photo files.
+  - The seal includes each photo's sha256 and pdfSha256, plus a copy of the signature. The copy is written before the transaction and deleted if the transaction fails.
+  - IndexedDB `raphl-offline` moves to version 2, adds the supervisiones store, and keeps every queued registro.
+  - At most 3 open unsynced supervisions per user, and at most 1,000 staged photos per user per 24 hours.
+  - `/api/media` serves a supervision's view photo to anyone who can open the obra. The PDF sibling is not served there.
+  - CI seeds `E2E_SUPERVISOR_*` in the same company as the admin and the resident.
+- **Migrations:** `web/prisma/migrations/20261214120000_supervisiones/migration.sql`. Six tables, RLS enabled, no policies. `pdfSha256` on `SupervisionPhoto`. `sha256`, `pdfSha256`, `bytes`, `width`, `height`, and `verifiedAt` on `SupervisionPhotoStaging`.
+- **Rules for future work:**
+  - Archived obras follow registros. ADMIN and MANAGER can start a supervision on an archived obra. SUPERVISOR and SUPERADMIN can start one only on an obra they are assigned to, and archiving already hides that obra from them. Do not add a second archived-obra check.
+  - Do not send these uploads through `/api/uploads/presign`. Do not read photo files in the final sync.
+  - `INCLUDE_COMPANY_SEAL` in `web/src/lib/supervision/pdf.ts` stays false until Victor decides. Informes still require a seal.
+  - Do not rename `raphl-offline`. Do not edit the registro ledger files for this.
+  - The supervisor e2e account is seeded, not created by the spec. Credentials stay in gitignored `web/.env.e2e.local` locally and in the CI job env.
+- **How to verify:** `tsc --noEmit`. `vitest` on `tests/supervision.test.ts`, `tests/offline-queue.test.ts`, `tests/project-tabs.test.ts`, and `tests/media-route-auth.test.ts`: 51 passed. Confirm of 20 local photos: 23 ms. Sync of a 200-observation, 300-photo supervision: 77 ms. That PDF was 3,726,433 bytes in 27 ms. Playwright, `--workers=1`: `e2e/project-tabs.spec.ts` 16 passed on phone and desktop under `E2E_PROD=1`. `e2e/supervisiones.spec.ts` 2 passed on the production server, phone and desktop, es and en, night and day. Screenshots in `web/e2e/artifacts/q12/`.
+- **Known limits:**
+  - The R2 presign path is covered with a fake driver. The real bucket is a post-merge check on raphel360.com, the same kind of check as Planos.
+  - 300 siblings at the 60 KB cap are about 18 MB and do not fit Netlify's 6 MB buffered response. The phone target (320 px, quality 0.5, about 12 KB each) measured 3.7 MB. Netlify's current function limits (docs.netlify.com/build/functions/configuration/, 2026-09-17): sync execution 60 s and a 6 MB buffered request and response, neither configurable.
+  - A real 12 MP photo was not resized here. The phone downscales the view to 1600 px at quality 0.72 and the sibling to 320 px at 0.5, which should land around 200–400 KB.
+  - The run leaves sealed supervisions on E2E Obra Demo. Q7b left "Pruebas automáticas" in Sala at 12%.
+
