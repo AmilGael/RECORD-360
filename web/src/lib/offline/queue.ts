@@ -1,7 +1,8 @@
-import { openDB, type IDBPDatabase } from "idb";
+import type { IDBPDatabase } from "idb";
+import { openOfflineDb, REGISTRO_STORE } from "./db";
 import type { OfflineQueue, QueuedRegistro } from "./types";
 
-const STORE = "registros";
+const STORE = REGISTRO_STORE;
 
 export class IndexedDbQueue implements OfflineQueue {
   private dbPromise: Promise<IDBPDatabase>;
@@ -10,13 +11,9 @@ export class IndexedDbQueue implements OfflineQueue {
     // "raphl-offline" and the "raphl:" event names are stable internal identifiers
     // (persisted in users' IndexedDB / wired across components). They intentionally
     // keep the old prefix after the Raphl→Raphel brand rename — renaming them would
-    // orphan queued offline entries on user devices.
-    this.dbPromise = openDB(dbName, 1, {
-      upgrade(db) {
-        const s = db.createObjectStore(STORE, { keyPath: "id" });
-        s.createIndex("partidaId", "partidaId");
-      },
-    });
+    // orphan queued offline entries on user devices. Version 2 adds a second store;
+    // the upgrade keeps this one.
+    this.dbPromise = openOfflineDb(dbName);
   }
 
   private db() {
