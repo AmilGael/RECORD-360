@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { updateOwnProfileForm } from "@/app/actions/profile";
+import { ActionForm } from "@/components/action-form";
 import { FilePreviewField, type FilePreviewLabels } from "@/components/member-profile-form";
 import { SubmitButton } from "@/components/submit-button";
 import { useToast } from "@/components/ui/toast";
@@ -26,14 +27,6 @@ function useSavedToast(state: Result | null, message: string) {
     handledSeq.current = state.seq;
     toast({ message, variant: "success" });
   }, [state, message, toast]);
-}
-
-/**
- * React resets the form after every submission, which empties the file inputs;
- * remounting on each attempt clears the previews to match.
- */
-function attemptKey(state: Result | null): number {
-  return state?.seq ?? 0;
 }
 
 export type OwnProfileLabels = FilePreviewLabels & {
@@ -61,12 +54,17 @@ export function OwnProfileForm({
   photoUrl: string | null;
   labels: OwnProfileLabels;
 }) {
-  const [state, formAction] = useActionState<Result | null, FormData>(submitOwnProfile, null);
+  const [state, formAction, pending] = useActionState<Result | null, FormData>(submitOwnProfile, null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [nameValue, setNameValue] = useState(name);
   const [phoneValue, setPhoneValue] = useState(phone ?? "");
   const [photoError, setPhotoError] = useState<string | null>(null);
   const errorId = useId();
   const hasError = Boolean(state && !state.ok);
+
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
 
   useEffect(() => {
     setNameValue(name);
@@ -79,7 +77,7 @@ export function OwnProfileForm({
   useSavedToast(state, labels.savedChanges);
 
   return (
-    <form action={formAction} className="form-stack">
+    <ActionForm ref={formRef} onAction={formAction} pending={pending} className="form-stack">
       <div className="form-group">
         <label className="form-label" htmlFor="settings-name">{labels.name}</label>
         <input
@@ -131,7 +129,7 @@ export function OwnProfileForm({
       <SubmitButton className="btn btn-accent" pendingLabel={labels.saving} disabled={Boolean(photoError)}>
         {labels.save}
       </SubmitButton>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -153,24 +151,26 @@ export function OwnSignatureForm({
   signatureUrl: string | null;
   labels: OwnSignatureLabels;
 }) {
-  const [state, formAction] = useActionState<Result | null, FormData>(submitOwnProfile, null);
+  const [state, formAction, pending] = useActionState<Result | null, FormData>(submitOwnProfile, null);
   const [fileError, setFileError] = useState<string | null>(null);
-  // The attempt during which a file was picked; any later attempt has an empty input.
+  // Reset only on a successful save; errors preserve the picked file and preview.
+  const resetKey = state?.resetSeq ?? 0;
   const [pickedIn, setPickedIn] = useState<number | null>(null);
   const errorId = useId();
-  const hasFile = pickedIn === attemptKey(state);
+  const hasFile = pickedIn === resetKey;
   const hasError = Boolean(state && !state.ok);
   useSavedToast(state, labels.savedChanges);
 
   return (
-    <form
-      key={attemptKey(state)}
-      action={formAction}
+    <ActionForm
+      key={resetKey}
+      onAction={formAction}
+      pending={pending}
       className="form-stack"
       onChange={(e) => {
         const input = e.currentTarget.elements.namedItem("signature");
         const picked = input instanceof HTMLInputElement && Boolean(input.files?.length);
-        setPickedIn(picked ? attemptKey(state) : null);
+        setPickedIn(picked ? resetKey : null);
       }}
     >
       <FilePreviewField
@@ -192,6 +192,6 @@ export function OwnSignatureForm({
       <SubmitButton className="btn btn-accent" pendingLabel={labels.saving} disabled={!hasFile || Boolean(fileError)}>
         {labels.save}
       </SubmitButton>
-    </form>
+    </ActionForm>
   );
 }

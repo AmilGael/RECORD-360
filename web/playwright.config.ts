@@ -52,7 +52,8 @@ export default defineConfig({
   webServer: {
     command: prod ? "npm run build && npm start" : "npm run dev",
     url: baseURL,
-    reuseExistingServer: true,
+    // Never reuse a dev server already on :3000 when running production e2e.
+    reuseExistingServer: !prod,
     timeout: prod ? 300_000 : 120_000,
   },
 });

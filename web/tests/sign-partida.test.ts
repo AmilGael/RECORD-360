@@ -53,6 +53,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.loginAttempt.deleteMany({ where: { key: { in: [`sign:${userId}`, `sign:${adminId}`] } } });
   await prisma.signature.deleteMany({ where: { companyId } });
   await prisma.signature.deleteMany({ where: { companyId: companyBId } });
   await prisma.registro.deleteMany({ where: { partidaId } });
@@ -166,5 +167,34 @@ describe("signPartida", () => {
     await expect(
       signPartida(fd({ partidaId, password: KNOWN_PASSWORD }))
     ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects statement longer than 1000 chars", async () => {
+    asUser();
+    expect(await rejectedText(
+      signPartida(fd({ partidaId, password: KNOWN_PASSWORD, statement: "x".repeat(1001) })),
+    )).toBe(dictionaries.es.serverErrors.statementTooLong);
+  });
+
+  it("rate-limits failed sign passwords per user after 5 attempts", async () => {
+    const s = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const hash = await bcrypt.hash(KNOWN_PASSWORD, 10);
+    const rlUser = await prisma.user.create({
+      data: { email: `sig-rl-${s}@x.do`, name: "RL Signer", role: "ADMIN", companyId, passwordHash: hash },
+    });
+    try {
+      authMock.mockResolvedValue({ user: { id: rlUser.id, companyId, role: "ADMIN" } });
+      for (let i = 0; i < 5; i++) {
+        expect(await rejectedText(signPartida(fd({ partidaId, password: "bad" })))).toBe(
+          dictionaries.es.serverErrors.wrongPassword,
+        );
+      }
+      expect(await rejectedText(signPartida(fd({ partidaId, password: KNOWN_PASSWORD })))).toBe(
+        dictionaries.es.serverErrors.signTooManyAttempts,
+      );
+    } finally {
+      await prisma.loginAttempt.deleteMany({ where: { key: `sign:${rlUser.id}` } });
+      await prisma.user.delete({ where: { id: rlUser.id } });
+    }
   });
 });

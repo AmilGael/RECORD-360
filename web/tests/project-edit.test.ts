@@ -129,4 +129,22 @@ describe("project edit actions", () => {
 
     await expect(movePartida(fd({ partidaId: deleted.id, segmentId: segmentAId }))).rejects.toThrow();
   });
+
+  it("rejects moving an open partida into a closed block, while allowing a concluded partida", async () => {
+    const closedSeg = await prisma.segment.create({
+      data: { projectId, name: "Bloque Cerrado Move", closedAt: new Date(), closedById: managerId },
+    });
+    const openPartida = await prisma.partida.create({
+      data: { projectId, segmentId: segmentAId, name: "Open Move Partida" },
+    });
+    const closedPartida = await prisma.partida.create({
+      data: { projectId, segmentId: segmentAId, name: "Closed Move Partida", completedAt: new Date(), completedById: managerId, progressPct: 100 },
+    });
+
+    expect(await rejectedText(movePartida(fd({ partidaId: openPartida.id, segmentId: closedSeg.id })))).toMatch(/cerrado/i);
+    expect((await prisma.partida.findUniqueOrThrow({ where: { id: openPartida.id } })).segmentId).toBe(segmentAId);
+
+    await movePartida(fd({ partidaId: closedPartida.id, segmentId: closedSeg.id }));
+    expect((await prisma.partida.findUniqueOrThrow({ where: { id: closedPartida.id } })).segmentId).toBe(closedSeg.id);
+  });
 });

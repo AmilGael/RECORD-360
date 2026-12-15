@@ -135,13 +135,13 @@ export async function getNotificationSections(
   const showUnread = !done && status !== "read";
   const showRead = status !== "unread";
 
-  const pinnedWhere = Prisma.sql`${notificationWhereSql(userId, { ...rest, status })} AND "doneAt" IS NULL AND ${unresolvedCriticalSql()}`;
+  const pinnedWhere = Prisma.sql`${notificationWhereSql(userId, { ...rest, status }, lang)} AND "doneAt" IS NULL AND ${unresolvedCriticalSql()}`;
   // Only the rows actually pinned leave the lists. Excluding every unresolved
   // critical row would hide anything past PINNED_LIMIT while the badge still counts it.
   const pinnedGroups = pins ? await pageGroups(pinnedWhere, NEWEST, PINNED_LIMIT, 0) : [];
   const pinnedIds = pinnedGroups.flatMap((g) => g.ids);
   const where = (s: "unread" | "read" | "done") => {
-    const base = notificationWhereSql(userId, { ...rest, status: s });
+    const base = notificationWhereSql(userId, { ...rest, status: s }, lang);
     return pinnedIds.length > 0 ? Prisma.sql`${base} AND "id" NOT IN (${Prisma.join(pinnedIds)})` : base;
   };
   const [unread, read, pinned] = await Promise.all([

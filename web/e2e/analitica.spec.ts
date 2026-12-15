@@ -33,22 +33,29 @@ async function assertChartTablesMatchSummaries(page: Page, viewData: string) {
   const charts = page.locator("section.analitica-chart-card");
   const n = await charts.count();
   expect(n).toBeGreaterThan(0);
+  let checked = 0;
   for (let i = 0; i < n; i++) {
     const chart = charts.nth(i);
-    // The count line sits beside the chart title; a chart with no rows has no data table.
     const summary = chart.locator(".analitica-chart-head > span");
-    const disclosure = chart.getByText(viewData, { exact: true });
-    if (await summary.count() === 0 || await disclosure.count() === 0) continue;
+    await expect(summary).toHaveCount(1);
     const text = ((await summary.textContent()) ?? "").trim();
     const expected = firstCount(text);
-    await expect(disclosure).toBeVisible();
+    // Only a chart with no rendered figure (e.g. empty 30-day author list) omits the data table.
+    if (await chart.getByRole("img").count() === 0) {
+      expect(expected, `empty chart summary "${text}"`).toBe(0);
+      continue;
+    }
+    const disclosure = chart.getByText(viewData, { exact: true });
+    await expect(disclosure, `data table disclosure for "${text}"`).toBeVisible();
     await disclosure.click();
     const cells = chart.locator("table tbody td.mono");
     await expect(cells.first()).toBeVisible();
     const values = await cells.allTextContents();
     const sum = values.map((v) => Number(v.trim())).reduce((a, b) => a + b, 0);
-    expect(sum, `Ver datos of "${text}"`).toBe(expected);
+    expect(sum, `${viewData} of "${text}"`).toBe(expected);
+    checked += 1;
   }
+  expect(checked, "at least one chart data table was verified").toBeGreaterThan(0);
 }
 
 for (const lang of langs) {
@@ -63,7 +70,7 @@ for (const lang of langs) {
 
       await expect(page.getByRole("heading", { name: t.project.analitica.weeklyTitle })).toBeVisible();
       await expect(page.getByText(t.project.analiticaByBloque, { exact: true })).toBeVisible();
-      await assertChartTablesMatchSummaries(page, t.project.analitica.viewData);
+      await assertChartTablesMatchSummaries(page, t.ui.viewDataTable);
 
       if (info.project.name === "phone") {
         const overflow = await page.evaluate(

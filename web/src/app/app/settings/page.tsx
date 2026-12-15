@@ -7,6 +7,7 @@ import { roleLabel } from "@/lib/format/role";
 import { signOutAction } from "@/app/actions/session";
 import { BackButton } from "@/components/back-button";
 import { LogOut } from "@/components/icons";
+import { SignOutForm } from "@/components/sign-out-form";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { CompanySealCard } from "@/components/settings/company-seal-card";
@@ -162,13 +163,18 @@ export default async function SettingsPage() {
               otherSessions: S.securityOtherSessions,
             }}
           />
-          <form action={signOutAction} className="settings-pref-row mt-5 pt-4">
+          <SignOutForm
+            action={signOutAction}
+            userId={actor.id}
+            pendingConfirm={t.sidebar.signOutPendingConfirm}
+            className="settings-pref-row mt-5 pt-4"
+          >
             <span className="text-sm text-[var(--steel)]">{S.securitySignOutHint}</span>
             <button type="submit" className="btn btn-ghost btn-sm">
               <LogOut size={13} />
               <span>{t.sidebar.signOut}</span>
             </button>
-          </form>
+          </SignOutForm>
         </section>
 
         {isAdmin && (

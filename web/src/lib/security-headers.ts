@@ -57,6 +57,6 @@ export const SECURITY_HEADERS: { key: string; value: string }[] = [
       // Framing stays denied (X-Frame-Options), so the plan is not an iframe.
       "worker-src 'self'; " +
       `font-src 'self' data:; connect-src 'self'${UPLOAD_ORIGIN ? ` ${UPLOAD_ORIGIN}` : ""}; ` +
-      "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      "object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   },
 ];

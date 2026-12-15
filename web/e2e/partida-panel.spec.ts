@@ -178,6 +178,50 @@ for (const lang of langs) {
     await page.goBack();
     await expect(sheet(page, PARTIDA_A)).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("block"), "Back from a deep link stays in the workspace").toBeTruthy();
+    expect(new URL(page.url()).searchParams.has("p"), "Back from a deep link clears p").toBe(false);
+  });
+
+  test(`a ?p= deep link stays closed after Escape, close button, or backdrop (${lang})`, async ({ page }, info) => {
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, t);
+    await selectPartida(page, PARTIDA_A);
+    const deep = page.url();
+    const blockId = new URL(deep).searchParams.get("block");
+
+    await page.goto("/app");
+    await page.goto(deep);
+    await page.waitForLoadState("networkidle");
+    await expect(sheet(page, PARTIDA_A)).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(sheet(page, PARTIDA_A)).toHaveCount(0);
+    await page.waitForTimeout(1000);
+    await expect(sheet(page, PARTIDA_A)).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.has("p"), "Escape clears p permanently").toBe(false);
+    expect(new URL(page.url()).searchParams.get("block")).toBe(blockId);
+
+    // Close button on a fresh deep link also stays closed.
+    await page.goto(deep);
+    await page.waitForLoadState("networkidle");
+    await expect(sheet(page, PARTIDA_A)).toBeVisible();
+    await sheet(page, PARTIDA_A).getByRole("button", { name: t.project.panelClose }).click();
+    await expect(sheet(page, PARTIDA_A)).toHaveCount(0);
+    await page.waitForTimeout(1000);
+    await expect(sheet(page, PARTIDA_A)).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.has("p"), "close button clears p permanently").toBe(false);
+
+    // Backdrop click on desktop (phone sheet is full-screen) also stays closed.
+    if (info.project.name !== "phone") {
+      await page.goto(deep);
+      await page.waitForLoadState("networkidle");
+      await expect(sheet(page, PARTIDA_A)).toBeVisible();
+      await page.locator(".sheet-backdrop").click({ position: { x: 10, y: 10 } });
+      await expect(sheet(page, PARTIDA_A)).toHaveCount(0);
+      await page.waitForTimeout(1000);
+      await expect(sheet(page, PARTIDA_A)).toHaveCount(0);
+      expect(new URL(page.url()).searchParams.has("p"), "backdrop clears p permanently").toBe(false);
+    }
   });
 
   test(`offline, the sheet shows the offline message (${lang})`, async ({ page, context, consoleGuard }) => {
@@ -231,6 +275,36 @@ for (const lang of langs) {
     await openPanelMenu(sheet(page, name), t);
     await sheet(page, name).getByRole("button", { name: t.lifecycle.reopenPartida }).click();
     await expect(progressInput).toBeVisible();
+  });
+
+  test(`reopening a concluded partida restores its real progress in the input (${lang})`, async ({ page }) => {
+    await prepare(page, lang);
+    await loginAs(page, "admin");
+    await openBloque(page, t);
+    const name = `Reabrir avance ${lang} ${Date.now()}`;
+    await createPartidaInWorkspace(page, t, name);
+    await selectPartida(page, name);
+    const partidaId = new URL(page.url()).searchParams.get("p");
+    const open = sheet(page, name);
+    const progressInput = page.locator(`#panel-progress-${partidaId}`);
+
+    await progressInput.fill("40");
+    await open.getByRole("button", { name: t.project.save, exact: true }).first().click();
+    await expect(page.getByRole("button", { name: startsWith(name) })).toContainText("40%");
+
+    await openPanelMenu(open, t);
+    await open.getByRole("button", { name: t.lifecycle.concludePartida }).click();
+    await expect(page.getByText(`${t.lifecycle.concluded} · 100%`)).toBeVisible();
+
+    await openPanelMenu(open, t);
+    await open.getByRole("button", { name: t.lifecycle.reopenPartida }).click();
+    await expect(progressInput).toBeVisible();
+    await expect(progressInput).toHaveValue("40");
+
+    // Saving immediately keeps the restored progress rather than overwriting with 99.
+    await open.getByRole("button", { name: t.project.save, exact: true }).first().click();
+    await expect(page.getByRole("button", { name: startsWith(name) })).toContainText("40%");
+    await expect(progressInput).toHaveValue("40");
   });
 
   test(`concluding moves the row into the collapsed Concluidas group; closing the sheet keeps focus off the page (${lang})`, async ({ page }) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyReadOverlay,
+  emptyPageTarget,
   laneUnreadAfterOverlay,
   belongsInReadWindow,
   moveNotificationToRead,
@@ -175,5 +176,30 @@ describe("applyReadOverlay", () => {
     expect(next.unread.total).toBe(0);
     expect(next.read.total).toBe(2);
     expect(next.read.items.map((n) => n.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("emptyPageTarget", () => {
+  it("points back to the last page that still has items when page 2 is cleared", () => {
+    const lastOnPage2 = row({ id: "u4", createdAt: "2026-10-20T08:00:00.000Z" });
+    const next = moveNotificationToRead(
+      state(section([lastOnPage2], 4, 2), section([], 0, 1)),
+      "u4",
+      pageSize,
+    );
+    expect(next.unread.items).toEqual([]);
+    expect(next.unread.total).toBe(3);
+    expect(emptyPageTarget(2, next.unread.total, pageSize, next.unread.items.length)).toBe(1);
+  });
+
+  it("lands on page 2 when the last item on page 3 is cleared", () => {
+    expect(emptyPageTarget(3, 6, pageSize, 0)).toBe(2);
+    expect(emptyPageTarget(3, 3, pageSize, 0)).toBe(1);
+  });
+
+  it("returns null when rows remain on the page, when total is 0, or on page 1", () => {
+    expect(emptyPageTarget(2, 5, pageSize, 1)).toBeNull();
+    expect(emptyPageTarget(2, 0, pageSize, 0)).toBeNull();
+    expect(emptyPageTarget(1, 3, pageSize, 0)).toBeNull();
   });
 });

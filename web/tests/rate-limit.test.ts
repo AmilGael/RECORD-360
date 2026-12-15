@@ -20,11 +20,41 @@ describe("rateLimit", () => {
 });
 
 describe("clientIp", () => {
-  it("prefers x-forwarded-for", () => {
+  it("uses leftmost x-forwarded-for when no trusted proxy header is present", () => {
     const h = new Headers({ "x-forwarded-for": "1.2.3.4, 5.6.7.8" });
     expect(clientIp(h)).toBe("1.2.3.4");
   });
-  it("falls back to unknown", () => {
+
+  it("prefers x-nf-client-connection-ip over cf-connecting-ip, x-real-ip, and x-forwarded-for", () => {
+    const h = new Headers({
+      "x-nf-client-connection-ip": "198.51.100.1",
+      "cf-connecting-ip": "198.51.100.2",
+      "x-real-ip": "198.51.100.3",
+      "x-forwarded-for": "203.0.113.9, 10.0.0.1",
+    });
+    expect(clientIp(h)).toBe("198.51.100.1");
+  });
+
+  it("prefers cf-connecting-ip over x-real-ip and x-forwarded-for", () => {
+    const h = new Headers({
+      "cf-connecting-ip": "198.51.100.2",
+      "x-real-ip": "198.51.100.3",
+      "x-forwarded-for": "203.0.113.9, 10.0.0.1",
+    });
+    expect(clientIp(h)).toBe("198.51.100.2");
+  });
+
+  it("prefers x-real-ip over x-forwarded-for", () => {
+    const h = new Headers({
+      "x-real-ip": "198.51.100.3",
+      "x-forwarded-for": "203.0.113.9, 10.0.0.1",
+    });
+    expect(clientIp(h)).toBe("198.51.100.3");
+  });
+
+  it("skips blank trusted headers and falls back to unknown", () => {
+    const h = new Headers({ "x-nf-client-connection-ip": "   ", "cf-connecting-ip": "" });
+    expect(clientIp(h)).toBe("unknown");
     expect(clientIp(new Headers())).toBe("unknown");
   });
 });

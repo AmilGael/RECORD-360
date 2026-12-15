@@ -119,7 +119,12 @@ describe("buildReportPdf", () => {
     expect(countPdfPageObjects(withSeal)).toBe(countPdfPageObjects(without)); // seal never changes pagination
     expect(countPdfImageObjects(withSeal)).toBeGreaterThan(countPdfImageObjects(without));
   });
-  it("spans 3+ pages and stamps the company seal on EVERY page (image-object count scales exactly with page count)", async () => {
+  it("spans 3+ pages and reuses ONE shared seal XObject across every page", async () => {
+    const onePageWithout = await buildReportPdf({ lang: "es", data, generatedBy: "Gerente Test" });
+    const onePageWith = await buildReportPdf({ lang: "es", data, generatedBy: "Gerente Test", sealPng: PNG_1PX });
+    const singlePageSealDelta = countPdfImageObjects(onePageWith) - countPdfImageObjects(onePageWithout);
+    expect(singlePageSealDelta).toBeGreaterThan(0);
+
     const multipage = manyRegistrosData(60);
     const without = await buildReportPdf({ lang: "es", data: multipage, generatedBy: "Gerente Test" });
     const withSeal = await buildReportPdf({ lang: "es", data: multipage, generatedBy: "Gerente Test", sealPng: PNG_1PX });
@@ -127,20 +132,45 @@ describe("buildReportPdf", () => {
     expect(pageCount).toBeGreaterThanOrEqual(3);
     expect(countPdfPageObjects(without)).toBe(pageCount); // stamping the seal must not alter pagination
     const sealImageDelta = countPdfImageObjects(withSeal) - countPdfImageObjects(without);
-    // A single sealPng embed may cost more than one "/Subtype /Image" object
-    // (pdfkit splits an image-with-alpha into a base image + an SMask object),
-    // but that per-stamp cost is constant — so across N pages the total delta
-    // must be an exact multiple of N, one stamp per page, none skipped or doubled.
-    expect(sealImageDelta % pageCount).toBe(0);
-    expect(sealImageDelta / pageCount).toBeGreaterThan(0);
+    // The seal XObject is embedded once and referenced on every page, so the
+    // image XObject count stays O(1) across any number of pages.
+    expect(sealImageDelta).toBe(singlePageSealDelta);
+    // Every page resource dictionary references the shared seal XObject (/I1).
+    const xobjRefs = (withSeal.toString("latin1").match(/\/I1\s+\d+\s+0\s+R/g) ?? []).length;
+    expect(xobjRefs).toBe(pageCount);
+  });
+  it("keeps image XObject count O(1) across 10+ pages", async () => {
+    const onePageWithout = await buildReportPdf({ lang: "es", data, generatedBy: "Gerente Test" });
+    const onePageWith = await buildReportPdf({ lang: "es", data, generatedBy: "Gerente Test", sealPng: PNG_1PX });
+    const singlePageSealDelta = countPdfImageObjects(onePageWith) - countPdfImageObjects(onePageWithout);
+
+    const large = manyRegistrosData(120);
+    const without = await buildReportPdf({ lang: "es", data: large, generatedBy: "Gerente Test" });
+    const withSeal = await buildReportPdf({ lang: "es", data: large, generatedBy: "Gerente Test", sealPng: PNG_1PX });
+    const pageCount = countPdfPageObjects(withSeal);
+    expect(pageCount).toBeGreaterThanOrEqual(10);
+    expect(countPdfImageObjects(withSeal) - countPdfImageObjects(without)).toBe(singlePageSealDelta);
+    const xobjRefs = (withSeal.toString("latin1").match(/\/I1\s+\d+\s+0\s+R/g) ?? []).length;
+    expect(xobjRefs).toBe(pageCount);
+  });
+  it("skips a corrupt seal or firma image instead of failing the entire PDF", async () => {
+    const corrupt = Buffer.from("not-a-valid-png-image");
+    const buf = await buildReportPdf({
+      lang: "es",
+      data,
+      generatedBy: "Gerente Test",
+      sealPng: corrupt,
+      informe: { contentMd: "# Resumen\nOk.", requesterName: "Gerente Test", firmaPng: corrupt },
+    });
+    expect(buf.subarray(0, 5).toString()).toBe("%PDF-");
   });
   it("reserves the bottom band: a worst-case very long paragraph page-breaks above the seal zone instead of painting over it", async () => {
     // One giant unbroken paragraph (review IMPORTANT 1's worst case): with
     // only the old symmetric 50px bottom margin, its wrapped lines would flow
     // down into the seal band (y >= height-140) and paint over the stamp. The
     // asymmetric bottom margin (PAGE_BOTTOM_RESERVED) makes pdfkit page-break
-    // instead — observable as page-count GROWTH, with the per-page seal
-    // relationship still exact.
+    // instead — observable as page-count GROWTH, with the shared seal XObject
+    // referenced on every page.
     const longText = Array.from({ length: 120 }, (_, i) => `frase ${i} del parrafo continuo sin cortes que obliga a saltar de pagina`).join(" ");
     const worstCase: ReportData = {
       ...data,
@@ -157,8 +187,8 @@ describe("buildReportPdf", () => {
     expect(pageCount).toBeGreaterThanOrEqual(2); // the long paragraph forced growth past one page
     expect(countPdfPageObjects(without)).toBe(pageCount);
     const sealImageDelta = countPdfImageObjects(withSeal) - countPdfImageObjects(without);
-    expect(sealImageDelta % pageCount).toBe(0);
-    expect(sealImageDelta / pageCount).toBeGreaterThan(0);
+    expect(sealImageDelta).toBeGreaterThan(0);
+    expect((withSeal.toString("latin1").match(/\/I1\s+\d+\s+0\s+R/g) ?? []).length).toBe(pageCount);
   });
   it("embeds the seal as (a) distinct image object(s) from the firma on the informe path — not confused or deduped together", async () => {
     const firmaOnly = await buildReportPdf({

@@ -14,14 +14,15 @@ vi.mock("@/lib/storage", () => ({
 
 import { updateOwnProfile, updateOwnProfileForm } from "@/app/actions/profile";
 import { rejectedText } from "./helpers/user-message";
+import { makeFixtureFile } from "./helpers/fixtures";
 
 let companyId = "", adminId = "", supervisorId = "", residentId = "";
 
 function png(name = "a.png") {
-  return new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], name, { type: "image/png" });
+  return makeFixtureFile(name, "image/png");
 }
 function jpg() {
-  return new File([new Uint8Array([0xff, 0xd8])], "a.jpg", { type: "image/jpeg" });
+  return makeFixtureFile("a.jpg", "image/jpeg");
 }
 function fd(obj: Record<string, string | File>) {
   const f = new FormData();

@@ -3,6 +3,7 @@
 import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
 import { updateUserEmailForm } from "@/app/actions/admin";
 import { updateUserProfileForm } from "@/app/actions/profile";
+import { ActionForm } from "@/components/action-form";
 import { FileField } from "@/components/file-field";
 import { Pencil } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
@@ -203,6 +204,7 @@ export function MemberProfileForm({
   const [open, setOpen] = useState(false);
   const [emailValue, setEmailValue] = useState(email ?? "");
   const [phoneValue, setPhoneValue] = useState(phone ?? "");
+  const formRef = useRef<HTMLFormElement>(null);
   const errorId = useId();
   const emailHintId = useId();
 
@@ -214,7 +216,7 @@ export function MemberProfileForm({
     setPhoneValue(phone ?? "");
   }, [phone]);
 
-  const [state, formAction] = useActionState<Result | null, FormData>(
+  const [state, formAction, pending] = useActionState<Result | null, FormData>(
     async (prev, formData) => {
       const seq = (prev?.seq ?? 0) + 1;
       const rawEmail = isAdmin && formData.has("email") ? String(formData.get("email") ?? "") : null;
@@ -275,6 +277,7 @@ export function MemberProfileForm({
   useEffect(() => {
     if (!state?.ok || state.seq === handledSeq.current) return;
     handledSeq.current = state.seq;
+    formRef.current?.reset();
     if (state.changed) {
       toast({ message: t.savedChanges ?? t.saveProfile, variant: "success" });
     }
@@ -296,6 +299,7 @@ export function MemberProfileForm({
           setPhoneValue(phone ?? "");
           setPhotoError(null);
           setSignatureError(null);
+          formRef.current?.reset();
           setOpen(true);
         }}
       >
@@ -310,7 +314,7 @@ export function MemberProfileForm({
         subtitle={memberName}
         closeLabel={t.close ?? "×"}
       >
-        <form action={formAction} className="flex flex-col gap-4">
+        <ActionForm ref={formRef} onAction={formAction} pending={pending} className="flex flex-col gap-4">
           <input type="hidden" name="userId" value={userId} />
 
           {isAdmin && (
@@ -394,7 +398,7 @@ export function MemberProfileForm({
           <SubmitButton className="btn btn-accent w-full mt-1" disabled={blocked}>
             {t.saveProfile}
           </SubmitButton>
-        </form>
+        </ActionForm>
       </Sheet>
     </>
   );

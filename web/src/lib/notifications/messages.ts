@@ -7,6 +7,7 @@
 import { dictionaries, type Lang } from "@/i18n/dictionaries";
 import { roleLabel } from "@/lib/format/role";
 import type { ServerErrorKey } from "@/lib/errors/user-error";
+import { foldForSearch } from "@/lib/text/fold";
 
 export const MESSAGE_KEYS = [
   "partida.completed", "partida.reopened", "partida.created",
@@ -120,4 +121,45 @@ export function messageFields<K extends MessageKey>(key: K, params: MessageParam
   const es = renderNotificationMessage(key, params, "es");
   if (!es) throw new Error(`Unrenderable notification message: ${key}`);
   return { title: es.title, body: es.body, messageKey: key, messageParams: params };
+}
+
+function stripPlaceholders(template: string): string {
+  return template.replace(/\{\w+\}/g, " ");
+}
+
+const ENGLISH_TEMPLATE_TEXT: Record<MessageKey, string> = (() => {
+  const d = dictionaries.en;
+  const m = d.notificationMessages;
+  const join = (...parts: string[]) => foldForSearch(parts.map(stripPlaceholders).join(" "));
+  return {
+    "partida.completed": join(m.partidaCompleted),
+    "partida.reopened": join(m.partidaReopened),
+    "partida.created": join(m.partidaCreated),
+    "block.closed": join(m.blockClosed),
+    "block.reopened": join(m.blockReopened),
+    "block.created": join(m.blockCreated),
+    "request.created": join(m.requestCreated, m.kinds.CHANGE),
+    "alert.created": join(m.requestCreated, m.kinds.ALERT),
+    "request.resolved": join(m.requestResolved, m.kinds.CHANGE, m.kinds.ALERT, m.requestResolutionBody),
+    "request.rejected": join(m.requestRejected, m.kinds.CHANGE, m.kinds.ALERT, m.requestResolutionBody),
+    "reminder.resolved": join(m.reminderResolved),
+    "user.archived": join(m.userArchived, m.userArchivedBody),
+    "delete.partida": join(m.partidaPurged, m.partidaPurgedBody),
+    "delete.segment": join(m.blockPurged, m.blockPurgedBody),
+    "delete.project": join(m.projectPurged, m.projectPurgedBody),
+    "informe.ready": join(d.informes.notifyReady),
+    "informe.failed": join(d.informes.notifyFailed),
+  };
+})();
+
+/**
+ * Returns the MessageKeys whose English template text matches `query` (after
+ * search folding). Used by notification search when the viewer's language is
+ * English so searching English template phrases matches rows whose stored
+ * title/body columns are in Spanish.
+ */
+export function matchingEnglishMessageKeys(query: string): MessageKey[] {
+  const folded = foldForSearch(query).trim();
+  if (!folded) return [];
+  return MESSAGE_KEYS.filter((key) => ENGLISH_TEMPLATE_TEXT[key].includes(folded));
 }

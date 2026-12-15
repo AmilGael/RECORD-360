@@ -1,5 +1,5 @@
-import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { notFound, redirect } from "next/navigation";
+import { requireFreshSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getDict } from "@/i18n/server";
 import { hasCompanyWideAccess } from "@/lib/authz/projects";
@@ -11,13 +11,11 @@ import { FileField } from "@/components/file-field";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { ProjectAssignmentsPanel } from "@/components/project-assignments-panel";
 import { ProjectCover } from "@/components/project-cover";
-import type { Role } from "@prisma/client";
 
 /** The Equipo tab: who works on the obra, plus the obra's own settings. */
 export default async function EquipoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await auth();
-  const sessionUser = session!.user as { id: string; companyId: string; role: Role };
+  const sessionUser = await requireFreshSession().catch(() => redirect("/login"));
   const isAdmin = hasCompanyWideAccess(sessionUser.role);
   const isOwner = sessionUser.role === "ADMIN";
   const { t } = await getDict();

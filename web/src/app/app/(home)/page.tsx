@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { requireFreshSession } from "@/lib/auth/session";
 import { getDict } from "@/i18n/server";
 import { ActivityDashboard, type ActivityTreeViewMode } from "@/components/activity-dashboard";
 import {
@@ -11,7 +11,6 @@ import {
   resolveInitialSheet,
 } from "@/lib/activity/aggregate";
 import { loadActivityDashboard } from "@/lib/activity/load";
-import type { Role } from "@prisma/client";
 
 type SearchParams = {
   view?: string;
@@ -44,8 +43,7 @@ export default async function ActivityHomePage({
     redirect(`/app/obras?${qs.toString()}`);
   }
 
-  const session = await auth();
-  const u = session!.user as { id: string; companyId: string; role: Role };
+  const u = await requireFreshSession().catch(() => redirect("/login"));
   const [{ lang, t }, cookieStore] = await Promise.all([getDict(), cookies()]);
   const rawView = cookieStore.get("r360_activity_view")?.value;
   const initialViewMode: ActivityTreeViewMode | undefined =

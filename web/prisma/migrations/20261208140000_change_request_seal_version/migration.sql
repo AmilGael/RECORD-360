@@ -1,0 +1,1 @@
+ALTER TABLE "ChangeRequest" ADD COLUMN "sealVersion" INTEGER NOT NULL DEFAULT 1;

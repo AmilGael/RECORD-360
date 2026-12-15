@@ -7,6 +7,12 @@ export interface QueuedAttachment {
 export interface QueuedRegistro {
   id: string;                   // client UUID == idempotencyKey
   partidaId: string;
+  /**
+   * Signed-in owner at capture time. Absent on legacy items queued before user
+   * scoping; claimUnownedItems gives them to the first user who signs in after
+   * the upgrade.
+   */
+  userId?: string;
   text: string | null;
   category: string | null;
   gpsLat: number | null;
@@ -51,12 +57,25 @@ export const SYNC_ERROR_CODES = [
   "correction_target",
   "reply_target",
   "captured_at",
+  "gps_invalid",
 ] as const;
 
 export type SyncErrorCode = (typeof SYNC_ERROR_CODES)[number];
 
 export function isSyncErrorCode(value: unknown): value is SyncErrorCode {
   return typeof value === "string" && (SYNC_ERROR_CODES as readonly string[]).includes(value);
+}
+
+/**
+ * True when a queued item belongs to `userId`. Items owned by a different user
+ * are hidden and never touched by this user's sync pass. Legacy items without
+ * a stored `userId` belong to nobody: on a shared device the app cannot tell
+ * who captured them, so they are never synced under whoever signs in next
+ * (claimUnownedItems assigns them once, on the next sign-in).
+ */
+export function belongsToUser(item: Pick<QueuedRegistro, "userId">, userId?: string): boolean {
+  if (!item.userId || !userId) return false;
+  return item.userId === userId;
 }
 
 export interface OfflineQueue {

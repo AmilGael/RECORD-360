@@ -3,11 +3,14 @@ import { prisma } from "@/lib/db";
 import { projectAccessWhere, type SessionUser } from "@/lib/authz/projects";
 import { searchLikePattern } from "@/lib/text/fold";
 import { foldedLike } from "@/lib/text/sql-fold";
+import { normalizeProjectSearchQuery, PROJECT_SEARCH_MAX_QUERY } from "@/lib/project/search-query";
+
+export { normalizeProjectSearchQuery, PROJECT_SEARCH_MAX_QUERY };
 
 export type ProjectSearchResults = {
   partidas: { id: string; name: string }[];
   registros: { id: string; partidaId: string; partidaName: string; text: string | null; serverCreatedAt: Date }[];
-  documentos: { id: string; title: string | null; url: string; kind: string }[];
+  documentos: { id: string; title: string | null; fileName: string | null; url: string; kind: string }[];
   cambios: { id: string; code: string; title: string }[];
 };
 
@@ -36,7 +39,7 @@ export async function searchProject(user: SessionUser, projectId: string, q: str
   const project = await prisma.project.findFirst({ where: { id: projectId, ...projectAccessWhere(user) }, select: { id: true } });
   if (!project) return null;
   const empty: ProjectSearchResults = { partidas: [], registros: [], documentos: [], cambios: [] };
-  const pattern = searchLikePattern(q);
+  const pattern = searchLikePattern(normalizeProjectSearchQuery(q));
   if (!pattern) return empty;
 
   const [partidaIds, registroIds, documentoIds, cambioIds] = await Promise.all([
@@ -92,7 +95,7 @@ export async function searchProject(user: SessionUser, projectId: string, q: str
     documentoIds.length
       ? prisma.document.findMany({
           where: { id: { in: documentoIds }, projectId },
-          select: { id: true, title: true, url: true, kind: true },
+          select: { id: true, title: true, fileName: true, url: true, kind: true },
         })
       : [],
     cambioIds.length

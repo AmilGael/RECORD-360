@@ -7,9 +7,11 @@ import { prisma } from "@/lib/db";
 import { sendBestEffort } from "@/lib/email";
 import { passwordResetLinkEmail } from "@/lib/email/templates";
 import { rateLimit, clientIp } from "@/lib/auth/rate-limit";
+import { loginEmailThrottleKey } from "@/lib/auth/login-throttle";
 import { createToken, verifyToken, consumeTokens, resetUrl } from "@/lib/auth/tokens";
 import { MIN_PASSWORD_LENGTH, validatePassword } from "@/lib/auth/password-policy";
 import { normalizeEmail } from "@/lib/auth/email";
+import { findLoginUser } from "@/lib/auth/credentials";
 import { writeAudit } from "@/lib/audit/log";
 import { TokenPurpose } from "@prisma/client";
 import { userText } from "@/lib/errors/form-result";
@@ -21,6 +23,7 @@ const NEUTRAL: ForgotPasswordState = { status: "sent" };
 const WINDOW_MS = 60 * 60_000;
 const REQUEST_MAX = 5;
 const RESET_MAX = 10;
+const EMAIL_REQUEST_MAX = 3;
 
 export async function requestPasswordReset(
   _prev: ForgotPasswordState,
@@ -36,10 +39,16 @@ export async function requestPasswordReset(
 
   const email = normalizeEmail(formData.get("email"));
   if (!email) return { status: "error", message: await userText("emailRequired") };
+  // No real address is longer; also keeps the rate-limit key under the index size limit.
+  if (email.length > 254) return NEUTRAL;
+  // Per-address cap so one inbox can't be flooded from many IPs. Same neutral
+  // answer as success, so the limit reveals nothing about the account.
+  if (await rateLimit(`reset:email:${email}`, EMAIL_REQUEST_MAX, WINDOW_MS)) return NEUTRAL;
 
   // Enumeration-safe: unknown, unactivated, or disabled accounts get the same
   // neutral answer and no token. Unactivated users must use their activation link.
-  const user = await prisma.user.findUnique({ where: { email } });
+  // Reuse login's lookup so a single legacy mixed-case email still matches.
+  const user = await findLoginUser(email);
   if (!user || !user.emailVerifiedAt || user.disabledAt) return NEUTRAL;
 
   const raw = await createToken(user.id, TokenPurpose.PASSWORD_RESET);
@@ -49,6 +58,8 @@ export async function requestPasswordReset(
   after(() => sendBestEffort(passwordResetLinkEmail(user.email, user.name, url)));
   return NEUTRAL;
 }
+
+class ResetRaceError extends Error {}
 
 export async function resetPassword(
   _prev: ResetPasswordState,
@@ -77,34 +88,49 @@ export async function resetPassword(
   if (!user || user.disabledAt) return { status: "error", message: await userText("linkInvalid") };
 
   const passwordHash = await bcrypt.hash(password, 10);
-  await prisma.$transaction(async (tx) => {
-    // Atomically claim THIS token (same race guard as activateAccount).
-    const claimed = await tx.verificationToken.updateMany({
-      where: { id: valid.id, consumedAt: null },
-      data: { consumedAt: new Date() },
+  try {
+    await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      // Atomically claim THIS token (same race guard as activateAccount).
+      const claimed = await tx.verificationToken.updateMany({
+        where: { id: valid.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      if (claimed.count !== 1) throw new ResetRaceError();
+      await consumeTokens(tx, valid.userId, TokenPurpose.PASSWORD_RESET, now);
+      // Deliberately does NOT touch emailVerifiedAt: reset never activates an account.
+      // Guard on disabledAt: null so a concurrent disable aborts cleanly.
+      const updated = await tx.user.updateMany({
+        where: { id: valid.userId, disabledAt: null },
+        // Revokes every session that existed before the reset.
+        data: { passwordHash, sessionVersion: { increment: 1 } },
+      });
+      if (updated.count !== 1) throw new ResetRaceError();
+      await writeAudit(tx, {
+        companyId: user.companyId,
+        actorId: user.id,
+        action: "user.password_reset_self",
+        targetType: "User",
+        targetId: user.id,
+        summary: `Contraseña restablecida mediante enlace (${user.email})`,
+      });
     });
-    if (claimed.count !== 1) throw new Error("Token already consumed");
-    await consumeTokens(tx, valid.userId, TokenPurpose.PASSWORD_RESET);
-    // Deliberately does NOT touch emailVerifiedAt: reset never activates an account.
-    const user = await tx.user.update({ where: { id: valid.userId }, data: { passwordHash } });
-    await writeAudit(tx, {
-      companyId: user.companyId,
-      actorId: user.id,
-      action: "user.password_reset_self",
-      targetType: "User",
-      targetId: user.id,
-      summary: `Password reset via emailed link (${user.email})`,
-    });
-  });
+  } catch (err) {
+    if (err instanceof ResetRaceError) {
+      return { status: "error", message: await userText("linkInvalid") };
+    }
+    throw err;
+  }
 
   // A user locked out of login who proves mailbox ownership gets their login
-  // lockout lifted on every IP. Only this email's "<email>|<ip>" keys: never
-  // other accounts, never the IP-scoped resetpw:/reset: limiters. Prisma's
-  // startsWith is a SQL LIKE that leaves "_" (common in emails) as a wildcard,
-  // so candidates are re-checked literally before deleting.
+  // lockout lifted on every IP and on the email-only throttle key. Only this
+  // email's keys: never other accounts, never the IP-scoped resetpw:/reset:
+  // limiters. Prisma's startsWith is a SQL LIKE that leaves "_" (common in
+  // emails) as a wildcard, so candidates are re-checked literally before deleting.
   const prefix = `${normalizeEmail(user.email)}|`;
+  const emailThrottleKey = loginEmailThrottleKey(user.email);
   const candidates = await prisma.loginAttempt.findMany({ where: { key: { startsWith: prefix } }, select: { key: true } });
-  const keys = candidates.map((c) => c.key).filter((k) => k.startsWith(prefix));
+  const keys = [...candidates.map((c) => c.key).filter((k) => k.startsWith(prefix)), emailThrottleKey];
   if (keys.length) await prisma.loginAttempt.deleteMany({ where: { key: { in: keys } } });
 
   redirect("/login?reset=1");

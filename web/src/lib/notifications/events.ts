@@ -84,7 +84,9 @@ export async function resolveRecipients(ev: DomainEvent, db: Pick<Prisma.Transac
       ...actorFilter,
       OR: [
         { role: { in: [Role.ADMIN, Role.MANAGER] } },
-        ...(ev.projectId ? [{ projectAssignments: { some: { projectId: ev.projectId } } }] : []),
+        ...(ev.projectId
+          ? [{ projectAssignments: { some: { projectId: ev.projectId, project: { companyId: ev.companyId, archivedAt: null } } } }]
+          : []),
       ],
     },
     select: { id: true },

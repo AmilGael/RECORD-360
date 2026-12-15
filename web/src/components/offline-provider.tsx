@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, RotateCw } from "@/components/icons";
-import { IndexedDbQueue } from "@/lib/offline/queue";
+import { IndexedDbQueue, claimUnownedItems } from "@/lib/offline/queue";
 import { shouldRefreshAfterSync, syncNeedsAttention, syncQueue } from "@/lib/offline/sync";
+import { belongsToUser } from "@/lib/offline/types";
 import { SYNC_PROGRESS_EVENT, announceSyncAccepted, announceSyncProgress, listenForOtherTabs } from "@/lib/offline/sync-events";
 
 type SyncCopy = { queuedOne: string; queuedMany: string; syncNow: string; syncing: string };
 
-export function OfflineProvider({ t }: { t: SyncCopy }) {
+export function OfflineProvider({ userId, t }: { userId: string; t: SyncCopy }) {
   const router = useRouter();
   const syncNow = useRef<(() => void) | null>(null);
   const [state, setState] = useState({ count: 0, canSync: false, syncing: false, attention: false });
@@ -22,7 +23,7 @@ export function OfflineProvider({ t }: { t: SyncCopy }) {
     let refreshPending = false;
 
     async function readQueue() {
-      const items = await queue.all();
+      const items = (await queue.all()).filter((item) => belongsToUser(item, userId));
       if (active) setState({
         count: items.length,
         canSync: navigator.onLine && items.some((item) => item.status !== "error"),
@@ -48,7 +49,7 @@ export function OfflineProvider({ t }: { t: SyncCopy }) {
       window.clearTimeout(timer);
       inFlight++;
       try {
-        const result = await syncQueue({ queue, onChange: announceSyncProgress, onAccepted: announceSyncAccepted, ...options });
+        const result = await syncQueue({ queue, userId, onChange: announceSyncProgress, onAccepted: announceSyncAccepted, ...options });
         if (active && inFlight === 1 && shouldRefreshAfterSync(result)) refreshAccepted();
       } finally {
         inFlight--;
@@ -70,10 +71,14 @@ export function OfflineProvider({ t }: { t: SyncCopy }) {
     }
 
     syncNow.current = () => { void kick({ force: true, retryBlocked: true }).catch(() => {}); };
-    // Read first so persisted rows are visible while the first sync is in flight.
-    void readQueue().catch(() => {});
-    // Mount follows app load/login. Ordinary events leave auth-blocked items alone.
-    void kick({ retryBlocked: true }).catch(() => {});
+    void (async () => {
+      // Pre-scoping items without an owner go to this user once (prior behavior).
+      await claimUnownedItems(queue, userId).catch(() => {});
+      // Read first so persisted rows are visible while the first sync is in flight.
+      await readQueue().catch(() => {});
+      // Mount follows app load/login. Ordinary events leave auth-blocked items alone.
+      await kick({ retryBlocked: true }).catch(() => {});
+    })();
     const stopListening = listenForOtherTabs(refreshAccepted);
     window.addEventListener(SYNC_PROGRESS_EVENT, onProgress);
     window.addEventListener("online", wake);
@@ -91,7 +96,7 @@ export function OfflineProvider({ t }: { t: SyncCopy }) {
       window.removeEventListener("focus", wake);
       window.removeEventListener("raphl:queue-changed", wake);
     };
-  }, [router]);
+  }, [router, userId]);
 
   if (!state.count) return null;
   const label = (state.count === 1 ? t.queuedOne : t.queuedMany).replace("{count}", String(state.count));

@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { prepareAttachments } from "@/lib/registro/upload";
 import type { Storage } from "@/lib/storage/types";
 import { rejectedText } from "./helpers/user-message";
+import { makeFixtureFile, makePngBuffer } from "./helpers/fixtures";
 
 const okStorage: Storage = {
   put: async () => ({ key: "k.png", url: "/api/media/k.png" }),
@@ -15,14 +16,19 @@ describe("prepareAttachments", () => {
     expect(await prepareAttachments([], okStorage)).toEqual([]);
   });
 
-  it("skips empty (0-byte) files", async () => {
+  it("skips empty (0-byte) files before counting toward the max file limit", async () => {
     const empty = new File([], "x.png", { type: "image/png" });
     expect(await prepareAttachments([empty], okStorage)).toEqual([]);
+    const tenValidPlusEmpty = [
+      ...Array.from({ length: 10 }, (_, i) => makeFixtureFile(`f${i}.png`, "image/png")),
+      empty,
+    ];
+    expect(await prepareAttachments(tenValidPlusEmpty, okStorage)).toHaveLength(10);
   });
 
   it("uploads multiple images with a content sha256 and IMAGE type", async () => {
-    const a = new File([new Uint8Array([1, 2, 3])], "a.png", { type: "image/png" });
-    const b = new File([new Uint8Array([9, 9, 9])], "b.jpg", { type: "image/jpeg" });
+    const a = makeFixtureFile("a.png", "image/png");
+    const b = makeFixtureFile("b.jpg", "image/jpeg");
     const out = await prepareAttachments([a, b], okStorage);
     expect(out).toHaveLength(2);
     for (const att of out) {
@@ -31,6 +37,20 @@ describe("prepareAttachments", () => {
       expect(att.sha256).toMatch(/^[0-9a-f]{64}$/);
     }
     expect(out[0].sha256).not.toBe(out[1].sha256);
+  });
+
+  it("validates ALL files (including magic bytes) before any storage.put", async () => {
+    const putSpy = vi.fn(async () => ({ key: "k.png", url: "/api/media/k.png" }));
+    const spy: Storage = {
+      put: putSpy,
+      get: async () => {
+        throw new Error("unused");
+      },
+    };
+    const good = makeFixtureFile("good.png", "image/png");
+    const spoofed = new File([new Uint8Array([1, 2, 3, 4])], "evil.png", { type: "image/png" });
+    expect(await rejectedText(prepareAttachments([good, spoofed], spy))).toMatch(/no permitido/i);
+    expect(putSpy).not.toHaveBeenCalled();
   });
 
   it("rejects a disallowed type before touching storage", async () => {
@@ -49,6 +69,28 @@ describe("prepareAttachments", () => {
     expect(called).toBe(false);
   });
 
+  it("rolls back already-stored keys when a later storage.put fails", async () => {
+    const removed: string[] = [];
+    let count = 0;
+    const flaky: Storage = {
+      put: async () => {
+        count++;
+        if (count === 2) throw new Error("disk full");
+        return { key: `stored-${count}.png`, url: `/api/media/stored-${count}.png` };
+      },
+      get: async () => {
+        throw new Error("unused");
+      },
+      remove: async (k) => {
+        removed.push(k);
+      },
+    };
+    const a = makeFixtureFile("a.png", "image/png");
+    const b = makeFixtureFile("b.png", "image/png");
+    expect(await rejectedText(prepareAttachments([a, b], flaky))).toMatch(/no se pudo guardar/i);
+    expect(removed).toEqual(["stored-1.png"]);
+  });
+
   it("maps a storage failure to a generic error", async () => {
     const failing: Storage = {
       put: async () => {
@@ -58,17 +100,18 @@ describe("prepareAttachments", () => {
         throw new Error("unused");
       },
     };
-    const f = new File([new Uint8Array([1])], "p.png", { type: "image/png" });
+    const f = makeFixtureFile("p.png", "image/png");
     expect(await rejectedText(prepareAttachments([f], failing))).toMatch(/no se pudo guardar/i);
   });
 
   it("rejects more than 10 files", async () => {
-    const many = Array.from({ length: 11 }, (_, i) => new File([new Uint8Array([i + 1])], `f${i}.png`, { type: "image/png" }));
+    const many = Array.from({ length: 11 }, (_, i) => makeFixtureFile(`f${i}.png`, "image/png"));
     expect(await rejectedText(prepareAttachments(many, okStorage))).toMatch(/demasiados|too many|máx/i);
   });
+
   it("rejects a file larger than the per-type limit", async () => {
     // IMAGE cap is 15 MB (multimodal per-type caps); 16 MB must be rejected.
-    const big = new File([new Uint8Array(16 * 1024 * 1024)], "big.png", { type: "image/png" });
+    const big = new File([new Uint8Array(makePngBuffer(10, 10, 16 * 1024 * 1024))], "big.png", { type: "image/png" });
     expect(await rejectedText(prepareAttachments([big], okStorage))).toMatch(/grande|large|máx/i);
   });
 });

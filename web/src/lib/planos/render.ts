@@ -54,11 +54,15 @@ export function startPageRender<C extends HTMLCanvasElement>({
   onError: () => void;
 }): () => void {
   let stopped = false;
+  let settled = false;
+  let released = false;
   let page: RenderPage | null = null;
   let task: Task | null = null;
   let canvas: C | null = null;
 
   const release = () => {
+    if (released) return;
+    released = true;
     if (canvas) {
       canvas.width = 0;
       canvas.height = 0;
@@ -66,6 +70,7 @@ export function startPageRender<C extends HTMLCanvasElement>({
       canvas = null;
     }
     page?.cleanup();
+    page = null;
   };
 
   const run = async () => {
@@ -90,6 +95,7 @@ export function startPageRender<C extends HTMLCanvasElement>({
       if (!stopped) onError();
     })
     .finally(() => {
+      settled = true;
       // A cancelled task releases the page only once it has settled.
       if (stopped) release();
     });
@@ -97,6 +103,8 @@ export function startPageRender<C extends HTMLCanvasElement>({
   return () => {
     stopped = true;
     task?.cancel();
-    release();
+    // Only release synchronously if the render already settled; an in-flight
+    // render releases in `.finally()` once cancellation settles.
+    if (settled) release();
   };
 }

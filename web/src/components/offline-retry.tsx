@@ -33,8 +33,15 @@ export function OfflineRetry({
           <span>{onlineRestoredLabel}</span>
         </div>
       )}
-      {/* Plain navigation anchor works even when the offline SW HTML was cached without JS chunks. */}
-      <a href="/app" className="btn btn-accent btn-full">
+      {/* Plain navigation anchor with empty href reloads the current URL even when JS chunks are unavailable offline. */}
+      <a
+        href=""
+        className="btn btn-accent btn-full"
+        onClick={(e) => {
+          e.preventDefault();
+          window.location.reload();
+        }}
+      >
         <RotateCw size={15} />
         <span>{retryLabel}</span>
       </a>

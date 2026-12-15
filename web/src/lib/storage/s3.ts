@@ -1,4 +1,5 @@
-import { S3Client, DeleteObjectCommand, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import "server-only";
+import { S3Client, DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Readable } from "node:stream";
 import { randomUUID } from "node:crypto";
@@ -66,7 +67,7 @@ export class S3Storage implements Storage {
     return { key, url: `/api/media/${key}` };
   }
 
-  /** Presigned browser PUT (15 min). Content-Type and Content-Length are part
+  /** Presigned browser PUT (5 min). Content-Type and Content-Length are part
    *  of the signature, so the client can only upload the exact file it declared
    *  at presign time. Requires a CORS rule on the bucket allowing PUT from the
    *  app origin (see docs/deploy notes) — without it the browser preflight fails
@@ -78,7 +79,7 @@ export class S3Storage implements Storage {
     const url = await getSignedUrl(
       this.client,
       new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: opts.contentType, ContentLength: opts.size }),
-      { expiresIn: 15 * 60, signableHeaders: new Set(["content-type", "content-length"]) },
+      { expiresIn: 5 * 60, signableHeaders: new Set(["content-type", "content-length"]) },
     );
     return { url, key };
   }
@@ -93,5 +94,28 @@ export class S3Storage implements Storage {
     if (!res.Body) throw new Error(`Object not found: ${safe}`);
     // In the Node runtime the S3 SDK returns the body as a Readable stream.
     return res.Body as Readable;
+  }
+
+  async stat(key: string): Promise<{ size: number } | null> {
+    const safe = key.split("/").pop() ?? key;
+    try {
+      const res = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: safe }));
+      return typeof res.ContentLength === "number" ? { size: res.ContentLength } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async getRange(key: string, start: number, end: number): Promise<Buffer> {
+    const safe = key.split("/").pop() ?? key;
+    const res = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: safe, Range: `bytes=${start}-${end}` }),
+    );
+    if (!res.Body) throw new Error(`Object not found: ${safe}`);
+    const chunks: Buffer[] = [];
+    for await (const chunk of res.Body as Readable) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
   }
 }

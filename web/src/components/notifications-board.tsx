@@ -25,6 +25,7 @@ import {
 } from "@/lib/notifications/read-overlay";
 import {
   applyReadOverlay,
+  emptyPageTarget,
   laneUnreadAfterOverlay,
   type NotificationListItem,
   type NotificationSectionsState,
@@ -57,6 +58,9 @@ export type NotificationsBoardLabels = {
   ungrouped: string;
   unreadPager: string;
   readPager: string;
+  pageEmpty: string;
+  pageEmptyHint: string;
+  goToPage: string;
   pager: { older: string; newer: string; pageLabel: string; ofLabel: string };
   severity: SeverityLabels;
   savedChanges: string;
@@ -165,6 +169,8 @@ export function NotificationsBoard({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // Rows marked Hecho leave at once; the server's answer confirms it.
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
+  // Avoid interrupting an outbound navigation triggered by clicking an unread row link.
+  const navigatingAwayRef = useRef(false);
 
   useEffect(() => {
     for (const n of data.read.items) for (const id of idsOf(n)) removeReadOverlay(id);
@@ -177,6 +183,34 @@ export function NotificationsBoard({
   const readRows = status === "done" ? view.read.items : keep(view.read.items);
   const isUnread = (n: NotificationListItem) =>
     !n.readAt && !idsOf(n).some((id) => overlayIds.includes(id));
+
+  const unreadTotal = Math.max(0, view.unread.total - (view.unread.items.length - unreadRows.length));
+  const readTotal =
+    status === "done"
+      ? view.read.total
+      : Math.max(0, view.read.total - (view.read.items.length - readRows.length));
+  const showUnread = status !== "read" && status !== "done";
+  const showRead = status !== "unread";
+  const unreadFallbackPage = showUnread
+    ? emptyPageTarget(data.unread.page, unreadTotal, pageSize, unreadRows.length)
+    : null;
+  const readFallbackPage = showRead
+    ? emptyPageTarget(data.read.page, readTotal, pageSize, readRows.length)
+    : null;
+  const fallbackHref =
+    unreadFallbackPage !== null || readFallbackPage !== null
+      ? notificationsHref({
+          ...query,
+          up: unreadFallbackPage ?? query.up,
+          rp: readFallbackPage ?? query.rp,
+        })
+      : null;
+
+  useEffect(() => {
+    if (fallbackHref && !navigatingAwayRef.current) {
+      router.replace(fallbackHref);
+    }
+  }, [fallbackHref, router]);
 
   // The lane count follows the same overlay as the lists, including pinned
   // rows and every id behind a rolled-up row.
@@ -196,6 +230,7 @@ export function NotificationsBoard({
 
   function markRead(rows: NotificationListItem[], navigating: boolean) {
     if (rows.length === 0) return;
+    if (navigating) navigatingAwayRef.current = true;
     for (const row of rows) for (const id of idsOf(row)) addReadOverlay(id);
     void markNotificationRead(form(rows))
       .then(() => {
@@ -269,12 +304,10 @@ export function NotificationsBoard({
   });
 
   const sectionProps = { query, labels, hasExtraFilters };
-  const showUnread = status !== "read" && status !== "done";
-  const showRead = status !== "unread";
   const laneCompletelyEmpty =
     pinnedRows.length === 0 &&
-    (!showUnread || unreadRows.length === 0) &&
-    (!showRead || readRows.length === 0);
+    (!showUnread || (unreadRows.length === 0 && unreadTotal === 0)) &&
+    (!showRead || (readRows.length === 0 && readTotal === 0));
 
   return (
     <>
@@ -387,10 +420,11 @@ export function NotificationsBoard({
             <Section
               {...sectionProps}
               headingId="notif-unread-heading"
-              title={fill(labels.unreadSection, view.unread.total)}
+              title={fill(labels.unreadSection, unreadTotal)}
               empty={hasExtraFilters ? labels.noResults : labels.unreadCaughtUp}
               pagerAria={labels.unreadPager}
               section={view.unread}
+              fallbackPage={unreadFallbackPage}
               pageKey="up"
               otherPage={query.rp}
               otherKey="rp"
@@ -415,7 +449,7 @@ export function NotificationsBoard({
               headingId="notif-read-heading"
               title={fill(
                 status === "done" ? labels.doneSection : labels.readSection,
-                view.read.total,
+                readTotal,
               )}
               empty={
                 hasExtraFilters
@@ -426,6 +460,7 @@ export function NotificationsBoard({
               }
               pagerAria={labels.readPager}
               section={view.read}
+              fallbackPage={readFallbackPage}
               pageKey="rp"
               otherPage={query.up}
               otherKey="up"
@@ -457,6 +492,7 @@ function Section({
   empty,
   pagerAria,
   section,
+  fallbackPage,
   pageKey,
   otherPage,
   otherKey,
@@ -471,6 +507,7 @@ function Section({
   empty: string;
   pagerAria: string;
   section: NotificationSectionsState["unread"];
+  fallbackPage: number | null;
   pageKey: "up" | "rp";
   otherPage?: number;
   otherKey: "up" | "rp";
@@ -500,12 +537,17 @@ function Section({
       {children.length === 0 ? (
         <EmptyState
           icon={<Bell size={18} />}
-          title={empty}
-          hint={labels.emptyHint}
+          title={fallbackPage !== null ? labels.pageEmpty : empty}
+          hint={fallbackPage !== null ? labels.pageEmptyHint : labels.emptyHint}
           action={
-            hasExtraFilters
-              ? { href: notificationsHref({ lane: query.lane }), label: labels.clearFilters }
-              : { href: "/app", label: labels.goToHome }
+            fallbackPage !== null
+              ? {
+                  href: pageHref(fallbackPage),
+                  label: labels.goToPage.replace("{page}", String(fallbackPage)),
+                }
+              : hasExtraFilters
+                ? { href: notificationsHref({ lane: query.lane }), label: labels.clearFilters }
+                : { href: "/app", label: labels.goToHome }
           }
         />
       ) : (

@@ -30,6 +30,15 @@ export type CaptureState =
   | { kind: "failed"; item: QueuedRegistro }
   | { kind: "gone" };
 
+/** True when a server-rejected reminder can be dropped so the queued registro can sync. */
+export function hasRecoverableReminder(item: Pick<QueuedRegistro, "status" | "errorCode" | "reminderDueAt">): boolean {
+  return (
+    item.status === "error" &&
+    Boolean(item.reminderDueAt) &&
+    (item.errorCode === "reminder_future" || item.errorCode === "reminder_invalid")
+  );
+}
+
 /** The state after reading the queue. Leaving the queue alone is not proof of a seal. */
 export function nextCaptureState(prev: CaptureState, id: string, queued: QueuedRegistro[]): CaptureState {
   // Sealed is final: a queue read that started before the acceptance can

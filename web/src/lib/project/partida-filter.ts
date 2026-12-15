@@ -46,7 +46,61 @@ export function partidaNameMatches(name: string, query: string | null | undefine
  * - `propQ === lastWritten`: our own write coming back. Keep the typing.
  * - `propQ !== urlQ`: rendered before the latest write. Stale; keep it.
  */
-export function shouldAdoptUrlQuery(propQ: string, lastWritten: string, urlQ: string): boolean {
+export type SelectedPartidaFacets = {
+  tags: string[];
+  progressMin: number | null;
+  progressMax: number | null;
+  openCambios: boolean;
+  createdFrom: string;
+  createdTo: string;
+};
+
+/**
+ * Extracts non-empty query params from the partida filter form and reports
+ * whether any server-filtered facet actually changed compared to `selected`.
+ */
+export function partidaFilterSubmit(formData: FormData, selected: SelectedPartidaFacets) {
+  const str = (key: string) => String(formData.get(key) ?? "").trim();
+  const block = str("block");
+  const q = str("q");
+  const tags = formData.getAll("tags").map((v) => String(v).trim()).filter(Boolean);
+  const pmin = str("pmin");
+  const pmax = str("pmax");
+  const cambios = str("cambios");
+  const ffrom = str("ffrom");
+  const fto = str("fto");
+
+  const sameTags =
+    tags.length === selected.tags.length &&
+    tags.every((tg) => selected.tags.includes(tg));
+  const facetsChanged =
+    !sameTags ||
+    pmin !== (selected.progressMin != null ? String(selected.progressMin) : "") ||
+    pmax !== (selected.progressMax != null ? String(selected.progressMax) : "") ||
+    (cambios === "open") !== selected.openCambios ||
+    ffrom !== selected.createdFrom ||
+    fto !== selected.createdTo;
+
+  const params: Record<string, string | string[]> = {};
+  if (block) params.block = block;
+  if (q) params.q = q;
+  if (tags.length) params.tags = tags;
+  if (pmin) params.pmin = pmin;
+  if (pmax) params.pmax = pmax;
+  if (cambios) params.cambios = cambios;
+  if (ffrom) params.ffrom = ffrom;
+  if (fto) params.fto = fto;
+
+  return { q, params, facetsChanged };
+}
+
+export function shouldAdoptUrlQuery(
+  propQ: string,
+  lastWritten: string,
+  urlQ: string,
+  blockChanged = false,
+): boolean {
+  if (blockChanged) return true;
   return propQ !== lastWritten && propQ === urlQ.trim();
 }
 
@@ -103,7 +157,7 @@ export function filterPartidaGroups<TSegment extends SegmentGroup<PartidaLike>, 
     : [];
   const filteredUngrouped = includeUngrouped ? filterPartidas(ungrouped) : [];
   const hasFilters = Boolean(
-    segmentId || tags.length || filters.progressMin != null || filters.progressMax != null ||
+    tags.length || filters.progressMin != null || filters.progressMax != null ||
     filters.openCambios || filters.createdFrom || filters.createdTo,
   );
 
