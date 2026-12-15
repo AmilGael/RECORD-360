@@ -7,6 +7,7 @@
 
 export const PROJECT_TABS = [
   { id: "partidas", segment: "", labelKey: "tabPartidas" },
+  { id: "supervisiones", segment: "supervisiones", labelKey: "tabSupervisiones" },
   { id: "planos", segment: "planos", labelKey: "tabPlanos" },
   { id: "solicitudes", segment: "solicitudes", labelKey: "tabSolicitudes" },
   { id: "analitica", segment: "analitica", labelKey: "tabAnalytics" },

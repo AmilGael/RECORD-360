@@ -138,6 +138,7 @@ export default async function ProjectLayout({
         ariaLabel={P.tabsLabel}
         labels={{
           partidas: P.tabPartidas,
+          supervisiones: P.tabSupervisiones,
           planos: P.tabPlanos,
           solicitudes: P.tabSolicitudes,
           analitica: P.tabAnalytics,
