@@ -42,6 +42,7 @@ const counts = {
   registros: await prisma.registro.count({ where: { partida: viaProject } }),
   changeRequests: await prisma.changeRequest.count({ where: viaProject }),
   partidas: await prisma.partida.count({ where: viaProject }),
+  budgetImports: await prisma.budgetImport.count({ where: viaProject }),
   segments: await prisma.segment.count({ where: viaProject }),
   locations: await prisma.location.count({ where: viaProject }),
   documents: await prisma.document.count({ where: viaProject }),
@@ -69,12 +70,15 @@ if (!EXECUTE) {
   // Bottom-up FK order. Cascades cover: Attachment (from Registro), Signature +
   // PartidaTagOnPartida (from Partida), ChangeRequest junctions/attachments
   // (from ChangeRequest), ProjectAssignment + PartidaTag (from Project),
-  // VerificationToken (from User), AuditLog (from Company). Everything else is
-  // Restrict/none and is deleted explicitly, as one atomic batch.
+  // VerificationToken (from User), AuditLog (from Company). Deleting a document
+  // also removes its BudgetImport, and deleting the import clears
+  // Partida.budgetImportId. Partidas go first so the import delete is explicit.
+  // Everything else is Restrict and is deleted explicitly, as one atomic batch.
   const r = await prisma.$transaction([
     prisma.registro.deleteMany({ where: { partida: viaProject } }),
     prisma.changeRequest.deleteMany({ where: viaProject }),
     prisma.partida.deleteMany({ where: viaProject }),
+    prisma.budgetImport.deleteMany({ where: viaProject }),
     prisma.segment.deleteMany({ where: viaProject }),
     prisma.location.deleteMany({ where: viaProject }),
     prisma.document.deleteMany({ where: viaProject }),

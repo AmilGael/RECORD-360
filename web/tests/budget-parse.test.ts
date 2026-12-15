@@ -254,6 +254,37 @@ describe("budget csv", () => {
     expect(quoted.sheets[0]?.rows[0]?.quantity).toBe(1.5);
   });
 
+  it("keeps a real unit that uses the same word as the header", () => {
+    const parsed = parseSheet(sheet("Obra", [
+      header,
+      row("2.02", "Puerta", "Ud", 1),
+    ]), "dot");
+    expect(parsed.rows[0]?.unit).toBe("Ud");
+    expect(parsed.rows[0]?.checked).toBe(true);
+  });
+
+  it("does not start a condition, an empty number, or a pasted leftover checked", () => {
+    const parsed = parseSheet(sheet("Obra", [
+      header,
+      row("4.02", "Muro", "m2", 4),
+      row("4.03", "Partida opcional - no sumando", "m2", 1),
+      row({ n: 5, w: "5.0", typed: true }, "", "", ""),
+      row({ n: 2.1, w: "2.10", typed: true }, "Losa", "m3", 3),
+      row({ n: 2.11, w: "2.11", typed: true }, "Losa central", "m3", 1),
+      row({ n: 1.01, w: "1.01", typed: true }, "Arranque", "m2", 2),
+    ]), "dot");
+    const optional = parsed.rows.find((line) => line.code === "4.03");
+    expect(optional?.role).toBe("item");
+    expect(optional?.checked).toBe(false);
+    const empty = parsed.rows.find((line) => line.code === "5.0");
+    expect(empty?.role).toBe("heading");
+    expect(empty?.checked).toBe(false);
+    expect(parsed.rows.find((line) => line.code === "2.10")?.checked).toBe(false);
+    expect(parsed.rows.find((line) => line.code === "2.11")?.checked).toBe(false);
+    expect(parsed.rows.find((line) => line.description === "Arranque")?.checked).toBe(true);
+    expect(parsed.rows.find((line) => line.code === "4.02")?.checked).toBe(true);
+  });
+
   it("reads Windows-1252 when the bytes are not UTF-8", () => {
     const bytes = Uint8Array.from([
       ..."Item,Descripci".split("").map((char) => char.charCodeAt(0)),

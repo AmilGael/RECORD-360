@@ -403,12 +403,13 @@ One entry per quest PR. Audience: Gamaliel and the next AI agent working in this
   - Undo never deletes the evidence file or the `BudgetImport` row.
   - The real budget files stay in gitignored `web/e2e/fixtures/budgets/`. Do not commit them or quote them.
 - **How to verify:** `npm run lint` (0 errors, 3 pre-existing warnings). `tsc --noEmit` clean. `npm test`: 186 files, 1422 tests. `npm run build` succeeded. Playwright `E2E_PROD=1 --workers=1`: `e2e/budget-import.spec.ts` 2 passed, phone and desktop, each looping es, en, night, and day. `e2e/partida-panel.spec.ts` and `e2e/partida-detail.spec.ts` passed on both projects. `e2e/project-header.spec.ts` reached the unstaffed obra and stopped: this local database has no E2E Obra Equipo.
-- **Local check (not committed):** file 1, 8 bloques from checked sheets, 203 items, 45 chapters, 87 totals. The summary sheet stays unchecked (2 items, 2 totals). File 2, 10 bloques including 3 level breaks, 379 items, 80 chapters, 83 totals. Its summary sheet stays unchecked (7 items). File 3, 1 bloque, 145 items, 18 chapters, 1 total. The analysis sheet and the three sheets with no header stay unchecked. None of the three files asked for a decimal mark, because the quantities are numeric cells.
+- **Local check (not committed):** file 1, 8 bloques from checked sheets, 202 items start checked, 45 chapters, 87 totals. The summary sheet stays unchecked (2 items, 2 totals). File 2, 10 bloques including 3 level breaks, 370 items start checked, 80 chapters, 83 totals. Its summary sheet stays unchecked (7 items). File 3, 1 bloque, 145 items, 14 chapters, 1 total. The analysis sheet and the three sheets with no header stay unchecked. None of the three files asked for a decimal mark, because the quantities are numeric cells.
 - **Known limits:**
   - File 1, the proposal sheet starts checked. A person unchecks it.
-  - File 1, one sheet has 90 items where the survey counted 89, and an asterisk note did not open a bloque.
-  - File 2 is a few items above the survey: 100 vs 98, 56 vs 54, 87 vs 86, 67 vs 66, and 24 vs 22. Rows whose code is an Excel error stay visible and unchecked. Rows with a broken quantity stay items with no quantity.
-  - File 3 has four chapter rows past the survey's 14, at rows 224, 235, 237, and 238. Duplicate codes are kept, with a warning.
+  - A line marked optional and not included in the total stays visible and starts unchecked. A typed code that jumps backward after the sheet's own sequence starts unchecked. An integer with no description is not a chapter.
+  - File 1, one sheet still lists 90 items. 89 start checked. An asterisk note does not open a bloque.
+  - File 2 still lists the survey gaps as items. The optional lines and the pasted trailing pair start unchecked. Rows whose code is an Excel error stay visible and unchecked. Rows with a broken quantity stay items with no quantity. One sheet keeps two different lines that share a code, so its count stays one above the survey.
+  - File 3's chapter count matches the survey's 14. Duplicate codes are kept, with a warning.
   - Lettered sub-lines start unchecked.
   - The R2 upload path is the same presign shape as Planos. This run used local disk.
 

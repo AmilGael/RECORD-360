@@ -300,15 +300,32 @@ export async function purgeProject(formData: FormData) {
     if (!locked) throw new Error("Forbidden");
     if (!locked.archivedAt) throw new UserError("archiveBeforePurge");
 
-    const [partidas, changes, documents, informes] = await Promise.all([
+    const imported = await tx.partida.findMany({
+      where: { projectId: id, budgetImportId: { not: null } },
+      select: { id: true },
+    });
+    const importedIds = imported.map((row) => row.id);
+    const [importedRecords, importedSignatures, importedRequests, partidas, changes, documents, informes, presupuestos] = await Promise.all([
+      importedIds.length === 0 ? Promise.resolve(0) : tx.registro.count({ where: { partidaId: { in: importedIds } } }),
+      importedIds.length === 0 ? Promise.resolve(0) : tx.signature.count({ where: { partidaId: { in: importedIds } } }),
+      importedIds.length === 0 ? Promise.resolve(0) : tx.changeRequestPartida.count({ where: { partidaId: { in: importedIds } } }),
       tx.partida.count({ where: { projectId: id } }),
       tx.changeRequest.count({ where: { projectId: id } }),
       tx.document.count({ where: { projectId: id } }),
       tx.informe.count({ where: { projectId: id } }),
+      tx.document.count({ where: { projectId: id, kind: "PRESUPUESTO" } }),
     ]);
-    if (partidas > 0 || changes > 0 || documents > 0 || informes > 0) {
+    const otherPartidas = partidas - importedIds.length;
+    const otherDocuments = documents - presupuestos;
+    if (
+      importedRecords > 0 || importedSignatures > 0 || importedRequests > 0
+      || otherPartidas > 0 || changes > 0 || otherDocuments > 0 || informes > 0
+    ) {
       throw new UserError("cannotPurgeObra");
     }
+    if (importedIds.length > 0) await tx.partida.deleteMany({ where: { id: { in: importedIds } } });
+    await tx.budgetImport.deleteMany({ where: { projectId: id } });
+    await tx.document.deleteMany({ where: { projectId: id, kind: "PRESUPUESTO" } });
 
     // Snapshot assignments inside the transaction before the cascading project delete removes them.
     const assignments = await tx.projectAssignment.findMany({ where: { projectId: id }, select: { userId: true } });

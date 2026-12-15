@@ -9,6 +9,8 @@ export type BudgetCell = {
   error?: string;
   /** A formula whose cached value is missing. */
   uncached?: boolean;
+  /** A number typed into the cell, not a formula result. */
+  typed?: boolean;
 };
 
 export type BudgetGrid = {

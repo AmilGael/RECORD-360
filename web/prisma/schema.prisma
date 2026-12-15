@@ -150,7 +150,7 @@ model Partida {
   tags           PartidaTagOnPartida[]
   signatures     Signature[]
   budgetImportId    String?
-  budgetImport      BudgetImport? @relation(fields: [budgetImportId], references: [id])
+  budgetImport      BudgetImport? @relation(fields: [budgetImportId], references: [id], onDelete: SetNull)
   budgetCode        String?
   budgetDescription String?
   budgetUnit        String?
@@ -395,9 +395,9 @@ model Document {
 model BudgetImport {
   id                String    @id @default(cuid())
   projectId         String
-  project           Project   @relation(fields: [projectId], references: [id])
+  project           Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   documentId        String    @unique
-  document          Document  @relation(fields: [documentId], references: [id])
+  document          Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
   importedById      String
   importedBy        User      @relation(fields: [importedById], references: [id])
   lineCount         Int

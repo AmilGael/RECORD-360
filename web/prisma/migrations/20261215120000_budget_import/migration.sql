@@ -30,9 +30,9 @@ CREATE INDEX "BudgetImport_importedById_idx" ON "BudgetImport"("importedById");
 CREATE INDEX "Partida_budgetImportId_idx" ON "Partida"("budgetImportId");
 
 -- AddForeignKey
-ALTER TABLE "BudgetImport" ADD CONSTRAINT "BudgetImport_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "BudgetImport" ADD CONSTRAINT "BudgetImport_documentId_fkey" FOREIGN KEY ("documentId") REFERENCES "Document"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "BudgetImport" ADD CONSTRAINT "BudgetImport_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "BudgetImport" ADD CONSTRAINT "BudgetImport_documentId_fkey" FOREIGN KEY ("documentId") REFERENCES "Document"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "BudgetImport" ADD CONSTRAINT "BudgetImport_importedById_fkey" FOREIGN KEY ("importedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "Partida" ADD CONSTRAINT "Partida_budgetImportId_fkey" FOREIGN KEY ("budgetImportId") REFERENCES "BudgetImport"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Partida" ADD CONSTRAINT "Partida_budgetImportId_fkey" FOREIGN KEY ("budgetImportId") REFERENCES "BudgetImport"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 ALTER TABLE "BudgetImport" ENABLE ROW LEVEL SECURITY;

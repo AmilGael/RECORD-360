@@ -39,7 +39,7 @@ function cellOf(cell: SheetCell | undefined): BudgetCell {
   if (!cell) return {};
   if (cell.t === "e") return { error: cell.w || String(cell.v ?? "#ERROR!"), w: cell.w };
   if (cell.f && (cell.v == null || cell.v === "")) return { uncached: true, w: cell.w };
-  if (cell.t === "n" && typeof cell.v === "number") return { n: cell.v, w: cell.w ?? String(cell.v) };
+  if (cell.t === "n" && typeof cell.v === "number") return { n: cell.v, w: cell.w ?? String(cell.v), typed: !cell.f };
   if (cell.v == null && !cell.w) return {};
   return { w: cell.w ?? String(cell.v) };
 }

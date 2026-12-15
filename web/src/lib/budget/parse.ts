@@ -131,6 +131,17 @@ function isTotalText(text: string): boolean {
   return TOTAL_TEXT.test(fold(text));
 }
 
+/** A line the author marked as outside the total. It stays visible and starts unchecked. */
+function isExcludedLine(text: string): boolean {
+  const folded = fold(text);
+  return /\bopcional\b/.test(folded) && /\bno sumando\b|\bno incluid/.test(folded);
+}
+
+function majorOf(code: string): number | null {
+  const match = /^(\d+)/.exec(code);
+  return match ? Number(match[1]) : null;
+}
+
 function isSummaryName(name: string): boolean {
   const folded = fold(name);
   return folded.startsWith("resumen") || folded.startsWith("sumario") || folded.startsWith("totales");
@@ -231,22 +242,23 @@ export function parseSheet(
 
   const drafts: Draft[] = [];
   let codedItems = false;
-  const consider = (row: BudgetCell[]): { code: string; codeError: boolean; unit: string; quantity: Measured; description: string } | null => {
+  const consider = (row: BudgetCell[]): { code: string; codeError: boolean; typed: boolean; unit: string; quantity: Measured; description: string } | null => {
     const codeCell = at(row, mapping.code);
     const description = cellText(at(row, mapping.description));
-    if (codeCell?.error) return { code: "", codeError: true, unit: "", quantity: { value: null, warnings: [] }, description };
+    if (codeCell?.error) return { code: "", codeError: true, typed: false, unit: "", quantity: { value: null, warnings: [] }, description };
     let unit = cellText(at(row, mapping.unit));
     const qtyCell = at(row, mapping.quantity);
     const qtyText = cellText(qtyCell);
     // A copied header ("Unidad" / "Cantidad", or "UD" / "Cantidad") is not a real unit or quantity.
+    // Both cells have to be the header. A real "Ud" next to a number stays a unit.
     const repeatedHeader = (echo(unit, headerUnit) || UNIT_WORDS.has(fold(unit).replace(/\.+$/, "")))
       && (echo(qtyText, headerQty) || QUANTITY_WORDS.has(fold(qtyText).replace(/\.+$/, "")));
-    if (echo(unit, headerUnit) || repeatedHeader) unit = "";
-    const quantity = echo(qtyText, headerQty) || repeatedHeader
+    if (repeatedHeader) unit = "";
+    const quantity = repeatedHeader
       ? { value: null, warnings: [] as RowWarning[] }
       : measureQuantity(qtyCell, mark);
     const code = cellText(codeCell);
-    return { code, codeError: false, unit, quantity, description };
+    return { code, codeError: false, typed: Boolean(codeCell?.typed), unit, quantity, description };
   };
 
   for (let index = headerRow + 1; index < grid.rows.length; index += 1) {
@@ -272,6 +284,8 @@ export function parseSheet(
   }
 
   let previousItem: Draft | null = null;
+  let lastMajor: number | null = null;
+  let stray = false;
   for (let index = headerRow + 1; index < grid.rows.length; index += 1) {
     const row = grid.rows[index] ?? [];
     if (grid.hiddenRows?.includes(index)) {
@@ -308,7 +322,7 @@ export function parseSheet(
     const total = isTotalText(description) && !(code && !letter && (looked.unit || numericQty));
     let role: RowRole | "continuation" | "skip" = "skip";
     if (total) role = "total";
-    else if (integer && !looked.unit && !numericQty && !looked.quantity.warnings.includes("quantity-text")) role = "chapter";
+    else if (integer && !looked.unit && !numericQty && !looked.quantity.warnings.includes("quantity-text")) role = description ? "chapter" : "heading";
     else if (code && !letter && (looked.unit || numericQty)) role = "item";
     else if (letter) role = "label";
     else if (!code && description && looked.unit && numericQty) role = codedItems ? "subline" : "item";
@@ -333,10 +347,14 @@ export function parseSheet(
       continue;
     }
     if (role === "chapter") previousItem = null;
+    const major = majorOf(code);
+    if (role === "item" && looked.typed && major != null && lastMajor != null && major < lastMajor && major !== 1) stray = true;
+    else if (role === "item" && looked.typed && major === 1) stray = false;
+    else if (role === "item" && !looked.typed) stray = false;
     const draft: Draft = {
       row: index + 1,
       role,
-      checked: role === "item",
+      checked: role === "item" && !stray && !isExcludedLine(description),
       code,
       description,
       unit: looked.unit,
@@ -344,6 +362,7 @@ export function parseSheet(
       warnings: [...looked.quantity.warnings],
       budgetText: description,
     };
+    if (role === "item" && major != null) lastMajor = major;
     if (role === "item" || role === "subline") previousItem = draft;
     drafts.push(draft);
   }
