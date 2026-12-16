@@ -157,7 +157,6 @@ describe("supervision seal", () => {
       serverCreatedAt: "2026-12-14T13:00:01.000Z",
       signatureSha256: "ab".repeat(32),
       observations: [{
-        segmentId: "s",
         segmentName: "Sala",
         priority: "CRITICAL",
         description: "Fisura",
@@ -175,7 +174,6 @@ describe("supervision seal", () => {
       { ...input, clientCapturedAt: "2026-12-14T13:00:02.000Z" },
       { ...input, serverCreatedAt: "2026-12-14T13:00:03.000Z" },
       { ...input, signatureSha256: "cd".repeat(32) },
-      { ...input, observations: [{ ...input.observations[0], segmentId: null }] },
       { ...input, observations: [{ ...input.observations[0], segmentName: "Cocina" }] },
       { ...input, observations: [{ ...input.observations[0], priority: "LOW" }] },
       { ...input, observations: [{ ...input.observations[0], description: "Otra" }] },

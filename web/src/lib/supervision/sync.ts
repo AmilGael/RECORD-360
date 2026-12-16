@@ -171,7 +171,7 @@ export async function syncSupervision(
       if (!freshAuthor?.signatureKey) throw new UserError("supervisionSignatureMissing");
 
       const serverCreatedAt = new Date();
-      const sealedObservations: SealObservation[] = [];
+      const sealedObservations: Array<SealObservation & { segmentId: string | null }> = [];
       for (const observation of observations) {
         let segmentName: string | null = null;
         let segmentId: string | null = null;
@@ -204,7 +204,12 @@ export async function syncSupervision(
         startedAt: startedAt.toISOString(),
         clientCapturedAt: clientCapturedAt.toISOString(),
         serverCreatedAt: serverCreatedAt.toISOString(),
-        observations: sealedObservations,
+        observations: sealedObservations.map(({ segmentName, priority, description, photos }) => ({
+          segmentName,
+          priority,
+          description,
+          photos,
+        })),
         signatureSha256,
       });
 
