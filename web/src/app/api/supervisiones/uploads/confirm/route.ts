@@ -1,4 +1,5 @@
 import { requireFreshSession } from "@/lib/auth/session";
+import { isCrossOriginRequest } from "@/lib/request-origin";
 import { getDict } from "@/i18n/server";
 import { confirmSupervisionPhotos } from "@/lib/supervision/confirm";
 import { errorCodeFor, supervisionError } from "@/lib/supervision/http";
@@ -6,6 +7,9 @@ import { toUserMessage } from "@/lib/errors/user-error";
 
 export async function POST(req: Request) {
   const { t } = await getDict();
+  if (isCrossOriginRequest(req)) {
+    return Response.json({ error: t.serverErrors.unauthorized, errorCode: "forbidden" }, { status: 403 });
+  }
   let user;
   try {
     user = await requireFreshSession();
