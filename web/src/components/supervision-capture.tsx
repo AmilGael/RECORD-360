@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { downscalePhoto } from "@/lib/supervision/downscale";
 import {
@@ -349,7 +349,7 @@ export function SupervisionCapture({
           <textarea
             id="supervision-description"
             className="form-input"
-            required
+            required={observations.length === 0 || photos.length > 0}
             maxLength={MAX_DESCRIPTION}
             rows={4}
             placeholder={labels.descriptionPlaceholder}
@@ -383,11 +383,21 @@ export function SupervisionCapture({
 }
 
 function PhotoThumb({ photo, removeLabel, onRemove }: { photo: DraftPhoto; removeLabel: string; onRemove: () => void }) {
-  const [url] = useState(() => URL.createObjectURL(photo.view));
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img) return;
+    const url = URL.createObjectURL(photo.view);
+    img.src = url;
+    return () => {
+      img.removeAttribute("src");
+      URL.revokeObjectURL(url);
+    };
+  }, [photo.view]);
   return (
     <figure className="supervision-thumb">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="" />
+      <img ref={imgRef} alt="" />
       <button type="button" className="btn btn-ghost btn-sm" onClick={onRemove}>{removeLabel}</button>
     </figure>
   );
