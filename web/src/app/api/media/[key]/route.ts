@@ -40,7 +40,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ key: string }>
     const accessWhere = projectAccessWhere(sessionUser);
     const signatureWhere = signatureAccessWhere(sessionUser, safeKey);
 
-    const [attachment, changeAttachment, document, documentThumb, coverProject, memberPhoto, memberSignature, company] =
+    const [attachment, changeAttachment, document, documentThumb, coverProject, memberPhoto, memberSignature, company, supervisionPhoto] =
       await Promise.all([
         prisma.attachment.findFirst({
           where: { url, registro: { partida: { deletedAt: null, project: accessWhere } } },
@@ -71,6 +71,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ key: string }>
           select: { id: true },
         }),
         prisma.company.findFirst({ where: { id: sessionUser.companyId, sealKey: safeKey }, select: { id: true } }),
+        // The view photo of a sealed supervision. The PDF sibling stays off this
+        // route; the report embeds it itself.
+        prisma.supervisionPhoto.findFirst({
+          where: { key: safeKey, observation: { supervision: { project: accessWhere } } },
+          select: { id: true },
+        }),
       ]);
     if (
       !attachment &&
@@ -80,7 +86,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ key: string }>
       !coverProject &&
       !memberPhoto &&
       !memberSignature &&
-      !company
+      !company &&
+      !supervisionPhoto
     ) {
       return errorResponse("Not found", 404);
     }

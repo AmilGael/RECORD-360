@@ -177,6 +177,59 @@ describe("GET /api/media/[key]", () => {
     expect(storageGet).toHaveBeenCalledWith("thumb-a.webp");
     await prisma.document.deleteMany({ where: { id: doc.id } });
   });
+  it("serves a supervision photo on an obra the viewer can open, and not the PDF sibling", async () => {
+    const supervision = await prisma.supervision.create({
+      data: {
+        projectId: projectAId,
+        idempotencyKey: `media-sup-${Date.now()}`,
+        authorId: userAId,
+        authorName: "Media A",
+        authorRole: "ADMIN",
+        startedAt: new Date(),
+        clientCapturedAt: new Date(),
+        serverCreatedAt: new Date(),
+        signatureKey: "sig-media.png",
+        signatureSha256: "a".repeat(64),
+        seal: "b".repeat(64),
+        observations: {
+          create: {
+            position: 0,
+            priority: "LOW",
+            description: "foto",
+            photos: {
+              create: {
+                position: 0,
+                key: "sup-photo.jpg",
+                pdfKey: "sup-photo-pdf.jpg",
+                url: "/api/media/sup-photo.jpg",
+                sha256: "c".repeat(64),
+                pdfSha256: "d".repeat(64),
+                bytes: 10,
+              },
+            },
+          },
+        },
+      },
+    });
+    authMock.mockResolvedValue({ user: { id: userAId, companyId: companyAId, role: "ADMIN" } });
+    const ok = await GET(new Request("http://test.local/api/media/sup-photo.jpg"), { params: Promise.resolve({ key: "sup-photo.jpg" }) });
+    expect(ok.status).toBe(200);
+    expect(storageGet).toHaveBeenCalledWith("sup-photo.jpg");
+
+    storageGet.mockClear();
+    const sibling = await GET(new Request("http://test.local/api/media/sup-photo-pdf.jpg"), { params: Promise.resolve({ key: "sup-photo-pdf.jpg" }) });
+    expect(sibling.status).toBe(404);
+    expect(storageGet).not.toHaveBeenCalled();
+
+    storageGet.mockClear();
+    authMock.mockResolvedValue({ user: { id: userBId, companyId: companyBId, role: "ADMIN" } });
+    const other = await GET(new Request("http://test.local/api/media/sup-photo.jpg"), { params: Promise.resolve({ key: "sup-photo.jpg" }) });
+    expect(other.status).toBe(404);
+    expect(storageGet).not.toHaveBeenCalled();
+
+    await prisma.supervision.delete({ where: { id: supervision.id } });
+  });
+
   it("does not serve another tenant's document thumbnail", async () => {
     const doc = await prisma.document.create({
       data: {

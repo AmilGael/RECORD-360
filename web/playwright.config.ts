@@ -2,7 +2,7 @@ import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { config as loadEnv } from "dotenv";
 
-// Real-user credentials (E2E_ADMIN_*, E2E_RESIDENT_*) live only in this
+// Real-user credentials (E2E_ADMIN_*, E2E_RESIDENT_*, E2E_SUPERVISOR_*) live only in this
 // gitignored file; the specs log in through the real /login form with them.
 loadEnv({ path: path.resolve(__dirname, ".env.e2e.local"), quiet: true });
 

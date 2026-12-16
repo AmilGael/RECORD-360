@@ -82,9 +82,14 @@ export async function submitNewPartida(page: Page, t: T, name: string): Promise<
 /** Creates a partida in the current bloque workspace and reloads so the new card is on the grid. */
 export async function createPartidaInWorkspace(page: Page, t: T, name: string): Promise<void> {
   await submitNewPartida(page, t, name);
-  await page.reload();
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("button", { name: startsWith(name) }).first()).toBeVisible();
+  const card = page.getByRole("button", { name: startsWith(name) }).first();
+  // The create action revalidates this route. A reload that starts while that
+  // refresh is still replacing the document is aborted. Wait for the card, and
+  // reload again if that navigation was cancelled.
+  await expect(async () => {
+    if (!(await card.isVisible())) await page.reload();
+    await expect(card).toBeVisible();
+  }).toPass();
 }
 
 /** Opens the e2e partida's Cuaderno, creating the partida in bloque Sala on first use. */

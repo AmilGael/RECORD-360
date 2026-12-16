@@ -1,11 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { dictionaries } from "../../src/i18n/dictionaries";
 
-export type E2ERole = "admin" | "resident";
+export type E2ERole = "admin" | "resident" | "supervisor";
 
 const ENV_KEYS: Record<E2ERole, { email: string; password: string }> = {
   admin: { email: "E2E_ADMIN_EMAIL", password: "E2E_ADMIN_PASSWORD" },
   resident: { email: "E2E_RESIDENT_EMAIL", password: "E2E_RESIDENT_PASSWORD" },
+  supervisor: { email: "E2E_SUPERVISOR_EMAIL", password: "E2E_SUPERVISOR_PASSWORD" },
 };
 
 /** Matches either locale's label exactly, so helpers work whatever r360_lang is. */

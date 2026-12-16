@@ -16,6 +16,8 @@ export const EVENT_KEYS = [
   "user.archived",
   "informe.ready",
   "informe.failed",
+  "supervision.created",
+  "supervision.replied",
 ] as const;
 
 export type EventKey = (typeof EVENT_KEYS)[number];
@@ -36,6 +38,8 @@ export const MUTABLE_EVENT_KEYS = [
   "request.resolved",
   "request.rejected",
   "reminder.resolved",
+  "supervision.created",
+  "supervision.replied",
 ] as const satisfies readonly EventKey[];
 
 export type MutableEventKey = (typeof MUTABLE_EVENT_KEYS)[number];

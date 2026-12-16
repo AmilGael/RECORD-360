@@ -66,6 +66,10 @@ model User {
   notifications      Notification[]
   signatures         Signature[]
   verificationTokens VerificationToken[]
+  authoredSupervisions    Supervision[]           @relation("SupervisionAuthor")
+  supervisionReplies      SupervisionReply[]      @relation("SupervisionReplyAuthor")
+  supervisionReads        SupervisionRead[]
+  supervisionPhotoStaging SupervisionPhotoStaging[]
   disabledAt         DateTime?
   // Bumped on password reset/change and archiving; JWTs carrying an older value are rejected.
   sessionVersion     Int                 @default(0)
@@ -103,6 +107,8 @@ model Project {
   seens          ProjectSeen[]
   tags           PartidaTag[]
   informes       Informe[]
+  supervisions            Supervision[]
+  supervisionPhotoStaging SupervisionPhotoStaging[]
   archivedAt     DateTime?
   createdAt      DateTime        @default(now())
 
@@ -175,6 +181,7 @@ model Segment {
   position  Int       @default(0)
   partidas  Partida[]
   changes   ChangeRequestSegment[]
+  supervisionObservations SupervisionObservation[]
   createdAt DateTime  @default(now())
 
   @@unique([projectId, name])
@@ -522,6 +529,120 @@ enum RequestStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum SupervisionPriority {
+  LOW
+  MEDIUM
+  CRITICAL
+}
+
+model Supervision {
+  id               String                   @id @default(cuid())
+  projectId        String
+  project          Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  idempotencyKey   String
+  authorId         String
+  author           User                     @relation("SupervisionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  authorName       String
+  authorRole       Role
+  startedAt        DateTime
+  clientCapturedAt DateTime
+  serverCreatedAt  DateTime
+  signatureKey     String
+  signatureSha256  String
+  seal             String
+  observations     SupervisionObservation[]
+  replies          SupervisionReply[]
+  reads            SupervisionRead[]
+
+  @@unique([projectId, idempotencyKey])
+  @@index([projectId, serverCreatedAt(sort: Desc), id(sort: Desc)])
+}
+
+model SupervisionObservation {
+  id            String               @id @default(cuid())
+  supervisionId String
+  supervision   Supervision          @relation(fields: [supervisionId], references: [id], onDelete: Cascade)
+  position      Int
+  segmentId     String?
+  segment       Segment?             @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  segmentName   String?
+  priority      SupervisionPriority
+  description   String
+  photos        SupervisionPhoto[]
+
+  @@unique([supervisionId, position])
+  @@index([supervisionId])
+}
+
+model SupervisionPhoto {
+  id            String                  @id @default(cuid())
+  observationId String
+  observation   SupervisionObservation  @relation(fields: [observationId], references: [id], onDelete: Cascade)
+  position      Int
+  key           String                  @unique
+  pdfKey        String
+  url           String
+  sha256        String
+  pdfSha256     String
+  bytes         Int
+
+  @@unique([observationId, position])
+  @@index([observationId])
+}
+
+model SupervisionReply {
+  id              String      @id @default(cuid())
+  supervisionId   String
+  supervision     Supervision @relation(fields: [supervisionId], references: [id], onDelete: Cascade)
+  position        Int
+  authorId        String
+  author          User        @relation("SupervisionReplyAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  authorName      String
+  authorRole      Role
+  text            String
+  prevHash        String
+  hash            String
+  serverCreatedAt DateTime
+
+  @@unique([supervisionId, position])
+  @@index([supervisionId, serverCreatedAt])
+}
+
+model SupervisionRead {
+  supervisionId String
+  supervision   Supervision @relation(fields: [supervisionId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt        DateTime
+
+  @@id([supervisionId, userId])
+  @@index([userId])
+}
+
+model SupervisionPhotoStaging {
+  id             String   @id @default(cuid())
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  idempotencyKey String
+  clientPhotoId  String
+  key            String
+  pdfKey         String
+  sha256         String?
+  pdfSha256      String?
+  bytes          Int?
+  width          Int?
+  height         Int?
+  verifiedAt     DateTime?
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([projectId, idempotencyKey, clientPhotoId], map: "SupervisionStaging_project_key_photo_key")
+  @@index([expiresAt])
+  @@index([userId, createdAt])
 }
 
 model AccessRequest {

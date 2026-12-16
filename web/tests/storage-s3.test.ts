@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 
 // Capture commands sent through the S3 client without hitting the network.
 const sendMock = vi.hoisted(() => vi.fn());
+const getSignedUrlMock = vi.hoisted(() => vi.fn());
 vi.mock("@aws-sdk/client-s3", () => {
   class PutObjectCommand {
     constructor(public input: Record<string, unknown>) {}
@@ -17,6 +18,9 @@ vi.mock("@aws-sdk/client-s3", () => {
   }
   return { S3Client, PutObjectCommand, GetObjectCommand };
 });
+vi.mock("@aws-sdk/s3-request-presigner", () => ({
+  getSignedUrl: getSignedUrlMock,
+}));
 
 import { S3Storage, s3ConfigFromEnv } from "@/lib/storage/s3";
 import { createStorage } from "@/lib/storage";
@@ -30,7 +34,10 @@ const config = {
   region: "auto",
 };
 
-beforeEach(() => sendMock.mockReset());
+beforeEach(() => {
+  sendMock.mockReset();
+  getSignedUrlMock.mockReset();
+});
 
 describe("S3Storage.put", () => {
   it("uploads a validated file and returns the first-party media URL", async () => {
@@ -51,6 +58,40 @@ describe("S3Storage.put", () => {
       s3.put({ buffer: Buffer.from("x"), filename: "a.svg", contentType: "image/svg+xml" }),
     ).rejects.toThrow(/Unsupported file type/);
     expect(sendMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("S3Storage.putAt and presignPutAt", () => {
+  const validKey = "11111111-2222-3333-4444-555555555555.jpg";
+
+  it("presignPutAt signs a valid minted key with a 5-minute TTL", async () => {
+    getSignedUrlMock.mockResolvedValue("https://signed.example/put");
+    const s3 = new S3Storage(config);
+    const res = await s3.presignPutAt(validKey, { contentType: "image/jpeg", size: 1234 });
+    expect(res).toEqual({ url: "https://signed.example/put", key: validKey });
+    expect(getSignedUrlMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ input: expect.objectContaining({ Bucket: "raphl-media", Key: validKey, ContentType: "image/jpeg", ContentLength: 1234 }) }),
+      expect.objectContaining({ expiresIn: 5 * 60 }),
+    );
+  });
+
+  it("rejects non-minted keys, path traversal, and extension mismatches", async () => {
+    const s3 = new S3Storage(config);
+    for (const badKey of ["not-a-uuid.jpg", `../${validKey}`, "11111111-2222-3333-4444-555555555555.png"]) {
+      await expect(s3.presignPutAt(badKey, { contentType: "image/jpeg", size: 100 })).rejects.toThrow(/unexpected storage key/i);
+      await expect(s3.putAt(badKey, { buffer: Buffer.from("x"), contentType: "image/jpeg" })).rejects.toThrow(/unexpected storage key/i);
+    }
+    expect(getSignedUrlMock).not.toHaveBeenCalled();
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("putAt writes a valid minted key", async () => {
+    sendMock.mockResolvedValue({});
+    const s3 = new S3Storage(config);
+    await s3.putAt(validKey, { buffer: Buffer.from("jpg"), contentType: "image/jpeg" });
+    expect(sendMock).toHaveBeenCalledOnce();
+    expect(sendMock.mock.calls[0][0].input).toMatchObject({ Bucket: "raphl-media", Key: validKey, ContentType: "image/jpeg" });
   });
 });
 

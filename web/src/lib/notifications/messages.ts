@@ -16,6 +16,7 @@ export const MESSAGE_KEYS = [
   "reminder.resolved", "user.archived",
   "delete.partida", "delete.segment", "delete.project",
   "informe.ready", "informe.failed",
+  "supervision.created", "supervision.replied",
 ] as const;
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 export type MessageParams = Record<string, string | null>;
@@ -37,6 +38,8 @@ export type MessageParamsMap = {
   "delete.partida": Purged; "delete.segment": Purged; "delete.project": Purged;
   "informe.ready": { brief: string };
   "informe.failed": { error: ServerErrorKey };
+  "supervision.created": { project: string; critical: string };
+  "supervision.replied": { project: string; name: string };
 };
 
 class BadParams extends Error {}
@@ -93,6 +96,16 @@ function build(key: string, p: MessageParams, lang: Lang): NotificationMessage |
       if (!Object.prototype.hasOwnProperty.call(errors, code)) throw new BadParams("error");
       return { title: d.informes.notifyFailed, body: errors[code] };
     }
+    case "supervision.created":
+      return {
+        title: fill(m.supervisionCreated, { project: str(p, "project") }),
+        body: fill(m.supervisionCreatedBody, { critical: str(p, "critical") }),
+      };
+    case "supervision.replied":
+      return {
+        title: fill(m.supervisionReplied, { project: str(p, "project") }),
+        body: fill(m.supervisionRepliedBody, { name: str(p, "name") }),
+      };
     default: return null;
   }
 }
@@ -149,6 +162,8 @@ const ENGLISH_TEMPLATE_TEXT: Record<MessageKey, string> = (() => {
     "delete.project": join(m.projectPurged, m.projectPurgedBody),
     "informe.ready": join(d.informes.notifyReady),
     "informe.failed": join(d.informes.notifyFailed),
+    "supervision.created": join(m.supervisionCreated, m.supervisionCreatedBody),
+    "supervision.replied": join(m.supervisionReplied, m.supervisionRepliedBody),
   };
 })();
 

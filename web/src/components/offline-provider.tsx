@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, RotateCw } from "@/components/icons";
 import { IndexedDbQueue, claimUnownedItems } from "@/lib/offline/queue";
+import { SupervisionDraftStore } from "@/lib/offline/supervision-queue";
+import { canRetrySupervisionDraft, supervisionNeedsAttention, syncSupervisionQueue } from "@/lib/offline/supervision-sync";
 import { shouldRefreshAfterSync, syncNeedsAttention, syncQueue } from "@/lib/offline/sync";
 import { belongsToUser } from "@/lib/offline/types";
 import { SYNC_PROGRESS_EVENT, announceSyncAccepted, announceSyncProgress, listenForOtherTabs } from "@/lib/offline/sync-events";
@@ -17,6 +19,7 @@ export function OfflineProvider({ userId, t }: { userId: string; t: SyncCopy }) 
 
   useEffect(() => {
     const queue = new IndexedDbQueue();
+    const supervisions = new SupervisionDraftStore();
     let active = true;
     let inFlight = 0;
     let timer: number | undefined;
@@ -24,13 +27,14 @@ export function OfflineProvider({ userId, t }: { userId: string; t: SyncCopy }) 
 
     async function readQueue() {
       const items = (await queue.all()).filter((item) => belongsToUser(item, userId));
+      const drafts = (await supervisions.all()).filter((draft) => draft.userId === userId && draft.status !== "draft");
       if (active) setState({
-        count: items.length,
-        canSync: navigator.onLine && items.some((item) => item.status !== "error"),
-        syncing: navigator.onLine && items.some((item) => item.status === "syncing"),
-        attention: items.some(syncNeedsAttention),
+        count: items.length + drafts.length,
+        canSync: navigator.onLine && (items.some((item) => item.status !== "error") || drafts.some(canRetrySupervisionDraft)),
+        syncing: navigator.onLine && (items.some((item) => item.status === "syncing") || drafts.some((draft) => draft.status === "syncing")),
+        attention: items.some(syncNeedsAttention) || drafts.some(supervisionNeedsAttention),
       });
-      return items;
+      return { items, drafts };
     }
 
     function onProgress() {
@@ -50,12 +54,16 @@ export function OfflineProvider({ userId, t }: { userId: string; t: SyncCopy }) 
       inFlight++;
       try {
         const result = await syncQueue({ queue, userId, onChange: announceSyncProgress, onAccepted: announceSyncAccepted, ...options });
-        if (active && inFlight === 1 && shouldRefreshAfterSync(result)) refreshAccepted();
+        const supervisionSynced = await syncSupervisionQueue({ store: supervisions, userId, onChange: announceSyncProgress, ...options });
+        if (active && inFlight === 1 && (shouldRefreshAfterSync(result) || supervisionSynced > 0)) refreshAccepted();
       } finally {
         inFlight--;
         if (active && inFlight === 0) {
-          const items = await readQueue();
-          const next = Math.min(...items.flatMap((item) => item.status === "pending" ? [item.nextAttemptAt ?? 0] : []));
+          const { items, drafts } = await readQueue();
+          const next = Math.min(
+            ...items.flatMap((item) => item.status === "pending" ? [item.nextAttemptAt ?? 0] : []),
+            ...drafts.flatMap((draft) => draft.status === "pending" ? [draft.nextAttemptAt ?? 0] : []),
+          );
           if (active && inFlight === 0 && navigator.onLine && Number.isFinite(next)) {
             // Even a just-queued item with no delay may land between passes.
             timer = window.setTimeout(wake, Math.max(50, next - Date.now()));

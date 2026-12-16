@@ -93,8 +93,11 @@ for (const lang of ["es", "en"] as const) {
         // Archiving a collaborator asks with their name and role (not confirmed here).
         await page.goto("/app/admin");
         await page.waitForLoadState("networkidle");
-        await page.getByRole("button", { name: t.admin.archiveMember, exact: true }).first().click();
-        const member = page.getByRole("dialog");
+        // The directory lists supervisors before residents, so the first
+        // Archivar button is not this resident once a supervisor exists.
+        const residentCard = page.locator(".member-card").filter({ hasText: resident.name });
+        await residentCard.getByRole("button", { name: t.admin.archiveMember, exact: true }).click();
+        const member = page.getByRole("dialog", { name: t.admin.archiveTitle.replace("{name}", resident.name) });
         await expect(member).toContainText(resident.name);
         await expect(member).toContainText(t.admin.roles.RESIDENT);
         await member.getByRole("button", { name: t.dash.cancel }).click();

@@ -118,7 +118,10 @@ test("a legacy file-type failure can drop the unsupported attachment and seal th
     .finally(() => prisma.$disconnect());
   const userId = resident.id;
   await page.evaluate(({ text, partidaId, userId }) => new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open("raphl-offline", 1);
+    // The app has already opened this database at its current version.
+    // A lower version is rejected. The registros store is still the one a
+    // queued entry lives in after the upgrade.
+    const request = indexedDB.open("raphl-offline");
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
