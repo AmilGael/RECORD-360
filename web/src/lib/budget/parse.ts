@@ -464,7 +464,7 @@ export function parseWorkbook(
   options?: { decimal?: DecimalMark; overrides?: Record<string, SheetOverride> },
 ): WorkbookParse {
   const detected = detectDecimal(quantitySamples(grids, options?.overrides));
-  const needsDecimal = detected.mark == null && detected.ambiguous.length > 0 && !options?.decimal;
+  const needsDecimal = detected.mark == null && (detected.ambiguous.length > 0 || Boolean(detected.conflict)) && !options?.decimal;
   const mark = options?.decimal ?? detected.mark ?? "dot";
   return {
     needsDecimal,

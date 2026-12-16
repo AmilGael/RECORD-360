@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BudgetCell, BudgetGrid } from "@/lib/budget/cells";
 import { csvGrid, csvSeparator, decodeCsv } from "@/lib/budget/csv";
 import { parseSheet, parseWorkbook } from "@/lib/budget/parse";
-import { detectDecimal, previewDecimal } from "@/lib/budget/quantity";
+import { detectDecimal, parseQuantityText, previewDecimal } from "@/lib/budget/quantity";
 import { readBudgetBytes } from "@/lib/budget/read";
 import { dictionaries } from "@/i18n/dictionaries";
 
@@ -144,6 +144,45 @@ describe("budget parser", () => {
     expect(detectDecimal(["1.250,50"]).mark).toBe("comma");
     expect(detectDecimal(["1,25"]).mark).toBe("comma");
     expect(detectDecimal(["1.250"]).mark).toBeNull();
+  });
+
+  it("asks the user when decisive decimal marks conflict instead of defaulting to dot", () => {
+    const detected = detectDecimal(["12.50", "12,50"]);
+    expect(detected.mark).toBeNull();
+    expect(detected.conflict).toBe(true);
+    expect(detected.ambiguous).toEqual(expect.arrayContaining(["12.50", "12,50"]));
+
+    const grid = sheet("Obra", [
+      header,
+      row("1.01", "Muro", "m2", { w: "12.50" }),
+      row("1.02", "Piso", "m2", { w: "12,50" }),
+    ]);
+    const asked = parseWorkbook([grid]);
+    expect(asked.needsDecimal).toBe(true);
+    expect(asked.decimal).toBeNull();
+    expect(asked.decimalSamples).toEqual(expect.arrayContaining(["12.50", "12,50"]));
+
+    const chosenDot = parseWorkbook([grid], { decimal: "dot" });
+    expect(chosenDot.needsDecimal).toBe(false);
+    expect(chosenDot.sheets[0]?.rows[0]?.quantity).toBe(12.5);
+    expect(chosenDot.sheets[0]?.rows[1]?.quantity).toBeNull();
+    expect(chosenDot.sheets[0]?.rows[1]?.warnings).toContain("quantity-text");
+  });
+
+  it("refuses to strip separators that do not form valid thousands groups", () => {
+    expect(parseQuantityText("12,50", "dot")).toBeNull();
+    expect(parseQuantityText("0.25", "comma")).toBeNull();
+    expect(parseQuantityText("1.234.567", "dot")).toBeNull();
+    expect(parseQuantityText("1.234.567", "comma")).toBe(1234567);
+    expect(parseQuantityText("1,234,567", "dot")).toBe(1234567);
+    expect(parseQuantityText("1,234,567", "comma")).toBeNull();
+    expect(parseQuantityText("12,34.56", "dot")).toBeNull();
+    expect(parseQuantityText("1234,567", "dot")).toBeNull();
+    expect(parseQuantityText("0.250", "comma")).toBeNull();
+    expect(parseQuantityText("0.250", "dot")).toBe(0.25);
+    expect(parseQuantityText("1,250.50", "dot")).toBe(1250.5);
+    expect(parseQuantityText("1.250,50", "comma")).toBe(1250.5);
+    expect(parseQuantityText("1.250,50", "dot")).toBeNull();
   });
 
   it("keeps a row with a broken code and a description, and counts every skipped row", () => {

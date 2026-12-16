@@ -294,7 +294,7 @@ export function BudgetImportWizard({
             const preview = previewDecimal(sample);
             return (
               <p key={sample} className="text-sm">
-                {t.decimalPreview.replace("{sample}", sample).replace("{value}", `${t.decimalDot} ${preview.dot ?? ""} / ${t.decimalComma} ${preview.comma ?? ""}`)}
+                {t.decimalPreview.replace("{sample}", sample).replace("{value}", `${t.decimalDot} ${preview.dot ?? "—"} / ${t.decimalComma} ${preview.comma ?? "—"}`)}
               </p>
             );
           })}
