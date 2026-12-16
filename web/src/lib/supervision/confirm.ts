@@ -37,6 +37,9 @@ export async function confirmSupervisionPhotos(
     if (!row || row.userId !== user.id || row.expiresAt.getTime() < Date.now()) {
       return { ok: false, clientPhotoId, error: new UserError("supervisionPhotoInvalid") };
     }
+    // Already verified: keep the first verified hashes; a repeat confirm (the
+    // phone lost the first response) must not re-hash whatever is there now.
+    if (row.verifiedAt) continue;
     try {
       const viewBuf = await readObject(row.key, disk);
       const pdfBuf = await readObject(row.pdfKey, disk);

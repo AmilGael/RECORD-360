@@ -515,6 +515,31 @@ describe("supervision uploads", () => {
     expect(confirmMs).toBeLessThan(15_000);
   });
 
+  it("keeps a verified photo verified when the phone asks again, and refuses a new PUT", async () => {
+    const key = randomUUID();
+    const view = jpeg(16, 16);
+    const pdf = jpeg(16, 16);
+    const supervisor = actor(ids.supervisor, companyId, "SUPERVISOR");
+    const photos = [{ clientPhotoId: "again", size: view.length, pdfSize: pdf.length }];
+    const first = await issueSupervisionGrant(supervisor, { projectId, idempotencyKey: key, photos });
+    const oldPut = first.photos[0].view.url;
+    expect((await putUpload(new Request(`http://localhost${oldPut}`, { method: "PUT", body: new Uint8Array(view) }))).status).toBe(204);
+    expect((await putUpload(new Request(`http://localhost${first.photos[0].pdf.url}`, { method: "PUT", body: new Uint8Array(pdf) }))).status).toBe(204);
+    expect((await confirmSupervisionPhotos(supervisor, { projectId, idempotencyKey: key, clientPhotoIds: ["again"] })).ok).toBe(true);
+    const sealedHash = (await prisma.supervisionPhotoStaging.findFirstOrThrow({ where: { idempotencyKey: key } })).sha256;
+
+    // The confirm response was lost: the phone asks for grants again.
+    const second = await issueSupervisionGrant(supervisor, { projectId, idempotencyKey: key, photos });
+    expect(second.photos[0]).toMatchObject({ clientPhotoId: "again", verified: true });
+    expect(second.photos[0].view.url).toBe("");
+    expect(second.photos[0].pdf.url).toBe("");
+
+    // The first grant's PUT URL can no longer replace the verified bytes.
+    expect((await putUpload(new Request(`http://localhost${oldPut}`, { method: "PUT", body: new Uint8Array(view) }))).status).toBe(409);
+    expect((await confirmSupervisionPhotos(supervisor, { projectId, idempotencyKey: key, clientPhotoIds: ["again"] })).ok).toBe(true);
+    expect((await prisma.supervisionPhotoStaging.findFirstOrThrow({ where: { idempotencyKey: key } })).sha256).toBe(sealedHash);
+  });
+
   it("returns a presigned URL per photo when the driver can presign", async () => {
     const disk = {
       presignPut: async () => ({ url: "https://r2.example/new", key: `${randomUUID()}.jpg` }),

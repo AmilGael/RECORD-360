@@ -115,14 +115,24 @@ export async function issueSupervisionGrant(
   for (const photo of photos) {
     const row = existingById.get(photo.clientPhotoId);
     if (row && row.userId !== user.id) throw new UserError("unauthorized");
-    // Never mint a new PUT URL for an already-verified staging row; doing so
-    // would let a client overwrite verified bytes before seal.
-    if (row?.verifiedAt) throw new UserError("invalidRequest");
   }
 
   const granted: GrantedPhoto[] = [];
   for (const photo of photos) {
     const row = existingById.get(photo.clientPhotoId);
+    // A verified row gets no new PUT URL, so its bytes can't be replaced after
+    // confirm. It is reported as verified so a phone that lost the confirm
+    // response skips the upload instead of failing forever.
+    if (row?.verifiedAt) {
+      await prisma.supervisionPhotoStaging.update({ where: { id: row.id }, data: { expiresAt } });
+      granted.push({
+        clientPhotoId: photo.clientPhotoId,
+        view: { url: "", key: row.key },
+        pdf: { url: "", key: row.pdfKey },
+        verified: true,
+      });
+      continue;
+    }
     const view = await targetFor(disk, user.id, projectId, idempotencyKey, photo.clientPhotoId, row?.key ?? null, "view", photo.size);
     const pdf = await targetFor(disk, user.id, projectId, idempotencyKey, photo.clientPhotoId, row?.pdfKey ?? null, "pdf", photo.pdfSize);
     if (row) {
