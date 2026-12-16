@@ -3,6 +3,7 @@ import { budgetKindForType } from "@/lib/storage/mime";
 import { SIZE_CAP } from "@/lib/registro/upload";
 import { issueUploadGrant } from "@/lib/uploads/grant";
 import { requireFreshSession } from "@/lib/auth/session";
+import { isCrossOriginRequest } from "@/lib/request-origin";
 import { canManageProjectStructure } from "@/lib/authz/projects";
 import { rateLimit } from "@/lib/auth/rate-limit";
 import { getDict } from "@/i18n/server";
@@ -13,6 +14,7 @@ const PRESIGN_WINDOW_MS = 60 * 60 * 1000;
 /** Presign a budget spreadsheet. The general upload route stays closed to these types. */
 export async function POST(req: Request) {
   const { t } = await getDict();
+  if (isCrossOriginRequest(req)) return Response.json({ error: t.serverErrors.unauthorized }, { status: 403 });
   let user;
   try {
     user = await requireFreshSession();

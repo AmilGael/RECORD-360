@@ -53,10 +53,32 @@ function fail(error: unknown): BudgetActionResult<never> {
 async function readStored(key: string): Promise<Buffer> {
   const stream = await storage.get(key);
   const chunks: Buffer[] = [];
+  let total = 0;
   for await (const chunk of stream as Readable) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > FILE_MAX_BYTES + 1) {
+      chunks.push(buf.subarray(0, Math.max(0, FILE_MAX_BYTES + 1 - (total - buf.length))));
+      if ("destroy" in stream && typeof stream.destroy === "function") stream.destroy();
+      break;
+    }
+    chunks.push(buf);
   }
   return Buffer.concat(chunks);
+}
+
+async function isKeyRegistered(key: string): Promise<boolean> {
+  const existing = await prisma.document.findFirst({
+    where: { OR: [{ url: `/api/media/${key}` }, { thumbKey: key }] },
+    select: { id: true },
+  });
+  return existing != null;
+}
+
+async function removeUnregistered(key: string): Promise<void> {
+  if (!(await isKeyRegistered(key))) {
+    await storage.remove(key).catch(() => {});
+  }
 }
 
 async function alreadyImported(projectId: string, sha256: string): Promise<boolean> {
@@ -125,25 +147,43 @@ export async function finalizeBudgetUpload(input: {
   fileType: string;
   exp: number;
   token: string;
-  sha256: string;
+  sha256?: string;
   fileName: string;
 }): Promise<BudgetActionResult<{ documentId: string; alreadyImported: boolean }>> {
   try {
     const user = await requireFreshSession();
     await requireProjectStructureAccess({ id: user.id, companyId: user.companyId, role: user.role }, input.projectId);
-    const sha256 = input.sha256.toLowerCase();
-    if (input.fileType !== "SPREADSHEET" || !GENERATED_KEY_RE.test(input.key) || !/^[0-9a-f]{64}$/.test(sha256)) {
+    const clientSha256 = typeof input.sha256 === "string" && input.sha256.trim() !== ""
+      ? input.sha256.trim().toLowerCase()
+      : null;
+    if (
+      input.fileType !== "SPREADSHEET"
+      || !GENERATED_KEY_RE.test(input.key)
+      || (clientSha256 !== null && !/^[0-9a-f]{64}$/.test(clientSha256))
+    ) {
       throw new UserError("invalidRequest");
     }
     if (!verifyUploadGrant(user.id, input.projectId, input)) throw new UserError("unauthorized");
+    // Reject grant replays before touching storage so a replay can never
+    // delete an object that a previously registered document already references.
+    if (await isKeyRegistered(input.key)) throw new UserError("invalidRequest");
     const contentType = contentTypeForKey(input.key);
-    if (!contentType || !budgetContentType(input.fileName || input.key, contentType)) throw new UserError("budgetFileType");
+    if (!contentType || !budgetContentType(input.fileName || input.key, contentType)) {
+      await removeUnregistered(input.key);
+      throw new UserError("budgetFileType");
+    }
     const bytes = await readStored(input.key);
     const verdict = inspectBudgetBytes(bytes, contentType);
     if (verdict !== "ok") {
-      await storage.remove(input.key).catch(() => {});
+      await removeUnregistered(input.key);
       throw new UserError(verdict === "password" ? "budgetPassword" : verdict === "size" ? "budgetFileTooBig" : "budgetFileType");
     }
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    if (clientSha256 !== null && clientSha256 !== sha256) {
+      await removeUnregistered(input.key);
+      throw new UserError("invalidRequest");
+    }
+    if (await isKeyRegistered(input.key)) throw new UserError("invalidRequest");
     const recorded = await recordDocument({
       projectId: input.projectId,
       userId: user.id,

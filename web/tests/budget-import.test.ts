@@ -1,6 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
+import { storage } from "@/lib/storage";
+import { issueUploadGrant } from "@/lib/uploads/grant";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 import type { Role } from "@prisma/client";
 
@@ -8,7 +10,8 @@ const authMock = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth: authMock }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { importBudget, storeBudgetFile, undoBudgetImport, type BudgetLineInput } from "@/app/actions/budget-import";
+import { POST as presignBudget } from "@/app/api/uploads/budget/presign/route";
+import { finalizeBudgetUpload, importBudget, storeBudgetFile, undoBudgetImport, type BudgetLineInput } from "@/app/actions/budget-import";
 
 let companyId = "";
 let otherCompanyId = "";
@@ -247,5 +250,81 @@ describe("budget import", () => {
 
     asUser(residentId, companyId, "RESIDENT");
     expect(await undoBudgetImport(withSupervision.importId)).toMatchObject({ ok: false, errorKey: "unauthorized" });
+  });
+
+  it("rejects cross-origin budget presign requests with 403", async () => {
+    asUser(adminId, companyId, "ADMIN");
+    const req = new Request("http://test.local/api/uploads/budget/presign", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://evil.example",
+      },
+      body: JSON.stringify({ projectId, contentType: "text/csv", size: 100 }),
+    });
+    const res = await presignBudget(req);
+    expect(res.status).toBe(403);
+  });
+
+  it("computes sha256 server-side in finalizeBudgetUpload, rejects mismatch, and rejects replays without removing the object", async () => {
+    asUser(adminId, companyId, "ADMIN");
+    const body = Buffer.from("Item,Descripcion,Ud,Cant\n1.01,Muro,m2,5\n");
+    const expectedHash = createHash("sha256").update(body).digest("hex");
+
+    // 1) Mismatched client sha256 is rejected and the unregistered object is removed.
+    const badPut = await storage.put({ buffer: body, filename: "mismatch.csv", contentType: "text/csv" });
+    const badGrant = issueUploadGrant(adminId, projectId, badPut.key, "SPREADSHEET");
+    const removeSpy = vi.spyOn(storage, "remove");
+    try {
+      const mismatch = await finalizeBudgetUpload({
+        projectId,
+        key: badPut.key,
+        fileType: badGrant.fileType,
+        exp: badGrant.exp,
+        token: badGrant.token,
+        sha256: "0".repeat(64),
+        fileName: "mismatch.csv",
+      });
+      expect(mismatch).toMatchObject({ ok: false, errorKey: "invalidRequest" });
+      expect(removeSpy).toHaveBeenCalledWith(badPut.key);
+
+      // 2) Valid upload without client sha256 stores the server-computed hash.
+      removeSpy.mockClear();
+      const goodPut = await storage.put({ buffer: body, filename: "direct.csv", contentType: "text/csv" });
+      const goodGrant = issueUploadGrant(adminId, projectId, goodPut.key, "SPREADSHEET");
+      const saved = await finalizeBudgetUpload({
+        projectId,
+        key: goodPut.key,
+        fileType: goodGrant.fileType,
+        exp: goodGrant.exp,
+        token: goodGrant.token,
+        fileName: "direct.csv",
+      });
+      expect(saved.ok).toBe(true);
+      if (!saved.ok) return;
+      const doc = await prisma.document.findUniqueOrThrow({ where: { id: saved.documentId } });
+      expect(doc.sha256).toBe(expectedHash);
+
+      // 3) Replay with same grant (even with a bad sha256 or bad filename) is rejected BEFORE any storage.remove.
+      const replay = await finalizeBudgetUpload({
+        projectId,
+        key: goodPut.key,
+        fileType: goodGrant.fileType,
+        exp: goodGrant.exp,
+        token: goodGrant.token,
+        sha256: "f".repeat(64),
+        fileName: "evil.pdf",
+      });
+      expect(replay).toMatchObject({ ok: false, errorKey: "invalidRequest" });
+      expect(removeSpy).not.toHaveBeenCalled();
+
+      // Object is still readable on disk.
+      const stream = await storage.get(goodPut.key);
+      expect(stream).toBeTruthy();
+      if ("destroy" in stream && typeof stream.destroy === "function") stream.destroy();
+      await storage.remove(goodPut.key).catch(() => {});
+    } finally {
+      removeSpy.mockRestore();
+    }
   });
 });
