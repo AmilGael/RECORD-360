@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, Bell, Folder, LogOut, PanelLeft, Settings, ShieldCheck, Users } from "@/components/icons";
+import { Activity, AlertCircle, Bell, Folder, LogOut, PanelLeft, Settings, ShieldCheck, Users } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { SignOutForm } from "@/components/sign-out-form";
 
 export type AppSidebarProps = {
   isAdmin: boolean;
@@ -14,14 +15,17 @@ export type AppSidebarProps = {
   currentLang: "es" | "en";
   theme: "light" | "dark";
   user?: { name: string; roleLabel: string; roleClass: string };
+  /** Signed-in user id: scopes the unsynced-registros check on sign-out. */
+  userId: string;
   recentSites?: { id: string; name: string }[];
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   labels: {
-    nav: { sites: string; notifications: string; team: string; settings: string; pending: string; accessRequests?: string };
+    nav: { activity: string; sites: string; notifications: string; team: string; settings: string; pending: string; accessRequests?: string };
     navigation: string;
     preferences: string;
     signOut: string;
+    signOutPendingConfirm: string;
     theme: { light: string; dark: string };
     language?: string;
     brandTagline: string;
@@ -46,6 +50,7 @@ export function AppSidebar({
   currentLang,
   theme,
   user,
+  userId,
   recentSites = [],
   collapsed = false,
   onToggleCollapse,
@@ -54,7 +59,11 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const isOn = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  const sitesActive = pathname === "/app" || pathname.startsWith("/app/projects/") || pathname.startsWith("/app/partidas/");
+  const activityActive = pathname === "/app";
+  const sitesActive =
+    pathname === "/app/obras" ||
+    pathname.startsWith("/app/projects/") ||
+    pathname.startsWith("/app/partidas/");
 
   return (
     <aside className="app-sidebar">
@@ -82,10 +91,20 @@ export function AppSidebar({
         <nav className="sidebar-nav" aria-label={labels.navigation}>
           <Link
             href="/app"
+            className={`sidebar-link${activityActive ? " is-on" : ""}`}
+            title={collapsed ? labels.nav.activity : undefined}
+            aria-label={collapsed ? labels.nav.activity : undefined}
+            aria-current={activityActive ? "page" : undefined}
+          >
+            <Activity size={16} />
+            <span className="rail-hide-collapsed">{labels.nav.activity}</span>
+          </Link>
+          <Link
+            href="/app/obras"
             className={`sidebar-link${sitesActive ? " is-on" : ""}`}
             title={collapsed ? labels.nav.sites : undefined}
             aria-label={collapsed ? labels.nav.sites : undefined}
-            aria-current={pathname === "/app" ? "page" : undefined}
+            aria-current={pathname === "/app/obras" ? "page" : undefined}
           >
             <Folder size={16} />
             <span className="rail-hide-collapsed">{labels.nav.sites}</span>
@@ -184,7 +203,7 @@ export function AppSidebar({
           <ThemeSwitcher initialTheme={theme} labels={labels.theme} />
           <LanguageSwitcher current={currentLang} label={labels.language} />
         </div>
-        <form action={onSignOut}>
+        <SignOutForm action={onSignOut} userId={userId} pendingConfirm={labels.signOutPendingConfirm}>
           <button
             type="submit"
             className="sidebar-signout"
@@ -194,7 +213,7 @@ export function AppSidebar({
             <LogOut size={15} />
             <span className="rail-hide-collapsed">{labels.signOut}</span>
           </button>
-        </form>
+        </SignOutForm>
       </div>
     </aside>
   );

@@ -55,7 +55,7 @@ async function volver(page: Page, t: T) {
 
 /** Dashboard → obra → bloque → partida in the workspace → its Cuaderno. Returns the ids from the URLs. */
 async function walkToPartida(page: Page, t: T, bloque: string, partida: string) {
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await settle(page);
   await clickLink(page, startsWith(OBRA));
   await expect(page).toHaveURL(/\/app\/projects\/[^/?]+/);
@@ -122,7 +122,7 @@ for (const lang of langs) {
   test(`Planos → Analítica → Volver lands on Planos (${lang})`, async ({ page }) => {
     await prepare(page, lang);
     await loginAs(page, "resident");
-    await page.goto("/app");
+    await page.goto("/app/obras");
     await settle(page);
     await clickLink(page, startsWith(OBRA));
     await clickLink(page, t.project.tabPlanos);

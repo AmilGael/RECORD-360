@@ -187,6 +187,7 @@ export function MemberProfileForm({
   memberName,
   email,
   isAdmin = false,
+  canEditSignature = true,
   phone,
   photoUrl,
   signatureUrl,
@@ -196,6 +197,8 @@ export function MemberProfileForm({
   memberName?: string;
   email?: string;
   isAdmin?: boolean;
+  /** False on another admin's row: only each admin replaces their own firma. */
+  canEditSignature?: boolean;
   phone: string | null;
   photoUrl: string | null;
   signatureUrl: string | null;
@@ -375,19 +378,21 @@ export function MemberProfileForm({
             formErrorId={showError ? errorId : undefined}
           />
 
-          <FilePreviewField
-            name="signature"
-            accept="image/png"
-            hint={t.signatureHint}
-            label={t.signature}
-            kind="signature"
-            currentUrl={signatureUrl}
-            currentLabel={t.currentSignature}
-            previewLabel={t.newSignaturePreview}
-            t={t}
-            onValidate={setSignatureError}
-            formErrorId={showError ? errorId : undefined}
-          />
+          {canEditSignature && (
+            <FilePreviewField
+              name="signature"
+              accept="image/png"
+              hint={t.signatureHint}
+              label={t.signature}
+              kind="signature"
+              currentUrl={signatureUrl}
+              currentLabel={t.currentSignature}
+              previewLabel={t.newSignaturePreview}
+              t={t}
+              onValidate={setSignatureError}
+              formErrorId={showError ? errorId : undefined}
+            />
+          )}
 
           {showError && state && !state.ok && (
             <p id={errorId} role="alert" className="form-error m-0">

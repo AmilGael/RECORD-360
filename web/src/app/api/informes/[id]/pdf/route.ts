@@ -6,6 +6,7 @@ import { buildReportPdf } from "@/lib/report/pdf";
 import { missingSealResponse, sanitizeFilename } from "@/lib/report/params";
 import { storage } from "@/lib/storage";
 import { requireFreshSession } from "@/lib/auth/session";
+import { pdfRateLimitResponse } from "@/lib/report/rate-limit";
 import { getDict } from "@/i18n/server";
 import { archetypeName } from "@/lib/informes/archetypes";
 import { zonedDate } from "@/lib/time/zone";
@@ -27,6 +28,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const { id } = await ctx.params;
   try {
     const user = await requireFreshSession();
+    const limited = await pdfRateLimitResponse(user.id);
+    if (limited) return limited;
     const sessionUser = { id: user.id, companyId: user.companyId, role: user.role };
 
     // status READY: a PENDING (still generating) or FAILED informe has no

@@ -22,7 +22,7 @@ for (const lang of langs) {
       await setTheme(page, theme);
       await loginAs(page, "admin");
 
-      await page.goto("/app");
+      await page.goto("/app/obras");
       await page.waitForLoadState("networkidle");
       const obra = page.getByRole("link", { name: startsWith(OBRA) }).first();
       const href = await obra.getAttribute("href");
@@ -59,7 +59,7 @@ test("R-16 the updated line counts minutes while the page stays open", async ({ 
   await page.clock.install();
   await setLang(page, "es");
   await loginAs(page, "admin");
-  await page.goto("/app");
+  await page.goto("/app/obras");
   const href = await page.getByRole("link", { name: startsWith(OBRA) }).first().getAttribute("href");
   if (!href) throw new Error("obra has no href");
 

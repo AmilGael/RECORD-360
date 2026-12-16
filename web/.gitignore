@@ -31,7 +31,7 @@
 *.pem
 
 # record360 local uploads
-/.uploads/
+/.uploads
 
 # ad-hoc upload-test fixtures (not part of the app)
 /test.pdf

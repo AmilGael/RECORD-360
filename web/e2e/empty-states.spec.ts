@@ -21,7 +21,7 @@ function obraCard(page: Page, name: string) {
 // Each variant owns one obra (named for its project, language and theme), so
 // no two parallel workers ever create the same one, and a rerun reuses it.
 async function openEmptyObra(page: Page, name: string, panelTitle: string, createLabel: string): Promise<string> {
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await page.waitForLoadState("networkidle");
   const card = obraCard(page, name);
   if ((await card.count()) === 0) {

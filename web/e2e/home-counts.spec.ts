@@ -58,7 +58,7 @@ for (const lang of ["es", "en"] as const) {
         await page.getByLabel(t.login.password, { exact: true }).fill(password);
         await page.getByRole("button", { name: t.login.submit }).click();
         await page.waitForURL((url) => url.pathname.startsWith("/app"));
-        await page.goto("/app");
+        await page.goto("/app/obras");
         await page.waitForLoadState("networkidle");
 
         // The page head counts the obras once; no archived obras, so no archived part.
@@ -79,7 +79,7 @@ for (const lang of ["es", "en"] as const) {
         // The table view is still one click away.
         // It is the Tabla segment of the Vista switch, beside Tarjetas.
         await page.getByRole("navigation", { name: t.ui.viewSwitch, exact: true }).getByRole("link", { name: t.ui.tableView, exact: true }).click();
-        await expect(page).toHaveURL(/\/app\?view=activas/);
+        await expect(page).toHaveURL(/\/app\/obras\?view=activas/);
         await expect(page.getByRole("heading", { level: 1, name: D.tableTitleActive })).toBeVisible();
       } finally {
         await prisma.registro.deleteMany({ where: { partida: { projectId: { in: ids } } } });
