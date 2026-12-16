@@ -6,6 +6,16 @@ import { randomUUID } from "node:crypto";
 import type { Storage } from "./types";
 import { extensionForType } from "./mime";
 
+const MINTED_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+$/i;
+const PRESIGN_PUT_TTL_SECONDS = 5 * 60;
+
+function validateMintedKey(key: string, ext: string): string {
+  if (!MINTED_KEY_RE.test(key) || !key.toLowerCase().endsWith(ext)) {
+    throw new Error("Refusing to write an unexpected storage key");
+  }
+  return key;
+}
+
 export interface S3Config {
   endpoint: string;
   bucket: string;
@@ -79,7 +89,7 @@ export class S3Storage implements Storage {
     const url = await getSignedUrl(
       this.client,
       new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: opts.contentType, ContentLength: opts.size }),
-      { expiresIn: 5 * 60, signableHeaders: new Set(["content-type", "content-length"]) },
+      { expiresIn: PRESIGN_PUT_TTL_SECONDS, signableHeaders: new Set(["content-type", "content-length"]) },
     );
     return { url, key };
   }
@@ -87,7 +97,7 @@ export class S3Storage implements Storage {
   async presignPutAt(key: string, opts: { contentType: string; size: number }) {
     const ext = extensionForType(opts.contentType);
     if (!ext) throw new Error(`Unsupported file type: ${opts.contentType}`);
-    const safe = key.split("/").pop() ?? key;
+    const safe = validateMintedKey(key, ext);
     const url = await getSignedUrl(
       this.client,
       new PutObjectCommand({
@@ -96,7 +106,7 @@ export class S3Storage implements Storage {
         ContentType: opts.contentType,
         ContentLength: opts.size,
       }),
-      { expiresIn: 15 * 60, signableHeaders: new Set(["content-type", "content-length"]) },
+      { expiresIn: PRESIGN_PUT_TTL_SECONDS, signableHeaders: new Set(["content-type", "content-length"]) },
     );
     return { url, key: safe };
   }
@@ -104,7 +114,7 @@ export class S3Storage implements Storage {
   async putAt(key: string, file: { buffer: Buffer; contentType: string }) {
     const ext = extensionForType(file.contentType);
     if (!ext) throw new Error(`Unsupported file type: ${file.contentType}`);
-    const safe = key.split("/").pop() ?? key;
+    const safe = validateMintedKey(key, ext);
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.bucket,
