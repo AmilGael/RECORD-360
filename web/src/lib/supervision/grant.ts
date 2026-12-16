@@ -73,6 +73,12 @@ export async function issueSupervisionGrant(
   }
 
   await loadCreatableProject(user, projectId);
+  const alreadySealed = await prisma.supervision.findUnique({
+    where: { projectId_idempotencyKey: { projectId, idempotencyKey } },
+    select: { id: true },
+  });
+  if (alreadySealed) return { photos: [] };
+
   const author = await authorSignature(user.id);
   if (!author.signatureKey) throw new UserError("supervisionSignatureMissing");
 
@@ -106,10 +112,27 @@ export async function issueSupervisionGrant(
   if (recent + freshCount > MAX_STAGED_PHOTOS_PER_DAY) throw new UserError("supervisionTooManyStaged");
 
   const expiresAt = new Date(now.getTime() + STAGING_TTL_MS);
-  const granted: GrantedPhoto[] = [];
   for (const photo of photos) {
     const row = existingById.get(photo.clientPhotoId);
     if (row && row.userId !== user.id) throw new UserError("unauthorized");
+  }
+
+  const granted: GrantedPhoto[] = [];
+  for (const photo of photos) {
+    const row = existingById.get(photo.clientPhotoId);
+    // A verified row gets no new PUT URL, so its bytes can't be replaced after
+    // confirm. It is reported as verified so a phone that lost the confirm
+    // response skips the upload instead of failing forever.
+    if (row?.verifiedAt) {
+      await prisma.supervisionPhotoStaging.update({ where: { id: row.id }, data: { expiresAt } });
+      granted.push({
+        clientPhotoId: photo.clientPhotoId,
+        view: { url: "", key: row.key },
+        pdf: { url: "", key: row.pdfKey },
+        verified: true,
+      });
+      continue;
+    }
     const view = await targetFor(disk, user.id, projectId, idempotencyKey, photo.clientPhotoId, row?.key ?? null, "view", photo.size);
     const pdf = await targetFor(disk, user.id, projectId, idempotencyKey, photo.clientPhotoId, row?.pdfKey ?? null, "pdf", photo.pdfSize);
     if (row) {
@@ -134,7 +157,7 @@ export async function issueSupervisionGrant(
       clientPhotoId: photo.clientPhotoId,
       view: { url: view.url, key: view.key },
       pdf: { url: pdf.url, key: pdf.key },
-      verified: Boolean(row?.verifiedAt),
+      verified: false,
     });
   }
   return { photos: granted };

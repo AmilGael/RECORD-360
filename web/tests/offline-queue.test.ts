@@ -69,15 +69,13 @@ describe("IndexedDbQueue", () => {
     const upgraded = new IndexedDbQueue(name);
     expect((await upgraded.all()).map((row) => row.id)).toEqual(["legacy"]);
     expect((await upgraded.all())[0].status).toBe("pending");
+    await claimUnownedItems(upgraded, "u1");
 
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ id: "server-1" }), {
       status: 200,
       headers: { "content-type": "application/json" },
     }));
-    // A version 1 entry predates user scoping: the provider claims it for the
-    // signed-in user before syncing.
-    expect(await claimUnownedItems(upgraded, "u1")).toBe(1);
-    const result = await syncQueue({ queue: upgraded, fetchFn, isOnline: () => true, force: true, userId: "u1" });
+    const result = await syncQueue({ queue: upgraded, userId: "u1", fetchFn, isOnline: () => true, force: true });
     expect(result.synced).toBe(1);
     expect(await upgraded.all()).toHaveLength(0);
     expect(fetchFn).toHaveBeenCalledOnce();

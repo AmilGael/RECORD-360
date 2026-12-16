@@ -2,11 +2,17 @@
 
 import { useRef, type FormEvent, type ReactNode } from "react";
 import { IndexedDbQueue, unsyncedCountForUser } from "@/lib/offline/queue";
+import { SupervisionDraftStore, unsyncedSupervisionCountForUser } from "@/lib/offline/supervision-queue";
 
 // One connection per page, like the composer and pending list.
 let queue: IndexedDbQueue | null = null;
 function getQueue() {
   return (queue ??= new IndexedDbQueue());
+}
+
+let supervisions: SupervisionDraftStore | null = null;
+function getSupervisions() {
+  return (supervisions ??= new SupervisionDraftStore());
 }
 
 /**
@@ -43,7 +49,11 @@ export function SignOutForm({
     try {
       let count = 0;
       try {
-        count = await unsyncedCountForUser(getQueue(), userId);
+        const [registros, drafts] = await Promise.all([
+          unsyncedCountForUser(getQueue(), userId),
+          unsyncedSupervisionCountForUser(getSupervisions(), userId),
+        ]);
+        count = registros + drafts;
       } catch {
         count = 0; // no IndexedDB (private mode): nothing can be queued
       }

@@ -4,7 +4,6 @@ import type { Role, SupervisionPriority } from "@prisma/client";
 export type SealPhoto = { sha256: string; pdfSha256: string };
 
 export type SealObservation = {
-  segmentId: string | null;
   segmentName: string | null;
   priority: SupervisionPriority;
   description: string;
@@ -48,7 +47,6 @@ export function canonicalSupervision(input: SealInput): string {
     clientCapturedAt: input.clientCapturedAt,
     serverCreatedAt: input.serverCreatedAt,
     observations: input.observations.map((observation) => ({
-      segmentId: observation.segmentId,
       segmentName: observation.segmentName,
       priority: observation.priority,
       description: observation.description,

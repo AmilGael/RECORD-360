@@ -5,14 +5,14 @@ import type { SupervisionDraft } from "./supervision-types";
 const STORE = SUPERVISION_STORE;
 
 export class SupervisionDraftStore {
-  private dbPromise: Promise<IDBPDatabase>;
+  private readonly dbName: string;
 
   constructor(dbName = "raphl-offline") {
-    this.dbPromise = openOfflineDb(dbName);
+    this.dbName = dbName;
   }
 
-  private async db() {
-    return this.dbPromise;
+  private db(): Promise<IDBPDatabase> {
+    return openOfflineDb(this.dbName);
   }
 
   async put(draft: SupervisionDraft) {
@@ -34,4 +34,16 @@ export class SupervisionDraftStore {
   async remove(id: string) {
     await (await this.db()).delete(STORE, id);
   }
+}
+
+/**
+ * Number of `userId`'s saved supervisions still waiting to sync on this device.
+ * Excludes in-progress `"draft"` records that have not been saved.
+ */
+export async function unsyncedSupervisionCountForUser(
+  store: Pick<SupervisionDraftStore, "all">,
+  userId: string,
+): Promise<number> {
+  if (!userId) return 0;
+  return (await store.all()).filter((draft) => draft.userId === userId && draft.status !== "draft").length;
 }

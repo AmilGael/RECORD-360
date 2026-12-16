@@ -157,7 +157,6 @@ describe("supervision seal", () => {
       serverCreatedAt: "2026-12-14T13:00:01.000Z",
       signatureSha256: "ab".repeat(32),
       observations: [{
-        segmentId: "s",
         segmentName: "Sala",
         priority: "CRITICAL",
         description: "Fisura",
@@ -175,7 +174,6 @@ describe("supervision seal", () => {
       { ...input, clientCapturedAt: "2026-12-14T13:00:02.000Z" },
       { ...input, serverCreatedAt: "2026-12-14T13:00:03.000Z" },
       { ...input, signatureSha256: "cd".repeat(32) },
-      { ...input, observations: [{ ...input.observations[0], segmentId: null }] },
       { ...input, observations: [{ ...input.observations[0], segmentName: "Cocina" }] },
       { ...input, observations: [{ ...input.observations[0], priority: "LOW" }] },
       { ...input, observations: [{ ...input.observations[0], description: "Otra" }] },
@@ -372,9 +370,11 @@ describe("supervision sync", () => {
       clientCapturedAt: new Date().toISOString(),
       observations: observationsFor(1, 1),
     })).rejects.toThrow("forced failure");
-    expect(puts.length).toBe(1);
-    expect(removed).toContain(puts[0]);
-    expect(await storage.stat?.(puts[0])).toBeNull();
+    expect(puts.length).toBe(3);
+    for (const putKey of puts) {
+      expect(removed).toContain(putKey);
+      expect(await storage.stat?.(putKey)).toBeNull();
+    }
     expect(await prisma.supervision.count({ where: { idempotencyKey: key } })).toBe(0);
     vi.restoreAllMocks();
   });
@@ -513,6 +513,31 @@ describe("supervision uploads", () => {
     await mkdir("e2e/artifacts", { recursive: true });
     await writeFile("e2e/artifacts/q12-timing.json", JSON.stringify({ confirmMs }));
     expect(confirmMs).toBeLessThan(15_000);
+  });
+
+  it("keeps a verified photo verified when the phone asks again, and refuses a new PUT", async () => {
+    const key = randomUUID();
+    const view = jpeg(16, 16);
+    const pdf = jpeg(16, 16);
+    const supervisor = actor(ids.supervisor, companyId, "SUPERVISOR");
+    const photos = [{ clientPhotoId: "again", size: view.length, pdfSize: pdf.length }];
+    const first = await issueSupervisionGrant(supervisor, { projectId, idempotencyKey: key, photos });
+    const oldPut = first.photos[0].view.url;
+    expect((await putUpload(new Request(`http://localhost${oldPut}`, { method: "PUT", body: new Uint8Array(view) }))).status).toBe(204);
+    expect((await putUpload(new Request(`http://localhost${first.photos[0].pdf.url}`, { method: "PUT", body: new Uint8Array(pdf) }))).status).toBe(204);
+    expect((await confirmSupervisionPhotos(supervisor, { projectId, idempotencyKey: key, clientPhotoIds: ["again"] })).ok).toBe(true);
+    const sealedHash = (await prisma.supervisionPhotoStaging.findFirstOrThrow({ where: { idempotencyKey: key } })).sha256;
+
+    // The confirm response was lost: the phone asks for grants again.
+    const second = await issueSupervisionGrant(supervisor, { projectId, idempotencyKey: key, photos });
+    expect(second.photos[0]).toMatchObject({ clientPhotoId: "again", verified: true });
+    expect(second.photos[0].view.url).toBe("");
+    expect(second.photos[0].pdf.url).toBe("");
+
+    // The first grant's PUT URL can no longer replace the verified bytes.
+    expect((await putUpload(new Request(`http://localhost${oldPut}`, { method: "PUT", body: new Uint8Array(view) }))).status).toBe(409);
+    expect((await confirmSupervisionPhotos(supervisor, { projectId, idempotencyKey: key, clientPhotoIds: ["again"] })).ok).toBe(true);
+    expect((await prisma.supervisionPhotoStaging.findFirstOrThrow({ where: { idempotencyKey: key } })).sha256).toBe(sealedHash);
   });
 
   it("returns a presigned URL per photo when the driver can presign", async () => {
@@ -680,28 +705,8 @@ describe("supervision reads, replies, notifications and pdf", () => {
 
   it("builds a 200-observation 300-photo PDF and syncs that supervision", async () => {
     const key = randomUUID();
-    const view = jpeg(8, 8);
-    const pdf = jpeg(8, 8);
-    const facts = inspectViewPhoto(view);
-    const pdfFacts = inspectPdfSibling(pdf, facts);
-    const photoIds = Array.from({ length: 300 }, (_, i) => `big-${i}`);
-    await prisma.supervisionPhotoStaging.createMany({
-      data: photoIds.map((clientPhotoId) => ({
-        projectId,
-        userId: ids.admin,
-        idempotencyKey: key,
-        clientPhotoId,
-        key: `${randomUUID()}.jpg`,
-        pdfKey: `${randomUUID()}.jpg`,
-        sha256: facts.sha256,
-        pdfSha256: pdfFacts.sha256,
-        bytes: facts.bytes,
-        width: facts.width,
-        height: facts.height,
-        verifiedAt: new Date(),
-        expiresAt: new Date(Date.now() + 86_400_000),
-      })),
-    });
+    const stagedRows = await stageVerified(ids.admin, key, 300);
+    const photoIds = stagedRows.map((row) => row.clientPhotoId);
     const observations: SyncObservationInput[] = [];
     let cursor = 0;
     for (let i = 0; i < 200; i++) {

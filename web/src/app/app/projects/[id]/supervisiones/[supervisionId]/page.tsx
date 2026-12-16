@@ -68,6 +68,7 @@ export default async function SupervisionDetailPage({
           enlarge: S.enlarge,
           closePhoto: S.closePhoto,
           download: S.download,
+          downloadError: t.serverErrors.generic,
           pdfHref: `/api/supervisiones/${supervision.id}/pdf`,
         }}
       />

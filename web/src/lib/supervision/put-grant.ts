@@ -1,3 +1,4 @@
+import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { PUT_TOKEN_TTL_MS } from "./limits";
 

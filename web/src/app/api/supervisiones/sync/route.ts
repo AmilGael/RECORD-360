@@ -1,5 +1,6 @@
 import type { SupervisionPriority } from "@prisma/client";
 import { requireFreshSession } from "@/lib/auth/session";
+import { isCrossOriginRequest } from "@/lib/request-origin";
 import { getDict } from "@/i18n/server";
 import { sweepExpiredStaging } from "@/lib/supervision/cleanup";
 import { supervisionError } from "@/lib/supervision/http";
@@ -7,6 +8,9 @@ import { syncSupervision, type SyncObservationInput } from "@/lib/supervision/sy
 
 export async function POST(req: Request) {
   const { t } = await getDict();
+  if (isCrossOriginRequest(req)) {
+    return Response.json({ error: t.serverErrors.unauthorized, errorCode: "forbidden" }, { status: 403 });
+  }
   let user;
   try {
     user = await requireFreshSession();

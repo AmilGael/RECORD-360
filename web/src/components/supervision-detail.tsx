@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { DownloadLink } from "@/components/download-link";
 
 type Photo = { id: string; url: string };
 type Observation = { id: string; title: string; description: string; photos: Photo[] };
@@ -28,6 +29,7 @@ export function SupervisionDetail({
     enlarge: string;
     closePhoto: string;
     download: string;
+    downloadError: string;
     pdfHref: string;
   };
 }) {
@@ -72,7 +74,9 @@ export function SupervisionDetail({
   return (
     <div className="supervision-detail">
       <p className="m-0">
-        <a className="btn btn-ink" href={labels.pdfHref}>{labels.download}</a>
+        <DownloadLink href={labels.pdfHref} errorMessage={labels.downloadError} className="btn btn-ink">
+          {labels.download}
+        </DownloadLink>
       </p>
       <ol className="supervision-observations">
         {observations.map((observation) => (

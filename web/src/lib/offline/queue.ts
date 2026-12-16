@@ -5,7 +5,7 @@ import { belongsToUser, type OfflineQueue, type QueuedRegistro } from "./types";
 const STORE = REGISTRO_STORE;
 
 export class IndexedDbQueue implements OfflineQueue {
-  private dbPromise: Promise<IDBPDatabase>;
+  private readonly dbName: string;
 
   constructor(dbName = "raphl-offline") {
     // "raphl-offline" and the "raphl:" event names are stable internal identifiers
@@ -13,11 +13,11 @@ export class IndexedDbQueue implements OfflineQueue {
     // keep the old prefix after the Raphl→Raphel brand rename — renaming them would
     // orphan queued offline entries on user devices. Version 2 adds a second store;
     // the upgrade keeps this one.
-    this.dbPromise = openOfflineDb(dbName);
+    this.dbName = dbName;
   }
 
-  private db() {
-    return this.dbPromise;
+  private db(): Promise<IDBPDatabase> {
+    return openOfflineDb(this.dbName);
   }
 
   async enqueue(item: QueuedRegistro) {

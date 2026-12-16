@@ -29,4 +29,6 @@ export type SupervisionDraft = {
   errorCode?: string;
   attempts: number;
   nextAttemptAt?: number;
+  /** Client photo IDs already confirmed on the server during a previous partial upload. */
+  verifiedPhotoIds?: string[];
 };

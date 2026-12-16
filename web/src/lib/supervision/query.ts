@@ -69,7 +69,6 @@ export async function loadSealInput(supervisionId: string): Promise<{ input: Sea
       serverCreatedAt: row.serverCreatedAt.toISOString(),
       signatureSha256: row.signatureSha256,
       observations: row.observations.map((observation) => ({
-        segmentId: observation.segmentId,
         segmentName: observation.segmentName,
         priority: observation.priority,
         description: observation.description,

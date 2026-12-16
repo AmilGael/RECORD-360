@@ -5,6 +5,7 @@ import { getDict } from "@/i18n/server";
 import { roleLabel } from "@/lib/format/role";
 import { formatTimestamp } from "@/lib/format/datetime";
 import { sanitizeFilename } from "@/lib/report/params";
+import { pdfRateLimitResponse } from "@/lib/report/rate-limit";
 import { storage } from "@/lib/storage";
 import { readObject } from "@/lib/supervision/images";
 import { buildSupervisionPdf } from "@/lib/supervision/pdf";
@@ -22,6 +23,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const { id } = await ctx.params;
   try {
     const user = await requireFreshSession();
+    const limited = await pdfRateLimitResponse(user.id);
+    if (limited) return limited;
     const sessionUser = { id: user.id, companyId: user.companyId, role: user.role };
     const supervision = await prisma.supervision.findFirst({
       where: { id, project: projectAccessWhere(sessionUser) },
@@ -107,6 +110,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     if (message === "Unauthorized") return new Response(null, { status: 401 });
     if (message === "Forbidden") return new Response(null, { status: 403 });
     console.error("[supervision pdf]", error);
-    return new Response(null, { status: 404 });
+    const { t } = await getDict();
+    return new Response(t.serverErrors.generic, { status: 500 });
   }
 }
