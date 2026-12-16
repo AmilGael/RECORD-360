@@ -27,6 +27,9 @@ export function openOfflineDb(name = OFFLINE_DB_NAME): Promise<IDBPDatabase> {
     },
   });
   open.set(name, promise);
+  promise.catch(() => {
+    if (open.get(name) === promise) open.delete(name);
+  });
   return promise;
 }
 

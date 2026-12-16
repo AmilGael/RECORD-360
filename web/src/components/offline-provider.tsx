@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, RotateCw } from "@/components/icons";
 import { IndexedDbQueue, claimUnownedItems } from "@/lib/offline/queue";
 import { SupervisionDraftStore } from "@/lib/offline/supervision-queue";
-import { syncSupervisionQueue } from "@/lib/offline/supervision-sync";
+import { canRetrySupervisionDraft, supervisionNeedsAttention, syncSupervisionQueue } from "@/lib/offline/supervision-sync";
 import { shouldRefreshAfterSync, syncNeedsAttention, syncQueue } from "@/lib/offline/sync";
 import { belongsToUser } from "@/lib/offline/types";
 import { SYNC_PROGRESS_EVENT, announceSyncAccepted, announceSyncProgress, listenForOtherTabs } from "@/lib/offline/sync-events";
@@ -30,9 +30,9 @@ export function OfflineProvider({ userId, t }: { userId: string; t: SyncCopy }) 
       const drafts = (await supervisions.all()).filter((draft) => draft.userId === userId && draft.status !== "draft");
       if (active) setState({
         count: items.length + drafts.length,
-        canSync: navigator.onLine && (items.some((item) => item.status !== "error") || drafts.some((draft) => draft.status !== "error")),
+        canSync: navigator.onLine && (items.some((item) => item.status !== "error") || drafts.some(canRetrySupervisionDraft)),
         syncing: navigator.onLine && (items.some((item) => item.status === "syncing") || drafts.some((draft) => draft.status === "syncing")),
-        attention: items.some(syncNeedsAttention) || drafts.some((draft) => draft.status === "error" || draft.attempts >= 3),
+        attention: items.some(syncNeedsAttention) || drafts.some(supervisionNeedsAttention),
       });
       return { items, drafts };
     }
@@ -54,7 +54,7 @@ export function OfflineProvider({ userId, t }: { userId: string; t: SyncCopy }) 
       inFlight++;
       try {
         const result = await syncQueue({ queue, userId, onChange: announceSyncProgress, onAccepted: announceSyncAccepted, ...options });
-        const supervisionSynced = await syncSupervisionQueue({ store: supervisions, userId });
+        const supervisionSynced = await syncSupervisionQueue({ store: supervisions, userId, onChange: announceSyncProgress, ...options });
         if (active && inFlight === 1 && (shouldRefreshAfterSync(result) || supervisionSynced > 0)) refreshAccepted();
       } finally {
         inFlight--;

@@ -12,6 +12,16 @@ type GrantPhoto = {
 
 const RETRYABLE = new Set(["session_expired", "generic", "not_ready"]);
 
+export type SupervisionStoreLike = Pick<SupervisionDraftStore, "all" | "put" | "remove">;
+
+export function supervisionNeedsAttention(draft: SupervisionDraft): boolean {
+  return draft.status === "blocked" || draft.status === "error" || draft.attempts >= 3;
+}
+
+export function canRetrySupervisionDraft(draft: SupervisionDraft): boolean {
+  return draft.status !== "error" || draft.errorCode === "signature_missing";
+}
+
 function chunks<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
@@ -28,53 +38,62 @@ async function readJson(response: Response): Promise<{ errorCode?: string; id?: 
  * each batch of 20. Sync sends no file bytes.
  */
 export async function syncSupervisionDraft(
-  store: SupervisionDraftStore,
+  store: SupervisionStoreLike,
   draft: SupervisionDraft,
   fetchFn: typeof fetch = fetch,
 ): Promise<boolean> {
   const photos = draft.observations.flatMap((observation) => observation.photos);
   const byId = new Map(photos.map((photo) => [photo.clientPhotoId, photo]));
+  const verifiedSet = new Set(draft.verifiedPhotoIds ?? []);
+  let current = draft;
   try {
-    const grantRes = await fetchFn("/api/supervisiones/uploads", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        projectId: draft.projectId,
-        idempotencyKey: draft.id,
-        photos: photos.map((photo) => ({
-          clientPhotoId: photo.clientPhotoId,
-          size: photo.view.size,
-          pdfSize: photo.pdf.size,
-        })),
-      }),
-    });
-    if (!grantRes.ok) {
-      await fail(store, draft, (await readJson(grantRes)).errorCode, grantRes.status);
-      return false;
-    }
-    const grant = (await grantRes.json()) as { photos: GrantPhoto[] };
-
-    for (const batch of chunks(grant.photos, MAX_CONFIRM_BATCH)) {
-      const uploads: Array<{ url: string; body: Blob }> = [];
-      for (const item of batch) {
-        if (item.verified) continue;
-        const photo: DraftPhoto | undefined = byId.get(item.clientPhotoId);
-        if (!photo) throw new Error("missing photo");
-        uploads.push({ url: item.view.url, body: photo.view }, { url: item.pdf.url, body: photo.pdf });
-      }
-      await mapPool(uploads, 4, (item) => putPhoto(item.url, item.body, fetchFn));
-      const confirmRes = await fetchFn("/api/supervisiones/uploads/confirm", {
+    const unverifiedPhotos = photos.filter((photo) => !verifiedSet.has(photo.clientPhotoId));
+    if (unverifiedPhotos.length > 0) {
+      const grantRes = await fetchFn("/api/supervisiones/uploads", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          projectId: draft.projectId,
-          idempotencyKey: draft.id,
-          clientPhotoIds: batch.map((item) => item.clientPhotoId),
+          projectId: current.projectId,
+          idempotencyKey: current.id,
+          photos: unverifiedPhotos.map((photo) => ({
+            clientPhotoId: photo.clientPhotoId,
+            size: photo.view.size,
+            pdfSize: photo.pdf.size,
+          })),
         }),
       });
-      if (!confirmRes.ok) {
-        await fail(store, draft, (await readJson(confirmRes)).errorCode, confirmRes.status);
+      if (!grantRes.ok) {
+        await fail(store, current, (await readJson(grantRes)).errorCode, grantRes.status);
         return false;
+      }
+      const grant = (await grantRes.json()) as { photos: GrantPhoto[] };
+
+      for (const batch of chunks(grant.photos, MAX_CONFIRM_BATCH)) {
+        const uploads: Array<{ url: string; body: Blob }> = [];
+        for (const item of batch) {
+          if (item.verified) continue;
+          const photo: DraftPhoto | undefined = byId.get(item.clientPhotoId);
+          if (!photo) throw new Error("missing photo");
+          uploads.push({ url: item.view.url, body: photo.view }, { url: item.pdf.url, body: photo.pdf });
+        }
+        await mapPool(uploads, 4, (item) => putPhoto(item.url, item.body, fetchFn));
+        const batchIds = batch.map((item) => item.clientPhotoId);
+        const confirmRes = await fetchFn("/api/supervisiones/uploads/confirm", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            projectId: current.projectId,
+            idempotencyKey: current.id,
+            clientPhotoIds: batchIds,
+          }),
+        });
+        if (!confirmRes.ok) {
+          await fail(store, current, (await readJson(confirmRes)).errorCode, confirmRes.status);
+          return false;
+        }
+        for (const id of batchIds) verifiedSet.add(id);
+        current = { ...current, verifiedPhotoIds: [...verifiedSet] };
+        await store.put(current);
       }
     }
 
@@ -82,11 +101,11 @@ export async function syncSupervisionDraft(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        projectId: draft.projectId,
-        idempotencyKey: draft.id,
-        startedAt: draft.startedAt,
-        clientCapturedAt: draft.clientCapturedAt ?? new Date().toISOString(),
-        observations: draft.observations.map((observation) => ({
+        projectId: current.projectId,
+        idempotencyKey: current.id,
+        startedAt: current.startedAt,
+        clientCapturedAt: current.clientCapturedAt ?? new Date().toISOString(),
+        observations: current.observations.map((observation) => ({
           segmentId: observation.segmentId,
           priority: observation.priority,
           description: observation.description,
@@ -95,20 +114,28 @@ export async function syncSupervisionDraft(
       }),
     });
     if (!syncRes.ok) {
-      await fail(store, draft, (await readJson(syncRes)).errorCode, syncRes.status);
+      const body = await readJson(syncRes);
+      if (Array.isArray(body.missing) && body.missing.length > 0) {
+        const missingSet = new Set(body.missing);
+        current = {
+          ...current,
+          verifiedPhotoIds: (current.verifiedPhotoIds ?? []).filter((id) => !missingSet.has(id)),
+        };
+      }
+      await fail(store, current, body.errorCode, syncRes.status);
       return false;
     }
     const receipt = await readJson(syncRes);
     if (typeof receipt.id !== "string" || !receipt.id) throw new Error("missing receipt");
-    await store.remove(draft.id);
+    await store.remove(current.id);
     return true;
   } catch {
-    await fail(store, draft, "generic", 0);
+    await fail(store, current, "generic", 0);
     return false;
   }
 }
 
-async function fail(store: SupervisionDraftStore, draft: SupervisionDraft, errorCode: string | undefined, status: number) {
+async function fail(store: SupervisionStoreLike, draft: SupervisionDraft, errorCode: string | undefined, status: number) {
   const code = errorCode || "generic";
   if (status === 401 || code === "session_expired") {
     await store.put({ ...draft, status: "blocked", errorCode: "session_expired" });
@@ -133,32 +160,67 @@ async function fail(store: SupervisionDraftStore, draft: SupervisionDraft, error
 }
 
 let running: Promise<number> | undefined;
+let rerunRequested = false;
+let rerunForce = false;
+let rerunBlocked = false;
 
-export async function syncSupervisionQueue(deps: {
-  store: SupervisionDraftStore;
+export interface SyncSupervisionDeps {
+  store: SupervisionStoreLike;
   userId: string;
   fetchFn?: typeof fetch;
   isOnline?: () => boolean;
-}): Promise<number> {
-  if (running) return running;
+  onChange?: () => void;
+  /** Retry "blocked" (401) and recoverable "signature_missing" drafts. */
+  retryBlocked?: boolean;
+  /** User-requested sync bypasses backoff and retries recoverable drafts. */
+  force?: boolean;
+}
+
+export async function syncSupervisionQueue(deps: SyncSupervisionDeps): Promise<number> {
+  const online = deps.isOnline ?? (() => typeof navigator === "undefined" || navigator.onLine !== false);
+  if (!online()) return 0;
+  if (running) {
+    rerunRequested = true;
+    rerunForce ||= deps.force === true;
+    rerunBlocked ||= deps.retryBlocked === true;
+    return running;
+  }
+
   const run = async () => {
-    const online = deps.isOnline ?? (() => typeof navigator === "undefined" || navigator.onLine !== false);
-    if (!online()) return 0;
     let synced = 0;
-    const drafts = (await deps.store.all()).filter((draft) =>
-      draft.userId === deps.userId &&
-      (draft.status === "pending" || draft.status === "syncing") &&
-      (draft.nextAttemptAt ?? 0) <= Date.now(),
-    );
-    for (const draft of drafts) {
-      if (!online()) break;
-      await deps.store.put({ ...draft, status: "syncing" });
-      if (await syncSupervisionDraft(deps.store, draft, deps.fetchFn)) synced += 1;
-    }
+    let force = deps.force === true || rerunForce;
+    let retryBlocked = deps.retryBlocked === true || rerunBlocked;
+    do {
+      rerunRequested = false;
+      rerunForce = false;
+      rerunBlocked = false;
+      const now = Date.now();
+      const drafts = (await deps.store.all()).filter((draft) =>
+        draft.userId === deps.userId && (
+          draft.status === "syncing" ||
+          (draft.status === "pending" && (force || (draft.nextAttemptAt ?? 0) <= now)) ||
+          (draft.status === "blocked" && retryBlocked) ||
+          (draft.status === "error" && draft.errorCode === "signature_missing" && (force || retryBlocked))
+        ),
+      );
+      for (const draft of drafts) {
+        if (!online()) break;
+        const activeDraft: SupervisionDraft = { ...draft, status: "syncing", errorCode: undefined };
+        await deps.store.put(activeDraft);
+        deps.onChange?.();
+        if (await syncSupervisionDraft(deps.store, activeDraft, deps.fetchFn)) synced += 1;
+        deps.onChange?.();
+      }
+      force = rerunForce;
+      retryBlocked = rerunBlocked;
+    } while (rerunRequested && online());
     return synced;
   };
   running = run().finally(() => {
     running = undefined;
+    rerunRequested = false;
+    rerunForce = false;
+    rerunBlocked = false;
   });
   return running;
 }
