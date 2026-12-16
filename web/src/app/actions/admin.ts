@@ -12,7 +12,7 @@ import { resolveSegment } from "@/lib/project/segments";
 import { requireProjectStructureAccess } from "@/lib/authz/projects";
 import { writeAudit } from "@/lib/audit/log";
 import { mailer, sendBestEffort } from "@/lib/email";
-import { accountActivationEmail, passwordResetLinkEmail } from "@/lib/email/templates";
+import { accountActivationEmail, emailChangedNoticeEmail, passwordResetLinkEmail } from "@/lib/email/templates";
 import { createActivationToken, activationUrl, createToken, resetUrl } from "@/lib/auth/tokens";
 import { requireFreshSession } from "@/lib/auth/session";
 import { parseEmail } from "@/lib/auth/email";
@@ -21,6 +21,7 @@ import { notifyEvent } from "@/lib/notifications/events";
 import { generateRegistrationCode } from "@/lib/project/registration-code";
 import { storage } from "@/lib/storage";
 import { uploadBrandedImage } from "@/lib/storage/image-upload";
+import { removeReplacedObject } from "@/lib/storage/remove-replaced";
 import { dueDateIso, parseDueDate } from "@/lib/partida/due-date";
 import { writeDueDateAudit } from "@/lib/partida/due-date-audit";
 import { UserError } from "@/lib/errors/user-error";
@@ -86,6 +87,7 @@ export async function createProject(formData: FormData) {
     return project;
   }));
   revalidatePath("/app");
+  revalidatePath("/app/obras");
 }
 
 export async function createPartida(formData: FormData) {
@@ -159,6 +161,7 @@ export async function createSegment(formData: FormData) {
   }
   revalidatePath(`/app/projects/${projectId}`);
   revalidatePath("/app");
+  revalidatePath("/app/obras");
 }
 
 // Permanent bloque delete (R3.3). Same policy family as purgeProject/purgePartida:
@@ -216,6 +219,7 @@ export async function deleteSegment(formData: FormData) {
     ...messageFields("delete.segment", { name: segment.name, actor: actor?.name ?? null }),
   })));
   revalidatePath(`/app/projects/${segment.projectId}`);
+  revalidatePath("/app");
 }
 
 // Soft delete: archive an obra. Its partidas and immutable registros are
@@ -275,15 +279,33 @@ export async function restoreProject(formData: FormData) {
 }
 
 export async function updateProjectCover(formData: FormData) {
-  const { companyId } = await requireAdmin();
+  // ADMIN-only, like archiveProject/restoreProject: the cover is the obra's face for the whole company.
+  const { id: actorId, companyId, role } = await requireAdmin();
+  if (role !== Role.ADMIN) throw new Error("Forbidden");
   const id = String(formData.get("projectId"));
   const project = await prisma.project.findFirst({ where: { id, companyId } });
   if (!project) throw new Error("Forbidden");
   const cover = formData.get("cover");
   if (!(cover instanceof File) || cover.size === 0) throw new UserError("selectImage");
   const coverImageKey = await uploadBrandedImage(cover, storage);
-  await prisma.project.update({ where: { id }, data: { coverImageKey } });
+  const previousKey = await prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<Array<{ coverImageKey: string | null }>>`
+      SELECT "coverImageKey" FROM "Project" WHERE "id" = ${id} AND "companyId" = ${companyId} FOR UPDATE`;
+    if (!locked) throw new Error("Forbidden");
+    await tx.project.update({ where: { id }, data: { coverImageKey } });
+    await writeAudit(tx, {
+      companyId,
+      actorId,
+      action: "project.cover_updated",
+      targetType: "Project",
+      targetId: id,
+      summary: `Portada de obra actualizada: ${project.name}`,
+    });
+    return locked.coverImageKey;
+  });
+  if (previousKey && previousKey !== coverImageKey) await removeReplacedObject(previousKey, "updateProjectCover");
   revalidatePath("/app");
+  revalidatePath("/app/obras");
   revalidatePath(`/app/projects/${id}`);
 }
 
@@ -293,10 +315,10 @@ export async function purgeProject(formData: FormData) {
 
   const id = String(formData.get("projectId"));
 
-  const { projectName, assignedUserIds } = await prisma.$transaction(async (tx) => {
+  const { projectName, assignedUserIds, coverImageKey } = await prisma.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<
-      Array<{ id: string; name: string; archivedAt: Date | null }>
-    >`SELECT "id", "name", "archivedAt" FROM "Project" WHERE "id" = ${id} AND "companyId" = ${companyId} FOR UPDATE`;
+      Array<{ id: string; name: string; archivedAt: Date | null; coverImageKey: string | null }>
+    >`SELECT "id", "name", "archivedAt", "coverImageKey" FROM "Project" WHERE "id" = ${id} AND "companyId" = ${companyId} FOR UPDATE`;
     if (!locked) throw new Error("Forbidden");
     if (!locked.archivedAt) throw new UserError("archiveBeforePurge");
 
@@ -341,8 +363,13 @@ export async function purgeProject(formData: FormData) {
       targetId: id,
       summary: `Obra borrada definitivamente: ${locked.name}`,
     });
-    return { projectName: locked.name, assignedUserIds: assignments.map((a) => a.userId) };
+    return {
+      projectName: locked.name,
+      assignedUserIds: assignments.map((a) => a.userId),
+      coverImageKey: locked.coverImageKey,
+    };
   });
+  await removeReplacedObject(coverImageKey, "purgeProject");
 
   const [staff, actor] = await Promise.all([
     prisma.user.findMany({ where: { companyId, role: { in: [Role.ADMIN, Role.MANAGER] }, disabledAt: null }, select: { id: true } }),
@@ -351,13 +378,14 @@ export async function purgeProject(formData: FormData) {
   const recipientIds = [...new Set([...staff.map((u) => u.id), ...assignedUserIds])].filter((uid) => uid !== actorId);
 
   revalidatePath("/app");
+  revalidatePath("/app/obras");
   await createNotifications(recipientIds.map((userId) => ({
     companyId,
     userId,
     type: "delete.permanent",
     ...messageFields("delete.project", { name: projectName, actor: actor?.name ?? null }),
   })));
-  redirect("/app");
+  redirect("/app/obras");
 }
 
 export async function createUser(formData: FormData) {
@@ -387,9 +415,8 @@ export async function createUser(formData: FormData) {
         where: { email: { equals: email, mode: "insensitive" } },
         select: { id: true, companyId: true },
       });
-      if (existing) {
-        throw new UserError(existing.companyId === companyId ? "emailTaken" : "emailUnavailable");
-      }
+      // One vague answer for any collision, so no other company's account is confirmed.
+      if (existing) throw new UserError("emailUnavailable");
       const created = await tx.user.create({
         data: { email, name, role: submitted as Role, companyId },
       });
@@ -407,12 +434,7 @@ export async function createUser(formData: FormData) {
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      // Only confirm an existing account if it belongs to the caller's company.
-      const existingInCompany = await prisma.user.findFirst({
-        where: { companyId, email: { equals: email, mode: "insensitive" } },
-        select: { id: true },
-      });
-      throw new UserError(existingInCompany ? "emailTaken" : "emailUnavailable");
+      throw new UserError("emailUnavailable");
     }
     throw e;
   }
@@ -519,7 +541,8 @@ export async function archiveUser(formData: FormData) {
   const assignments = await prisma.$transaction(async (tx) => {
     const res = await tx.user.updateMany({
       where: { id: target.id, companyId: actor.companyId, disabledAt: null },
-      data: { disabledAt: new Date() },
+      // sessionVersion bump revokes the archived member's open sessions.
+      data: { disabledAt: new Date(), sessionVersion: { increment: 1 } },
     });
     if (res.count === 0) return null;
     const removed = await tx.projectAssignment.findMany({
@@ -596,6 +619,11 @@ export async function restoreUser(formData: FormData) {
  * Change a company member's email address. ADMIN-only, same company.
  * Keeps `emailVerifiedAt` unchanged so active members can keep signing in and
  * unactivated members stay pending; the admin vouches for the new address.
+ *
+ * Takeover guards: an admin can't move another admin's address (email change
+ * plus a reset link would hand over that admin's account and firma), the
+ * member's open sessions are revoked, and an activated member is told at the
+ * old address.
  */
 export async function updateUserEmail(formData: FormData) {
   const actor = await requireFreshSession();
@@ -603,7 +631,9 @@ export async function updateUserEmail(formData: FormData) {
 
   const userId = String(formData.get("userId") ?? "");
   const target = await prisma.user.findFirst({ where: { id: userId, companyId: actor.companyId } });
-  if (!target || target.role === Role.SUPERADMIN) throw new Error("Forbidden");
+  if (!target || target.role === Role.SUPERADMIN || target.disabledAt) throw new Error("Forbidden");
+  const isSelf = target.id === actor.id;
+  if (target.role === Role.ADMIN && !isSelf) throw new UserError("cannotChangeAdminEmail");
 
   const email = parseEmail(formData.get("email"));
   if (email === target.email) {
@@ -611,8 +641,18 @@ export async function updateUserEmail(formData: FormData) {
     return;
   }
 
+  let notice: { oldEmail: string; name: string } | null = null;
   try {
-    await prisma.$transaction(async (tx) => {
+    notice = await prisma.$transaction(async (tx) => {
+      // Lock the row so a concurrent activation or second email change can't
+      // leave the notice and audit pointing at a stale address or state.
+      const [locked] = await tx.$queryRaw<
+        { email: string; name: string; role: Role; disabledAt: Date | null; emailVerifiedAt: Date | null }[]
+      >`SELECT "email", "name", "role", "disabledAt", "emailVerifiedAt" FROM "User" WHERE "id" = ${target.id} FOR UPDATE`;
+      if (!locked || locked.role === Role.SUPERADMIN || locked.disabledAt) throw new Error("Forbidden");
+      if (locked.role === Role.ADMIN && !isSelf) throw new UserError("cannotChangeAdminEmail");
+      if (locked.email === email) return null;
+
       const existing = await tx.user.findFirst({
         where: {
           id: { not: target.id },
@@ -620,13 +660,13 @@ export async function updateUserEmail(formData: FormData) {
         },
         select: { id: true, companyId: true },
       });
-      if (existing) {
-        throw new UserError(existing.companyId === actor.companyId ? "emailTaken" : "emailUnavailable");
-      }
+      // One vague answer for any collision, so no other company's account is confirmed.
+      if (existing) throw new UserError("emailUnavailable");
 
       await tx.user.update({
         where: { id: target.id },
-        data: { email },
+        // Another person's sessions end; the admin's own session stays.
+        data: isSelf ? { email } : { email, sessionVersion: { increment: 1 } },
       });
       await tx.verificationToken.updateMany({
         where: { userId: target.id, consumedAt: null },
@@ -638,24 +678,20 @@ export async function updateUserEmail(formData: FormData) {
         action: "user.email_changed",
         targetType: "User",
         targetId: target.id,
-        summary: `Correo cambiado: ${target.email} → ${email}`,
-        metadata: { oldEmail: target.email, newEmail: email },
+        summary: `Correo cambiado: ${locked.email} → ${email}`,
+        metadata: { oldEmail: locked.email, newEmail: email },
       });
+      return locked.emailVerifiedAt ? { oldEmail: locked.email, name: locked.name } : null;
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      // Only confirm an existing account if it belongs to the caller's company.
-      const existingInCompany = await prisma.user.findFirst({
-        where: {
-          id: { not: target.id },
-          companyId: actor.companyId,
-          email: { equals: email, mode: "insensitive" },
-        },
-        select: { id: true },
-      });
-      throw new UserError(existingInCompany ? "emailTaken" : "emailUnavailable");
+      throw new UserError("emailUnavailable");
     }
     throw e;
+  }
+
+  if (notice) {
+    await sendBestEffort(emailChangedNoticeEmail(notice.oldEmail, notice.name, email, { sessionsRevoked: !isSelf }));
   }
 
   revalidatePath("/app/admin");

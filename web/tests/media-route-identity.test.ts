@@ -16,10 +16,13 @@ vi.mock("@/lib/storage", () => ({
 import { GET } from "@/app/api/media/[key]/route";
 
 let companyId = "", otherCompanyId = "", adminId = "", managerId = "", outsiderId = "", residentId = "", resident2Id = "";
+let superadminId = "";
 const COVER_KEY = "r1cover-test.png";
 const PHOTO_KEY = "r1photo-test.png";
 const SEAL_KEY = "r1seal-test.png";
 const SIG_KEY = "r1sig-res1-test.png";
+const ADMIN_SIG_KEY = "r1sig-admin-test.png";
+const SUPER_SIG_KEY = "r1sig-super-test.png";
 
 function req(key: string) {
   return [new Request(`http://test/api/media/${key}`), { params: Promise.resolve({ key }) }] as const;
@@ -29,7 +32,8 @@ beforeAll(async () => {
   const s = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   companyId = (await prisma.company.create({ data: { name: `Media Co ${s}`, sealKey: SEAL_KEY } })).id;
   otherCompanyId = (await prisma.company.create({ data: { name: `Other Co ${s}` } })).id;
-  adminId = (await prisma.user.create({ data: { email: `adm-${s}@x.do`, name: "Adm", role: "ADMIN", companyId, passwordHash: "x", photoKey: PHOTO_KEY } })).id;
+  adminId = (await prisma.user.create({ data: { email: `adm-${s}@x.do`, name: "Adm", role: "ADMIN", companyId, passwordHash: "x", photoKey: PHOTO_KEY, signatureKey: ADMIN_SIG_KEY } })).id;
+  superadminId = (await prisma.user.create({ data: { email: `sup-${s}@x.do`, name: "Sup", role: "SUPERADMIN", companyId, passwordHash: "x", signatureKey: SUPER_SIG_KEY } })).id;
   managerId = (await prisma.user.create({ data: { email: `mgr-${s}@x.do`, name: "Mgr", role: "MANAGER", companyId, passwordHash: "x" } })).id;
   residentId = (await prisma.user.create({ data: { email: `res-${s}@x.do`, name: "Res", role: "RESIDENT", companyId, passwordHash: "x", signatureKey: SIG_KEY } })).id;
   resident2Id = (await prisma.user.create({ data: { email: `res2-${s}@x.do`, name: "Res2", role: "RESIDENT", companyId, passwordHash: "x" } })).id;
@@ -99,6 +103,19 @@ describe("media route serves identity images with tenant scoping and security he
     authMock.mockResolvedValue({ user: { id: outsiderId, companyId: otherCompanyId, role: "ADMIN" } });
     expect((await GET(...req(SIG_KEY))).status).toBe(404);
   });
+  it("a MANAGER cannot fetch an ADMIN's firma, and nobody but its owner fetches a SUPERADMIN's", async () => {
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    expect((await GET(...req(ADMIN_SIG_KEY))).status).toBe(404);
+    expect((await GET(...req(SUPER_SIG_KEY))).status).toBe(404);
+
+    authMock.mockResolvedValue({ user: { id: adminId, companyId, role: "ADMIN" } });
+    expect((await GET(...req(ADMIN_SIG_KEY))).status).toBe(200);
+    expect((await GET(...req(SUPER_SIG_KEY))).status).toBe(404);
+
+    authMock.mockResolvedValue({ user: { id: superadminId, companyId, role: "SUPERADMIN" } });
+    expect((await GET(...req(SUPER_SIG_KEY))).status).toBe(200);
+  });
+
   it("outsider gets 404 for photo and seal", async () => {
     authMock.mockResolvedValue({ user: { id: outsiderId, companyId: otherCompanyId, role: "ADMIN" } });
     expect((await GET(...req(PHOTO_KEY))).status).toBe(404);

@@ -48,6 +48,7 @@ export default async function InformesPage({ params }: { params: Promise<{ id: s
       }}
       hasCompanySeal={companyHasSeal}
       isAdmin={sessionUser.role === "ADMIN"}
+      downloadError={t.serverErrors.generic}
       history={
         <Suspense fallback={<SlowLoad label={t.informes.loading} slow={t.informes.slow} variant="informes" />}>
           <InformesHistorySection
@@ -96,6 +97,7 @@ async function InformesHistorySection({
       <InformesHistory
         now={nowMs}
         t={t.informes}
+        downloadError={t.serverErrors.generic}
         emptyHint={t.informes.hint}
         informes={informeRows.map((i) => ({
           id: i.id,

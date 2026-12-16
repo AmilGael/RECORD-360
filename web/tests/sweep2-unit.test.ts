@@ -11,7 +11,7 @@ import {
   buildInformeSystem,
   buildInformeUserMessage,
 } from "@/lib/informes/prompt";
-import { InMemoryQueue } from "@/lib/offline/queue";
+import { InMemoryQueue, claimUnownedItems, unsyncedCountForUser } from "@/lib/offline/queue";
 import { syncQueue } from "@/lib/offline/sync";
 import { belongsToUser, type QueuedRegistro } from "@/lib/offline/types";
 import { parseProgressPct } from "@/lib/registro/validate";
@@ -265,14 +265,37 @@ describe("C2: offline queue user scoping", () => {
     };
   }
 
-  it("belongsToUser matches own items and legacy items without userId, and excludes other users", () => {
+  it("belongsToUser matches only own items; userId-less items belong to nobody", () => {
     expect(belongsToUser({ userId: "u1" }, "u1")).toBe(true);
-    expect(belongsToUser({ userId: undefined }, "u1")).toBe(true);
+    expect(belongsToUser({ userId: undefined }, "u1")).toBe(false);
+    expect(belongsToUser({ userId: undefined }, undefined)).toBe(false);
     expect(belongsToUser({ userId: "u2" }, "u1")).toBe(false);
     expect(belongsToUser({ userId: "u2" }, undefined)).toBe(false);
   });
 
-  it("syncQueue never sends or marks error an item belonging to another user", async () => {
+  it("claimUnownedItems gives legacy items to the signed-in user once", async () => {
+    const queue = new InMemoryQueue();
+    await queue.enqueue(item("legacy", undefined));
+    await queue.enqueue(item("theirs", "user-B"));
+    expect(await claimUnownedItems(queue, "user-A")).toBe(1);
+    const byId = Object.fromEntries((await queue.all()).map((i) => [i.id, i.userId]));
+    expect(byId).toEqual({ legacy: "user-A", theirs: "user-B" });
+    // A later user on the same device does not take them over.
+    expect(await claimUnownedItems(queue, "user-C")).toBe(0);
+    expect(await unsyncedCountForUser(queue, "user-C")).toBe(0);
+  });
+
+  it("unsyncedCountForUser counts only the signed-in user's items", async () => {
+    const queue = new InMemoryQueue();
+    await queue.enqueue(item("a1", "user-A"));
+    await queue.enqueue({ ...item("a2", "user-A"), status: "error" });
+    await queue.enqueue(item("b1", "user-B"));
+    await queue.enqueue(item("legacy", undefined));
+    expect(await unsyncedCountForUser(queue, "user-A")).toBe(2);
+    expect(await unsyncedCountForUser(queue, "user-C")).toBe(0);
+  });
+
+  it("syncQueue never sends or marks error an item belonging to another user or to nobody", async () => {
     const queue = new InMemoryQueue();
     await queue.enqueue(item("mine", "user-A"));
     await queue.enqueue(item("theirs", "user-B"));
@@ -287,14 +310,15 @@ describe("C2: offline queue user scoping", () => {
     }) as unknown as typeof fetch;
 
     const result = await syncQueue({ queue, userId: "user-A", fetchFn, isOnline: () => true });
-    expect(result.synced).toBe(2);
-    expect(sentIds.sort()).toEqual(["legacy", "mine"]);
+    expect(result.synced).toBe(1);
+    expect(sentIds).toEqual(["mine"]);
 
-    const remaining = await queue.all();
-    expect(remaining).toHaveLength(1);
-    expect(remaining[0].id).toBe("theirs");
-    expect(remaining[0].status).toBe("pending");
-    expect(remaining[0].attempts).toBe(0);
+    const remaining = (await queue.all()).sort((a, b) => a.id.localeCompare(b.id));
+    expect(remaining.map((i) => i.id)).toEqual(["legacy", "theirs"]);
+    for (const left of remaining) {
+      expect(left.status).toBe("pending");
+      expect(left.attempts).toBe(0);
+    }
   });
 });
 

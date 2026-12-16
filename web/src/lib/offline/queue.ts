@@ -1,6 +1,6 @@
 import type { IDBPDatabase } from "idb";
 import { openOfflineDb, REGISTRO_STORE } from "./db";
-import type { OfflineQueue, QueuedRegistro } from "./types";
+import { belongsToUser, type OfflineQueue, type QueuedRegistro } from "./types";
 
 const STORE = REGISTRO_STORE;
 
@@ -82,4 +82,27 @@ export class InMemoryQueue implements OfflineQueue {
   async pendingCount() {
     return [...this.map.values()].filter((i) => i.status !== "syncing").length;
   }
+}
+
+/**
+ * Give ownerless items (queued by builds before user scoping) to `userId`.
+ * Earlier builds synced them for whoever was signed in, so the first user on
+ * the device after the upgrade takes them over, once: the owner is written to
+ * the item, so a later user on the same device never sees or sends them.
+ * Current builds always stamp userId, so only legacy items are affected.
+ */
+export async function claimUnownedItems(queue: OfflineQueue, userId: string): Promise<number> {
+  if (!userId) return 0;
+  const unowned = (await queue.all()).filter((item) => !item.userId);
+  for (const item of unowned) await queue.enqueue({ ...item, userId });
+  return unowned.length;
+}
+
+/**
+ * Number of `userId`'s items still waiting on the server. Accepted items are
+ * removed from the queue as soon as the server returns a receipt, so every
+ * item left here for this user is unsynced.
+ */
+export async function unsyncedCountForUser(queue: OfflineQueue, userId: string): Promise<number> {
+  return (await queue.all()).filter((item) => belongsToUser(item, userId)).length;
 }

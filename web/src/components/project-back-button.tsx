@@ -23,7 +23,7 @@ export function ProjectBackButton({
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 
   let fallbackHref = base;
-  if (path === base && !searchParams.get("block")) fallbackHref = "/app";
+  if (path === base && !searchParams.get("block")) fallbackHref = "/app/obras";
   else if (path.startsWith(`${base}/cambios/`)) fallbackHref = `${base}/solicitudes`;
 
   return <BackButton fallbackHref={fallbackHref} labels={labels} />;

@@ -63,6 +63,7 @@ model User {
   companyId          String
   company            Company             @relation(fields: [companyId], references: [id])
   projectAssignments ProjectAssignment[]
+  projectSeens       ProjectSeen[]
   notifications      Notification[]
   signatures         Signature[]
   verificationTokens VerificationToken[]
@@ -72,6 +73,8 @@ model User {
   supervisionPhotoStaging SupervisionPhotoStaging[]
   budgetImports      BudgetImport[]
   disabledAt         DateTime?
+  // Bumped on password reset/change and archiving; JWTs carrying an older value are rejected.
+  sessionVersion     Int                 @default(0)
   createdAt          DateTime            @default(now())
 
   @@index([companyId])
@@ -103,6 +106,7 @@ model Project {
   changeRequests ChangeRequest[]
   documents      Document[]
   assignments    ProjectAssignment[]
+  seens          ProjectSeen[]
   tags           PartidaTag[]
   informes       Informe[]
   supervisions            Supervision[]
@@ -126,6 +130,17 @@ model ProjectAssignment {
   @@unique([projectId, userId])
   @@index([userId])
   @@index([projectId, role])
+}
+
+model ProjectSeen {
+  userId    String
+  projectId String
+  seenAt    DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, projectId])
+  @@index([projectId])
 }
 
 model Partida {
@@ -162,6 +177,7 @@ model Partida {
   @@index([projectId, completedAt])
   @@index([projectId, dueDate])
   @@index([budgetImportId])
+  @@index([projectId, createdAt])
 }
 
 model Segment {
@@ -180,6 +196,7 @@ model Segment {
   createdAt DateTime  @default(now())
 
   @@unique([projectId, name])
+  @@index([projectId, createdAt])
 }
 
 model PartidaTag {
@@ -259,6 +276,7 @@ model Registro {
   // never global — prevents idempotency replay from resolving cross-tenant (IDOR).
   @@unique([partidaId, idempotencyKey])
   @@index([partidaId, serverCreatedAt])
+  @@index([serverCreatedAt])
   @@index([replyToId])
   @@index([locationId])
   @@index([changeRequestId])
@@ -326,6 +344,8 @@ model ChangeRequest {
 
   @@unique([projectId, code])
   @@index([projectId, status])
+  @@index([projectId, createdAt])
+  @@index([projectId, resolvedAt])
 }
 
 model ChangeRequestSegment {
@@ -386,6 +406,7 @@ model Document {
   createdAt    DateTime     @default(now())
 
   @@index([projectId, kind, createdAt])
+  @@index([projectId, createdAt])
   @@index([thumbKey])
   @@index([segmentId])
 }
@@ -514,6 +535,7 @@ model Signature {
   signedAt   DateTime @default(now())
 
   @@index([partidaId])
+  @@index([companyId, signedAt])
   @@index([signerId])
 }
 

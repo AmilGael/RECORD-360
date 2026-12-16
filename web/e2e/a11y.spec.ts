@@ -70,6 +70,11 @@ for (const theme of themes) {
       moderate.push(...found.moderate);
     }
 
+    await expect(page.getByRole("heading", { level: 1, name: t.activity.title })).toBeVisible();
+    await check("Actividad");
+
+    await page.goto("/app/obras");
+    await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
     await check("Obras");
 

@@ -28,7 +28,7 @@ function manyPages(count: number): Promise<Buffer> {
 async function openPlanos(page: Page): Promise<void> {
   await setLang(page, "es");
   await loginAs(page, "admin");
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   await page.goto(`${new URL(page.url()).pathname}/planos`);
   await page.waitForLoadState("networkidle");

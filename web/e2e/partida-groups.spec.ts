@@ -15,7 +15,7 @@ for (const lang of ["es", "en"] as Lang[]) {
     const t = dictionaries[lang];
     await setLang(page, lang);
     await loginAs(page, "admin");
-    await page.goto("/app");
+    await page.goto("/app/obras");
     await follow(page, startsWith(OBRA));
     await follow(page, startsWith("Cocina"));
 

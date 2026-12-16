@@ -37,11 +37,13 @@ export function InformesHistory({
   informes,
   t,
   now,
+  downloadError,
   emptyHint,
 }: {
   informes: InformeRow[];
   t: T;
   now: number;
+  downloadError: string;
   emptyHint?: string;
 }) {
   const router = useRouter();
@@ -80,7 +82,13 @@ export function InformesHistory({
   return (
     <div className="repo-list">
       {informes.map((job) => (
-        <InformeHistoryRow key={job.id} job={job} t={t} clock={Math.max(now, clock)} />
+        <InformeHistoryRow
+          key={job.id}
+          job={job}
+          t={t}
+          clock={Math.max(now, clock)}
+          downloadError={downloadError}
+        />
       ))}
     </div>
   );
@@ -99,6 +107,7 @@ export function InformesTab({
   hasCompanySeal = true,
   isAdmin = false,
   history,
+  downloadError,
 }: {
   projectId: string;
   segments: Option[];
@@ -115,6 +124,8 @@ export function InformesTab({
   hasCompanySeal?: boolean;
   /** ADMIN can upload the seal, so the missing-seal notice links them to Settings. */
   isAdmin?: boolean;
+  /** Localized by the server page: client components don't import dictionaries. */
+  downloadError: string;
 }) {
   const noSealNotice = isAdmin ? (
     <>
@@ -311,6 +322,7 @@ export function InformesTab({
           </div>
           <DownloadLink
             href={`/api/projects/${projectId}/report`}
+            errorMessage={downloadError}
             className="btn btn-ghost w-full justify-center no-underline"
           >
             <Download size={14} />
@@ -328,7 +340,13 @@ export function InformesTab({
         {history ?? (
           <>
             <h2 className="h-md m-0">{ui.historyHeading}</h2>
-            <InformesHistory informes={informes} t={t} now={now} emptyHint={t.hint} />
+            <InformesHistory
+              informes={informes}
+              t={t}
+              now={now}
+              downloadError={downloadError}
+              emptyHint={t.hint}
+            />
           </>
         )}
       </section>
@@ -336,7 +354,17 @@ export function InformesTab({
   );
 }
 
-function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: number }) {
+function InformeHistoryRow({
+  job,
+  t,
+  clock,
+  downloadError,
+}: {
+  job: InformeRow;
+  t: T;
+  clock: number;
+  downloadError: string;
+}) {
   const [state, action, pending] = useActionState(retryInforme, null);
   const elapsed = Math.floor(Math.max(0, clock - job.startedAt) / 1_000);
   const minutes = Math.floor(elapsed / 60);
@@ -408,7 +436,11 @@ function InformeHistoryRow({ job, t, clock }: { job: InformeRow; t: T; clock: nu
 
       <div className="flex items-center gap-2 shrink-0">
         {job.status === "READY" && (
-          <DownloadLink href={`/api/informes/${job.id}/pdf`} className="btn btn-ghost btn-sm no-underline">
+          <DownloadLink
+            href={`/api/informes/${job.id}/pdf`}
+            errorMessage={downloadError}
+            className="btn btn-ghost btn-sm no-underline"
+          >
             <Download size={14} />
             <span>{t.downloadPdf}</span>
           </DownloadLink>

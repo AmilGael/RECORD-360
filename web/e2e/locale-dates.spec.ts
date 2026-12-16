@@ -56,7 +56,7 @@ for (const lang of langs) {
       }
       await page.screenshot({ ...shot, path: path.join(dir, `notifications-${name}.png`) });
 
-      await page.goto("/app");
+      await page.goto("/app/obras");
       await follow(page, startsWith(OBRA));
       const obra = new URL(page.url()).pathname;
 

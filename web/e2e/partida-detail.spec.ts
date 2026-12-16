@@ -13,6 +13,7 @@ for (const lang of ["es", "en"] as const) {
       await setLang(page, lang);
       await setTheme(page, theme);
       await loginAs(page, "admin");
+      await page.goto("/app/obras");
       await follow(page, startsWith(OBRA));
       await follow(page, startsWith(BLOQUE));
       await selectPartida(page, PARTIDA);

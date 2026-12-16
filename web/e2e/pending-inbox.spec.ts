@@ -48,7 +48,7 @@ for (const lang of ["es", "en"] as const) {
         await expect(empty).toContainText(P.empty);
         await expect(empty).toContainText(P.emptyHint);
         await expect(empty.getByRole("link")).toHaveCount(1);
-        await expect(empty.getByRole("link", { name: P.emptyAction })).toHaveAttribute("href", "/app");
+        await expect(empty.getByRole("link", { name: P.emptyAction })).toHaveAttribute("href", "/app/obras");
         await assertNoHorizontalOverflow(page, "pending empty");
         await page.screenshot({ animations: "disabled", fullPage: true, path: `e2e/artifacts/r-06/empty-${lang}-${theme}-${width}.png` });
 

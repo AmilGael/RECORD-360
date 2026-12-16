@@ -299,7 +299,9 @@ export function AdminDirectory({
                         userId={u.id}
                         memberName={u.name}
                         email={u.email}
-                        isAdmin={isAdmin}
+                        // Email edit only: admins can't move another admin's address.
+                        isAdmin={isAdmin && (u.role !== "ADMIN" || u.id === currentUserId)}
+                        canEditSignature={u.role !== "ADMIN" || u.id === currentUserId}
                         phone={u.phone}
                         photoUrl={u.photoUrl}
                         signatureUrl={u.signatureUrl}

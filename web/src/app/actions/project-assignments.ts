@@ -64,6 +64,7 @@ export async function assignProjectUser(formData: FormData) {
   });
   revalidatePath(`/app/projects/${projectId}`);
   revalidatePath("/app");
+  revalidatePath("/app/obras");
 }
 
 export async function assignProjectUserForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {
@@ -94,6 +95,7 @@ export async function removeProjectAssignment(formData: FormData) {
   });
   revalidatePath(`/app/projects/${assignment.projectId}`);
   revalidatePath("/app");
+  revalidatePath("/app/obras");
 }
 
 export async function removeProjectAssignmentForm(_prev: FormError | null, formData: FormData): Promise<FormError | null> {

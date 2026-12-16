@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, RotateCw } from "@/components/icons";
-import { IndexedDbQueue } from "@/lib/offline/queue";
+import { IndexedDbQueue, claimUnownedItems } from "@/lib/offline/queue";
 import { SupervisionDraftStore } from "@/lib/offline/supervision-queue";
 import { syncSupervisionQueue } from "@/lib/offline/supervision-sync";
 import { shouldRefreshAfterSync, syncNeedsAttention, syncQueue } from "@/lib/offline/sync";
@@ -79,10 +79,14 @@ export function OfflineProvider({ userId, t }: { userId: string; t: SyncCopy }) 
     }
 
     syncNow.current = () => { void kick({ force: true, retryBlocked: true }).catch(() => {}); };
-    // Read first so persisted rows are visible while the first sync is in flight.
-    void readQueue().catch(() => {});
-    // Mount follows app load/login. Ordinary events leave auth-blocked items alone.
-    void kick({ retryBlocked: true }).catch(() => {});
+    void (async () => {
+      // Pre-scoping items without an owner go to this user once (prior behavior).
+      await claimUnownedItems(queue, userId).catch(() => {});
+      // Read first so persisted rows are visible while the first sync is in flight.
+      await readQueue().catch(() => {});
+      // Mount follows app load/login. Ordinary events leave auth-blocked items alone.
+      await kick({ retryBlocked: true }).catch(() => {});
+    })();
     const stopListening = listenForOtherTabs(refreshAccepted);
     window.addEventListener(SYNC_PROGRESS_EVENT, onProgress);
     window.addEventListener("online", wake);

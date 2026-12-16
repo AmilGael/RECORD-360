@@ -18,7 +18,7 @@ function firstCount(text: string): number {
 }
 
 async function openAnalitica(page: Page, t: (typeof dictionaries)["es"]) {
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await page.waitForLoadState("networkidle");
   const obra = page.getByRole("link", { name: startsWith(OBRA) }).first();
   await expect(obra).toBeVisible();

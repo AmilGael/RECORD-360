@@ -1,3 +1,4 @@
+import "server-only";
 import { ResendMailer } from "./resend";
 import { LogMailer } from "./log";
 import type { Mailer } from "./types";

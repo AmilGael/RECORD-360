@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { openDB } from "idb";
-import { IndexedDbQueue } from "@/lib/offline/queue";
+import { IndexedDbQueue, claimUnownedItems } from "@/lib/offline/queue";
 import { syncQueue } from "@/lib/offline/sync";
 import type { QueuedRegistro } from "@/lib/offline/types";
 
@@ -74,7 +74,10 @@ describe("IndexedDbQueue", () => {
       status: 200,
       headers: { "content-type": "application/json" },
     }));
-    const result = await syncQueue({ queue: upgraded, fetchFn, isOnline: () => true, force: true });
+    // A version 1 entry predates user scoping: the provider claims it for the
+    // signed-in user before syncing.
+    expect(await claimUnownedItems(upgraded, "u1")).toBe(1);
+    const result = await syncQueue({ queue: upgraded, fetchFn, isOnline: () => true, force: true, userId: "u1" });
     expect(result.synced).toBe(1);
     expect(await upgraded.all()).toHaveLength(0);
     expect(fetchFn).toHaveBeenCalledOnce();

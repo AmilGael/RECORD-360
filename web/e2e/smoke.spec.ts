@@ -13,7 +13,7 @@ for (const role of roles) {
       await setLang(page, lang);
       await loginAs(page, role);
 
-      await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: t.activity.title })).toBeVisible();
       await page.screenshot({
         path: `e2e/artifacts/smoke-${role}-${lang}-${testInfo.project.name}.png`,
         fullPage: true,

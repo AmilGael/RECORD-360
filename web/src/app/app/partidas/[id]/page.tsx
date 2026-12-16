@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
-import { auth } from "@/auth";
+import { requireFreshSession } from "@/lib/auth/session";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getDict } from "@/i18n/server";
 import { LogComposer } from "@/components/log-composer";
 import { RecordCard } from "@/components/record-card";
@@ -18,7 +18,6 @@ import { pageWindow } from "@/lib/feed/paginate";
 import { SubmitButton } from "@/components/submit-button";
 import { concludePartidaForm, reopenPartidaForm } from "@/app/actions/lifecycle";
 import { InlineActionForm } from "@/components/inline-action-form";
-import type { Role } from "@prisma/client";
 import { formatRecordTime } from "@/lib/format/datetime";
 import { signatureCaption } from "@/lib/format/role";
 import { SealChip } from "@/components/seal-chip";
@@ -39,8 +38,7 @@ export default async function PartidaPage({
 }) {
   const { id } = await params;
   const { correctionOf, replyTo, page: pageParam } = await searchParams;
-  const session = await auth();
-  const sessionUser = session!.user as { id: string; companyId: string; role: Role };
+  const sessionUser = await requireFreshSession().catch(() => redirect("/login"));
   const companyId = sessionUser.companyId;
   const isAdmin = hasCompanyWideAccess(sessionUser.role);
   const isOwner = sessionUser.role === "ADMIN"; // Archiving requires ADMIN.
@@ -145,7 +143,7 @@ export default async function PartidaPage({
       <Breadcrumbs
         ariaLabel={t.breadcrumb.aria}
         items={[
-          { label: t.nav.sites, href: "/app" },
+          { label: t.nav.sites, href: "/app/obras" },
           { label: partida.project.name, href: `/app/projects/${partida.projectId}` },
           { label: partida.segment?.name ?? t.project.ungrouped, href: bloqueHref },
           { label: partida.name },
@@ -177,7 +175,11 @@ export default async function PartidaPage({
             verifyError: t.partida.verifyError,
           }}
         />
-        <DownloadLink href={`/api/partidas/${partida.id}/report`} className="btn btn-ghost">
+        <DownloadLink
+          href={`/api/partidas/${partida.id}/report`}
+          errorMessage={t.serverErrors.generic}
+          className="btn btn-ghost"
+        >
           {t.exports.partidaPdf}
         </DownloadLink>
         {isOwner && (
