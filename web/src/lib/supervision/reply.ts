@@ -28,6 +28,9 @@ export async function replyToSupervision(user: SessionUser, supervisionId: strin
   if (!author) throw new UserError("unauthorized");
 
   return prisma.$transaction(async (tx) => {
+    // Serialize concurrent replies on this supervision so position and prevHash
+    // chain cleanly instead of colliding on the unique (supervisionId, position) index.
+    await tx.$queryRaw`SELECT 1 FROM "Supervision" WHERE id = ${supervisionId} FOR UPDATE`;
     const previous = await tx.supervisionReply.findMany({
       where: { supervisionId },
       orderBy: { position: "asc" },
