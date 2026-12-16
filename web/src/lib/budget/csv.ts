@@ -1,4 +1,4 @@
-import type { BudgetCell, BudgetGrid } from "./cells";
+import { BudgetReadError, MAX_SHEET_COLS, MAX_SHEET_ROWS, type BudgetCell, type BudgetGrid } from "./cells";
 
 /** UTF-8 when the bytes are valid UTF-8 (a BOM is stripped). Otherwise Windows-1252. */
 export function decodeCsv(bytes: Uint8Array): string {
@@ -22,12 +22,27 @@ export function csvSeparator(text: string): "," | ";" {
   return semis > commas ? ";" : ",";
 }
 
-/** Quoted CSV. A doubled quote inside quotes is one quote. */
+/** Quoted CSV. A doubled quote inside quotes is one quote. Enforces row and column caps. */
 export function parseCsv(text: string, separator = csvSeparator(text)): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
   let quoted = false;
+  let lineCount = 0;
+
+  const pushField = () => {
+    if (row.length >= MAX_SHEET_COLS) throw new BudgetReadError("size");
+    row.push(field);
+    field = "";
+  };
+
+  const finishRow = () => {
+    lineCount += 1;
+    if (lineCount > MAX_SHEET_ROWS) throw new BudgetReadError("size");
+    if (row.some((cell) => cell.trim())) rows.push(row);
+    row = [];
+  };
+
   for (let i = 0; i < text.length; i += 1) {
     const char = text[i];
     if (quoted) {
@@ -44,23 +59,20 @@ export function parseCsv(text: string, separator = csvSeparator(text)): string[]
       continue;
     }
     if (char === separator) {
-      row.push(field);
-      field = "";
+      pushField();
       continue;
     }
     if (char === "\n" || char === "\r") {
       if (char === "\r" && text[i + 1] === "\n") i += 1;
-      row.push(field);
-      if (row.some((cell) => cell.trim())) rows.push(row);
-      row = [];
-      field = "";
+      pushField();
+      finishRow();
       continue;
     }
     field += char;
   }
   if (field || row.length) {
-    row.push(field);
-    if (row.some((cell) => cell.trim())) rows.push(row);
+    pushField();
+    finishRow();
   }
   return rows;
 }

@@ -35,6 +35,15 @@ export const NAME_MAX = 200;
 export const DESCRIPTION_MAX = 2000;
 export const LINE_MAX = 1000;
 export const FILE_MAX_BYTES = 10 * 1024 * 1024;
+export const MAX_SHEET_ROWS = 5000;
+export const MAX_SHEET_COLS = 100;
+
+export class BudgetReadError extends Error {
+  constructor(readonly code: "password" | "format" | "size") {
+    super(code);
+    this.name = "BudgetReadError";
+  }
+}
 
 /** DECIMAL(14,3): 11 digits before the point and 3 after. */
 export const QUANTITY_ABS_MAX = 99_999_999_999.999;

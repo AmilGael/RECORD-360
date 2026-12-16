@@ -1,12 +1,15 @@
-import { FILE_MAX_BYTES, type BudgetCell, type BudgetGrid } from "./cells";
+import {
+  BudgetReadError,
+  FILE_MAX_BYTES,
+  MAX_SHEET_COLS,
+  MAX_SHEET_ROWS,
+  type BudgetCell,
+  type BudgetGrid,
+} from "./cells";
 import { csvGrid } from "./csv";
+import { hasWorkbookEncryptionMarker, isOle2Container } from "./file";
 
-export class BudgetReadError extends Error {
-  constructor(readonly code: "password" | "format" | "size") {
-    super(code);
-    this.name = "BudgetReadError";
-  }
-}
+export { BudgetReadError };
 
 type SheetCell = { t?: string; v?: unknown; w?: string; f?: string };
 type Sheet = {
@@ -29,12 +32,6 @@ function extension(fileName: string): string {
   return fileName.toLowerCase().split(".").pop() ?? "";
 }
 
-function looksEncrypted(bytes: Uint8Array): boolean {
-  const sample = bytes.subarray(0, Math.min(bytes.length, 2_000_000));
-  const text = new TextDecoder("latin1").decode(sample);
-  return text.includes("EncryptionInfo") || text.includes("EncryptedPackage");
-}
-
 function cellOf(cell: SheetCell | undefined): BudgetCell {
   if (!cell) return {};
   if (cell.t === "e") return { error: cell.w || String(cell.v ?? "#ERROR!"), w: cell.w };
@@ -51,6 +48,10 @@ export function gridsFromWorkbook(wb: Workbook, XLSX: SheetJs): BudgetGrid[] {
     const rows: BudgetCell[][] = [];
     if (ref) {
       const range = XLSX.utils.decode_range(ref);
+      // Fail before allocating when a sheet declares more rows or columns than allowed.
+      if (range.e.r >= MAX_SHEET_ROWS || range.e.c >= MAX_SHEET_COLS) {
+        throw new BudgetReadError("size");
+      }
       // Pad from row 1 so a grid index is the Excel row minus one, even when !ref starts lower.
       for (let r = 0; r <= range.e.r; r += 1) {
         const line: BudgetCell[] = [];
@@ -86,15 +87,23 @@ export async function readBudgetBytes(
   fileName: string,
   load: () => Promise<SheetJs>,
 ): Promise<BudgetGrid[]> {
-  if (bytes.byteLength > FILE_MAX_BYTES) throw new BudgetReadError("size");
+  if (bytes.byteLength === 0 || bytes.byteLength > FILE_MAX_BYTES) throw new BudgetReadError("size");
   const ext = extension(fileName);
   if (ext === "csv") return [csvGrid(fileName.replace(/\.[^.]+$/, "") || "csv", bytes)];
   if (ext !== "xlsx" && ext !== "xls") throw new BudgetReadError("format");
-  if (looksEncrypted(bytes)) throw new BudgetReadError("password");
+  if ((ext === "xlsx" && isOle2Container(bytes)) || hasWorkbookEncryptionMarker(bytes)) {
+    throw new BudgetReadError("password");
+  }
   const XLSX = await load();
   let wb: Workbook;
   try {
-    wb = XLSX.read(bytes, { type: "array", cellNF: true, cellText: true, cellDates: false });
+    wb = XLSX.read(bytes, {
+      type: "array",
+      cellNF: true,
+      cellText: true,
+      cellDates: false,
+      sheetRows: MAX_SHEET_ROWS + 1,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (/password|encrypt/i.test(message)) throw new BudgetReadError("password");

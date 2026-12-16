@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { BudgetCell, BudgetGrid } from "@/lib/budget/cells";
 import { csvGrid, csvSeparator, decodeCsv } from "@/lib/budget/csv";
+import { inspectBudgetBytes } from "@/lib/budget/file";
 import { parseSheet, parseWorkbook } from "@/lib/budget/parse";
 import { detectDecimal, parseQuantityText, previewDecimal } from "@/lib/budget/quantity";
-import { readBudgetBytes } from "@/lib/budget/read";
+import { gridsFromWorkbook, readBudgetBytes } from "@/lib/budget/read";
 import { dictionaries } from "@/i18n/dictionaries";
 
 function formula(code: string): BudgetCell {
@@ -429,5 +430,65 @@ describe("budget workbook reader", () => {
     await expect(readBudgetBytes(tiny, "obra.pdf", async () => {
       throw new Error("should not parse");
     })).rejects.toMatchObject({ code: "format" });
+  });
+
+  it("detects OLE2 encrypted xlsx and UTF-16LE EncryptionInfo, and does not flag CSV text", async () => {
+    const ole2 = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x00]);
+    const xlsxMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    const xlsMime = "application/vnd.ms-excel";
+    expect(inspectBudgetBytes(ole2, xlsxMime)).toBe("password");
+    await expect(readBudgetBytes(ole2, "locked.xlsx", async () => {
+      throw new Error("should not parse");
+    })).rejects.toMatchObject({ code: "password" });
+
+    // UTF-16LE "EncryptionInfo" inside an OLE2 container (how Excel stores encrypted OOXML directory entries)
+    const utf16Marker = new Uint8Array("EncryptionInfo".split("").flatMap((ch) => [ch.charCodeAt(0), 0]));
+    const ole2Utf16 = new Uint8Array([...ole2, ...utf16Marker]);
+    expect(inspectBudgetBytes(ole2Utf16, xlsMime)).toBe("password");
+    await expect(readBudgetBytes(ole2Utf16, "locked.xls", async () => {
+      throw new Error("should not parse");
+    })).rejects.toMatchObject({ code: "password" });
+
+    // Plain CSV containing the word "EncryptionInfo" must NOT be flagged as password-protected.
+    const csvBytes = new TextEncoder().encode("Item,Descripcion,Ud,Cant\n1.01,EncryptionInfo module,m2,5\n");
+    expect(inspectBudgetBytes(csvBytes, "text/csv")).toBe("ok");
+    const grids = await readBudgetBytes(csvBytes, "notes.csv", async () => {
+      throw new Error("should not load SheetJS for csv");
+    });
+    expect(grids[0]?.rows[1]?.[1]?.w).toBe("EncryptionInfo module");
+  });
+
+  it("caps Excel and CSV rows (5000) and columns (100) with size error without allocating huge ranges", async () => {
+    const XLSX = await import("xlsx");
+    // Malicious declared range A1:XFD1048576 must fail immediately with size error.
+    expect(() => gridsFromWorkbook({
+      SheetNames: ["Bomb"],
+      Sheets: { Bomb: { "!ref": "A1:XFD1048576" } },
+    }, XLSX as never)).toThrow(/size/);
+
+    // 101 columns fails with size error.
+    expect(() => gridsFromWorkbook({
+      SheetNames: ["Wide"],
+      Sheets: { Wide: { "!ref": "A1:CW2" } },
+    }, XLSX as never)).toThrow(/size/);
+
+    // 5001 rows fails with size error, and readBudgetBytes passes sheetRows cap.
+    let capturedOpts: Record<string, unknown> | null = null;
+    await expect(readBudgetBytes(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), "huge.xlsx", async () => ({
+      read: (_data, opts) => {
+        capturedOpts = opts;
+        return { SheetNames: ["Tall"], Sheets: { Tall: { "!ref": "A1:D5001" } } };
+      },
+      utils: XLSX.utils,
+    }))).rejects.toMatchObject({ code: "size" });
+    expect(capturedOpts).toMatchObject({ sheetRows: 5001 });
+
+    // CSV over 5000 rows fails with size error.
+    const tallCsv = new TextEncoder().encode("a,b\n".repeat(5001));
+    await expect(readBudgetBytes(tallCsv, "tall.csv", async () => XLSX as never)).rejects.toMatchObject({ code: "size" });
+
+    // CSV over 100 columns fails with size error.
+    const wideCsv = new TextEncoder().encode(`${Array.from({ length: 101 }, (_, i) => `c${i}`).join(",")}\n`);
+    await expect(readBudgetBytes(wideCsv, "wide.csv", async () => XLSX as never)).rejects.toMatchObject({ code: "size" });
   });
 });

@@ -6,7 +6,7 @@ import type { BudgetGrid, ColumnMap, DecimalMark } from "@/lib/budget/cells";
 import { fold } from "@/lib/budget/cells";
 import { parseSheet, parseWorkbook, type ReviewRow, type SheetParse } from "@/lib/budget/parse";
 import { previewDecimal } from "@/lib/budget/quantity";
-import { readBudgetBytes } from "@/lib/budget/read";
+import { BudgetReadError, readBudgetBytes } from "@/lib/budget/read";
 import { budgetContentType } from "@/lib/budget/file";
 import {
   finalizeBudgetUpload,
@@ -163,8 +163,13 @@ export function BudgetImportWizard({
       }
       setAcceptedSame(false);
       setStep(parsed.needsDecimal ? "pick" : "sheets");
-    } catch {
-      setError(errors.budgetFileType ?? "");
+    } catch (err) {
+      if (err instanceof BudgetReadError) {
+        const key = err.code === "password" ? "budgetPassword" : err.code === "size" ? "budgetFileTooBig" : "budgetFileType";
+        setError(errors[key] ?? "");
+      } else {
+        setError(errors.budgetFileType ?? "");
+      }
     } finally {
       setBusy(null);
     }
