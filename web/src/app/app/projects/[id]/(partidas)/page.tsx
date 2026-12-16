@@ -480,7 +480,7 @@ export default async function ProjectPage({
     </>
   ) : (
     <>
-      {canEditStructure && (
+      {canEditStructure && !project.archivedAt && (
         <p><Link href={`/app/projects/${project.id}/importar`} className="btn btn-ghost">{P.importBudget}</Link></p>
       )}
       <BloqueCards

@@ -20,11 +20,27 @@ export default async function ImportBudgetPage({ params }: { params: Promise<{ i
 
   const project = await prisma.project.findFirst({
     where: { id, companyId: user.companyId },
-    select: { id: true, segments: { select: { id: true, name: true, closedAt: true }, orderBy: { position: "asc" } } },
+    select: {
+      id: true,
+      archivedAt: true,
+      segments: { select: { id: true, name: true, closedAt: true }, orderBy: { position: "asc" } },
+    },
   });
   if (!project) notFound();
 
-  const latest = user.role === "ADMIN"
+  const { t } = await getDict();
+  const errors = t.serverErrors;
+  if (project.archivedAt) {
+    return (
+      <div className="card budget-import">
+        <h1 className="h-lg">{t.budget.title}</h1>
+        <p className="form-error" role="alert">{errors.archivedObra}</p>
+      </div>
+    );
+  }
+
+  const canUndo = user.role === "ADMIN";
+  const latest = canUndo
     ? await prisma.budgetImport.findFirst({
       where: { projectId: id },
       orderBy: { createdAt: "desc" },
@@ -32,22 +48,25 @@ export default async function ImportBudgetPage({ params }: { params: Promise<{ i
     })
     : null;
   const reason = latest ? await budgetUndoBlock(latest.id, user.companyId) : null;
-  const { t } = await getDict();
-  const errors = t.serverErrors;
+  const undo = latest && reason !== "missing" && reason !== "undone"
+    ? { importId: latest.id, reason }
+    : null;
 
   return (
     <BudgetImportWizard
       projectId={project.id}
+      canUndo={canUndo}
       segments={project.segments.map((segment) => ({
         id: segment.id,
         name: segment.name,
         closedAt: segment.closedAt?.toISOString() ?? null,
       }))}
-      undo={latest ? { importId: latest.id, reason: reason && reason !== "missing" ? reason : null } : null}
+      undo={undo}
       t={t.budget}
       errors={{
         generic: errors.generic,
         unauthorized: errors.unauthorized,
+        archivedObra: errors.archivedObra,
         uploadFailed: errors.uploadFailed,
         blockClosedCreate: errors.blockClosedCreate,
         budgetFileTooBig: errors.budgetFileTooBig,

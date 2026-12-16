@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db";
 import { storage } from "@/lib/storage";
 import { budgetKindForType } from "@/lib/storage/mime";
 import { SIZE_CAP } from "@/lib/registro/upload";
@@ -50,6 +51,13 @@ export async function POST(req: Request) {
     projectId,
   );
   if (!allowed) return Response.json({ error: t.serverErrors.unauthorized }, { status: 403 });
+
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, companyId: user.companyId },
+    select: { archivedAt: true },
+  });
+  if (!project) return Response.json({ error: t.serverErrors.unauthorized }, { status: 403 });
+  if (project.archivedAt) return Response.json({ error: t.serverErrors.archivedObra }, { status: 403 });
 
   if (typeof storage.presignPut !== "function") return Response.json({ direct: false });
 

@@ -56,7 +56,7 @@ export default async function ProjectLayout({
     { id: "ungrouped", name: P.ungrouped, partidas: open(project.partidas) },
   ].filter((group) => group.partidas.length > 0);
   const teamHref = projectTabHref(project.id, "equipo");
-  const canImport = await canManageProjectStructure(
+  const canImport = !project.archivedAt && await canManageProjectStructure(
     { id: sessionUser.id, companyId: sessionUser.companyId, role: sessionUser.role },
     project.id,
   );

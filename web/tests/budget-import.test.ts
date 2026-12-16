@@ -11,7 +11,7 @@ vi.mock("@/auth", () => ({ auth: authMock }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { POST as presignBudget } from "@/app/api/uploads/budget/presign/route";
-import { finalizeBudgetUpload, importBudget, storeBudgetFile, undoBudgetImport, type BudgetLineInput } from "@/app/actions/budget-import";
+import { budgetUndoBlock, finalizeBudgetUpload, importBudget, storeBudgetFile, undoBudgetImport, type BudgetLineInput } from "@/app/actions/budget-import";
 
 let companyId = "";
 let otherCompanyId = "";
@@ -151,7 +151,8 @@ describe("budget import", () => {
       segmentName: "Tope",
       name: `Fila ${index}`,
       budgetCode: String(index),
-      tags: index === 0 ? ["Preliminares"] : [],
+      budgetQuantity: index === 1 ? null : "12.5",
+      tags: index <= 1 ? ["Preliminares"] : [],
     }));
     const created = await importBudget({ projectId, documentId: atCap.documentId, lines: rows });
     expect(created).toMatchObject({ ok: true, count: 1000 });
@@ -160,6 +161,12 @@ describe("budget import", () => {
       include: { tags: { include: { tag: true } } },
     });
     expect(tagged?.tags.map((row) => row.tag.name)).toEqual(["Preliminares"]);
+    const nullQty = await prisma.partida.findFirst({
+      where: { projectId, budgetCode: "1", deletedAt: null },
+      include: { tags: { include: { tag: true } } },
+    });
+    expect(nullQty?.budgetQuantity).toBeNull();
+    expect(nullQty?.tags.map((row) => row.tag.name)).toEqual(["Preliminares"]);
     if (created.ok) await undoBudgetImport(created.importId);
   }, 30_000);
 
@@ -179,7 +186,10 @@ describe("budget import", () => {
     }
 
     const clean = await imported("Limpio");
+    expect(await budgetUndoBlock(clean.importId, companyId)).toBeNull();
     expect(await undoBudgetImport(clean.importId)).toMatchObject({ ok: true });
+    expect(await budgetUndoBlock(clean.importId, companyId)).toBe("undone");
+    expect(await undoBudgetImport(clean.importId)).toMatchObject({ ok: false, errorKey: "budgetNotFound" });
     const gone = await prisma.partida.findUniqueOrThrow({ where: { id: clean.partida.id } });
     expect(gone.deletedAt).not.toBeNull();
     expect(await prisma.segment.findFirst({ where: { projectId, name: "Limpio" } })).toBeNull();
@@ -325,6 +335,33 @@ describe("budget import", () => {
       await storage.remove(goodPut.key).catch(() => {});
     } finally {
       removeSpy.mockRestore();
+    }
+  });
+
+  it("refuses budget uploads, presign, imports, and undos on archived projects for every role", async () => {
+    asUser(adminId, companyId, "ADMIN");
+    const preDoc = await storeBudgetFile(projectId, csv("before-archive.csv", "Item,Descripcion,Ud,Cant\n1.01,Antes,m2,2\n"));
+    expect(preDoc.ok).toBe(true);
+    if (!preDoc.ok) return;
+
+    await prisma.project.update({ where: { id: projectId }, data: { archivedAt: new Date() } });
+    try {
+      expect(await storeBudgetFile(projectId, csv("archived.csv"))).toMatchObject({ ok: false, errorKey: "archivedObra" });
+      expect(await importBudget({
+        projectId,
+        documentId: preDoc.documentId,
+        lines: [line({ segmentName: "Archivado", budgetQuantity: null })],
+      })).toMatchObject({ ok: false, errorKey: "archivedObra" });
+
+      const presignReq = new Request("http://test.local/api/uploads/budget/presign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, contentType: "text/csv", size: 100 }),
+      });
+      const presignRes = await presignBudget(presignReq);
+      expect(presignRes.status).toBe(403);
+    } finally {
+      await prisma.project.update({ where: { id: projectId }, data: { archivedAt: null } });
     }
   });
 });

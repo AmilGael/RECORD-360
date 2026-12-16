@@ -2,7 +2,7 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
-import { Prisma } from "@prisma/client";
+import { Prisma, type Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { storage } from "@/lib/storage";
@@ -113,10 +113,24 @@ async function recordDocument(input: {
   return { documentId: document.id, alreadyImported: duplicate };
 }
 
+async function requireActiveProject(
+  user: { id: string; companyId: string; role: Role },
+  projectId: string,
+): Promise<{ id: string; name: string }> {
+  await requireProjectStructureAccess(user, projectId);
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, companyId: user.companyId },
+    select: { id: true, name: true, archivedAt: true },
+  });
+  if (!project) throw new UserError("unauthorized");
+  if (project.archivedAt) throw new UserError("archivedObra");
+  return { id: project.id, name: project.name };
+}
+
 export async function storeBudgetFile(projectId: string, file: File): Promise<BudgetActionResult<{ documentId: string; alreadyImported: boolean }>> {
   try {
     const user = await requireFreshSession();
-    await requireProjectStructureAccess({ id: user.id, companyId: user.companyId, role: user.role }, projectId);
+    await requireActiveProject({ id: user.id, companyId: user.companyId, role: user.role }, projectId);
     if (file.size <= 0 || file.size > FILE_MAX_BYTES) throw new UserError("budgetFileTooBig");
     const contentType = budgetContentType(file.name, file.type);
     if (!contentType) throw new UserError("budgetFileType");
@@ -152,7 +166,7 @@ export async function finalizeBudgetUpload(input: {
 }): Promise<BudgetActionResult<{ documentId: string; alreadyImported: boolean }>> {
   try {
     const user = await requireFreshSession();
-    await requireProjectStructureAccess({ id: user.id, companyId: user.companyId, role: user.role }, input.projectId);
+    await requireActiveProject({ id: user.id, companyId: user.companyId, role: user.role }, input.projectId);
     const clientSha256 = typeof input.sha256 === "string" && input.sha256.trim() !== ""
       ? input.sha256.trim().toLowerCase()
       : null;
@@ -226,7 +240,7 @@ export async function importBudget(input: {
 }): Promise<BudgetActionResult<{ importId: string; count: number }>> {
   try {
     const user = await requireFreshSession();
-    await requireProjectStructureAccess({ id: user.id, companyId: user.companyId, role: user.role }, input.projectId);
+    const project = await requireActiveProject({ id: user.id, companyId: user.companyId, role: user.role }, input.projectId);
     if (input.lines.length === 0 || input.lines.length > LINE_MAX) throw new UserError("budgetTooManyLines");
     const lines = input.lines.map(cleanLine);
     const document = await prisma.document.findFirst({
@@ -236,13 +250,14 @@ export async function importBudget(input: {
     if (!document) throw new UserError("budgetNotFound");
     if (document.budgetImport) throw new UserError("budgetDuplicate");
 
-    const project = await prisma.project.findFirst({
-      where: { id: input.projectId, companyId: user.companyId },
-      select: { id: true, name: true },
-    });
-    if (!project) throw new UserError("unauthorized");
-
     const importId = await prisma.$transaction(async (tx) => {
+      const currentProject = await tx.$queryRaw<Array<{ id: string; archivedAt: Date | null }>>`
+        SELECT "id", "archivedAt" FROM "Project"
+        WHERE "id" = ${input.projectId} AND "companyId" = ${user.companyId}
+        FOR SHARE
+      `;
+      if (!currentProject[0]) throw new UserError("unauthorized");
+      if (currentProject[0].archivedAt) throw new UserError("archivedObra");
       const segments = await tx.segment.findMany({
         where: { projectId: input.projectId },
         select: { id: true, name: true, closedAt: true, position: true },
@@ -414,8 +429,12 @@ export type UndoBlock =
   | "budgetUndoRequests"
   | "budgetUndoSupervision";
 
-export async function budgetUndoBlock(importId: string, companyId: string): Promise<UndoBlock | "missing" | null> {
-  const row = await prisma.budgetImport.findFirst({
+async function checkBudgetUndoBlock(
+  db: Prisma.TransactionClient | typeof prisma,
+  importId: string,
+  companyId: string,
+): Promise<UndoBlock | "missing" | "undone" | null> {
+  const row = await db.budgetImport.findFirst({
     where: { id: importId, project: { companyId } },
     select: {
       partidas: {
@@ -425,15 +444,20 @@ export async function budgetUndoBlock(importId: string, companyId: string): Prom
     },
   });
   if (!row) return "missing";
+  const undone = await db.auditLog.findFirst({
+    where: { companyId, action: "budget.undo", targetType: "BudgetImport", targetId: importId },
+    select: { id: true },
+  });
+  if (undone) return "undone";
   const ids = row.partidas.map((partida) => partida.id);
   const segmentIds = [...new Set(row.partidas.map((partida) => partida.segmentId).filter((id): id is string => Boolean(id)))];
   if (ids.length === 0) return null;
   const [registros, signatures, requests, observations] = await Promise.all([
-    prisma.registro.count({ where: { partidaId: { in: ids } } }),
-    prisma.signature.count({ where: { partidaId: { in: ids } } }),
-    prisma.changeRequestPartida.count({ where: { partidaId: { in: ids } } }),
+    db.registro.count({ where: { partidaId: { in: ids } } }),
+    db.signature.count({ where: { partidaId: { in: ids } } }),
+    db.changeRequestPartida.count({ where: { partidaId: { in: ids } } }),
     segmentIds.length
-      ? prisma.supervisionObservation.count({ where: { segmentId: { in: segmentIds } } })
+      ? db.supervisionObservation.count({ where: { segmentId: { in: segmentIds } } })
       : Promise.resolve(0),
   ]);
   if (registros > 0) return "budgetUndoRegistros";
@@ -443,20 +467,32 @@ export async function budgetUndoBlock(importId: string, companyId: string): Prom
   return null;
 }
 
+export async function budgetUndoBlock(importId: string, companyId: string): Promise<UndoBlock | "missing" | "undone" | null> {
+  return checkBudgetUndoBlock(prisma, importId, companyId);
+}
+
 export async function undoBudgetImport(importId: string): Promise<BudgetActionResult<{ projectId: string }>> {
   try {
     const user = await requireFreshSession();
     if (user.role !== "ADMIN") throw new UserError("unauthorized");
-    const row = await prisma.budgetImport.findFirst({
-      where: { id: importId, project: { companyId: user.companyId } },
-      select: { id: true, projectId: true, createdSegmentIds: true },
-    });
-    if (!row) throw new UserError("budgetNotFound");
-    const block = await budgetUndoBlock(importId, user.companyId);
-    if (block === "missing") throw new UserError("budgetNotFound");
-    if (block) throw new UserError(block);
 
-    await prisma.$transaction(async (tx) => {
+    const projectId = await prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<
+        Array<{ id: string; projectId: string; createdSegmentIds: string[]; archivedAt: Date | null }>
+      >`
+        SELECT bi."id", bi."projectId", bi."createdSegmentIds", p."archivedAt"
+        FROM "BudgetImport" bi
+        JOIN "Project" p ON p."id" = bi."projectId"
+        WHERE bi."id" = ${importId} AND p."companyId" = ${user.companyId}
+        FOR UPDATE OF bi
+      `;
+      const row = locked[0];
+      if (!row) throw new UserError("budgetNotFound");
+      if (row.archivedAt) throw new UserError("archivedObra");
+      const block = await checkBudgetUndoBlock(tx, importId, user.companyId);
+      if (block === "missing" || block === "undone") throw new UserError("budgetNotFound");
+      if (block) throw new UserError(block);
+
       const partidas = await tx.partida.findMany({
         where: { budgetImportId: importId, deletedAt: null },
         select: { id: true, segmentId: true },
@@ -485,10 +521,11 @@ export async function undoBudgetImport(importId: string): Promise<BudgetActionRe
         targetId: importId,
         summary: `${partidas.length} partidas`,
       });
-    });
-    revalidatePath(`/app/projects/${row.projectId}`);
+      return row.projectId;
+    }, { timeout: 30_000, maxWait: 10_000 });
+    revalidatePath(`/app/projects/${projectId}`);
     revalidatePath("/app", "layout");
-    return { ok: true, projectId: row.projectId };
+    return { ok: true, projectId };
   } catch (error) {
     return fail(error);
   }

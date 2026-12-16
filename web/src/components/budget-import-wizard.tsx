@@ -75,12 +75,14 @@ function columnCount(grid: BudgetGrid): number {
 
 export function BudgetImportWizard({
   projectId,
+  canUndo,
   segments,
   undo,
   t,
   errors,
 }: {
   projectId: string;
+  canUndo: boolean;
   segments: SegmentChoice[];
   undo: { importId: string; reason: string | null } | null;
   t: Copy;
@@ -456,7 +458,7 @@ export function BudgetImportWizard({
               <Link href={`/app/projects/${projectId}`}>{fileName}</Link>
             </p>
           )}
-          {!undone && (
+          {!undone && canUndo && (
             <button type="button" className="btn btn-ghost" disabled={Boolean(busy)} onClick={() => void runUndo(created.importId)}>
               {busy === t.undoing ? t.undoing : t.undo}
             </button>
