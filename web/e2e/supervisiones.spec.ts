@@ -18,7 +18,7 @@ const PNG = Buffer.from(
 );
 
 async function obraPath(page: Page): Promise<string> {
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await page.waitForLoadState("networkidle");
   const obra = page.getByRole("link", { name: startsWith(OBRA) }).first();
   await expect(obra).toBeVisible();
