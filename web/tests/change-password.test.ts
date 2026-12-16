@@ -3,11 +3,14 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 
 const authMock = vi.hoisted(() => vi.fn());
-vi.mock("@/auth", () => ({ auth: authMock }));
+const signOutMock = vi.hoisted(() => vi.fn());
+vi.mock("@/auth", () => ({ auth: authMock, signOut: signOutMock }));
 
 import { changeOwnPassword } from "@/app/actions/account";
 import { dictionaries } from "@/i18n/dictionaries";
 import { rejectedText } from "./helpers/user-message";
+import { requireFreshSession } from "@/lib/auth/session";
+import { rateLimitReset } from "@/lib/auth/rate-limit";
 
 let companyId = "", userId = "";
 const tag = `change-pw-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -33,6 +36,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await rateLimitReset(`pwchange:${userId}`);
   await prisma.auditLog.deleteMany({ where: { companyId } });
   await prisma.user.deleteMany({ where: { id: userId } });
   await prisma.company.deleteMany({ where: { id: companyId } });
@@ -45,6 +49,12 @@ describe("changeOwnPassword", () => {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
     expect(await bcrypt.compare("new-password-456", user.passwordHash!)).toBe(true);
     expect(await prisma.auditLog.count({ where: { targetId: userId, action: "user.password_changed" } })).toBe(1);
+    // Every session is revoked, this one included, and the user is sent to log in again.
+    expect(user.sessionVersion).toBe(1);
+    expect(signOutMock).toHaveBeenCalledWith({ redirectTo: "/login?reset=1" });
+    await expect(requireFreshSession()).rejects.toThrow(/Forbidden/);
+    // Later cases act as a fresh session issued after the change.
+    authMock.mockResolvedValue({ user: { id: userId, companyId, role: "ADMIN", sessionVersion: 1 } });
   });
 
   it("rejects a wrong current password and keeps the old hash", async () => {
@@ -83,5 +93,19 @@ describe("changeOwnPassword", () => {
     );
     const after = (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).passwordHash;
     expect(after).toBe(before);
+  });
+
+  it("caps current-password attempts at 5 per 15 minutes per user", async () => {
+    await rateLimitReset(`pwchange:${userId}`);
+    for (let i = 0; i < 5; i++) {
+      expect(await rejectedText(call("wrong-password-123", "another-password-456"))).toBe(
+        dictionaries.es.serverErrors.wrongCurrentPassword,
+      );
+    }
+    // Even the right password is refused once the window is spent.
+    expect(await rejectedText(call("new-password-456", "another-password-456"))).toBe(
+      dictionaries.es.serverErrors.tooManyAttempts,
+    );
+    await rateLimitReset(`pwchange:${userId}`);
   });
 });

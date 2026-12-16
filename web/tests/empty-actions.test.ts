@@ -144,7 +144,7 @@ describe("overview empty states", () => {
     expect(hrefs(html.slice(html.indexOf("empty-state")))).toEqual(["/app/projects/p1?block=b"]);
   });
 
-  it.each([[0, "/app"], [2, "/app/projects/p1?block=__ungrouped"]])(
+  it.each([[0, "/app/obras"], [2, "/app/projects/p1?block=__ungrouped"]])(
     "gives a viewer of a project with no blocks and %i loose partidas somewhere to go",
     async (ungroupedCount, target) => {
       const { BloqueCards } = await import("@/components/bloque-cards");

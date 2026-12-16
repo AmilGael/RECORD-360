@@ -23,7 +23,7 @@ for (const lang of ["es", "en"] as const) {
 
       const t = dictionaries[lang];
       await loginAs(page, "admin");
-      await page.goto("/app");
+      await page.goto("/app/obras");
       await follow(page, startsWith(OBRA));
       await page.goto(`${new URL(page.url()).pathname}/solicitudes`);
       await page.getByRole("button", { name: t.changes.new }).click();

@@ -21,7 +21,7 @@ for (const lang of ["es", "en"] as const) {
       await setLang(page, lang);
       await setTheme(page, theme);
       await loginAs(page, "admin");
-      await page.goto("/app");
+      await page.goto("/app/obras");
       const obra = page.getByRole("link", { name: startsWith(OBRA) }).first();
       await page.goto((await obra.getAttribute("href"))!);
       const bloque = page.getByRole("link", { name: startsWith("Cocina") }).first();
@@ -69,7 +69,7 @@ test("a short bloque keeps two-column cards", async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await setLang(page, "es");
   await loginAs(page, "admin");
-  await page.goto("/app");
+  await page.goto("/app/obras");
   const obra = page.getByRole("link", { name: startsWith(OBRA) }).first();
   await page.goto((await obra.getAttribute("href"))!);
   const bloque = page.getByRole("link", { name: startsWith("Lavandería") }).first();

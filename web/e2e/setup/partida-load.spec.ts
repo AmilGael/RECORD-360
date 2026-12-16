@@ -12,7 +12,7 @@ async function openCarga(page: Parameters<typeof loginAs>[0], firstName: string)
   await page.emulateMedia({ reducedMotion: "reduce" });
   await setLang(page, "es");
   await loginAs(page, "admin");
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   await follow(page, startsWith("Carga"));
   await expect(page).toHaveURL(/[?&]block=/);

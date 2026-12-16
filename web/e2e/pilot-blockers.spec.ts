@@ -20,7 +20,7 @@ for (const lang of langs) {
     await page.getByLabel(t.login.password, { exact: true }).fill(password);
     await page.getByRole("button", { name: t.login.submit }).click();
     await page.waitForURL((url) => url.pathname === "/app");
-    await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: t.activity.title })).toBeVisible();
   });
 
   for (const theme of themes) {
@@ -76,7 +76,7 @@ for (const lang of langs) {
       // would report the abandoned boundary now as error #419 (a pageerror).
       await page.getByRole("link", { name: t.errors.backToApp }).click();
       await page.waitForURL((url) => url.pathname === "/app");
-      await expect(page.getByRole("heading", { level: 1, name: t.dash.title })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: t.activity.title })).toBeVisible();
     });
   }
 }

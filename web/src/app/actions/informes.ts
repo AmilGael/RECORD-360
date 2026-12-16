@@ -118,7 +118,10 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
   // A report that is ready or on its way is never generated (and billed) again,
   // and no key moves.
   if (holder && holder.status !== "FAILED") {
-    if (previous) revalidatePath(historyPath);
+    if (previous) {
+      revalidatePath(historyPath);
+      revalidatePath("/app");
+    }
     return answered(holder);
   }
 
@@ -202,6 +205,7 @@ async function generate(user: SessionUser, request: Request, previous?: Attempt 
 
   const finished = await finishInforme(queued, user.companyId, outcome);
   revalidatePath(historyPath);
+  revalidatePath("/app");
   if (!finished) return { ok: false, error: t.serverErrors.informeTimedOut };
   if ("error" in outcome) return { ok: false, error: t.serverErrors[outcome.error] };
   return { ok: true, informeId: queued.id, status: "READY" };

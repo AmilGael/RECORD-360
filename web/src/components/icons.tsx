@@ -522,6 +522,58 @@ export function RotateCw({ size = 14, className, style }: IconProps) {
   );
 }
 
+export function Activity({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+    </svg>
+  );
+}
+
+export function Building({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <rect x="4" y="3" width="16" height="18" rx="1.5" />
+      <path d="M9 21v-4h6v4" />
+      <path d="M8.5 7.5h1M14.5 7.5h1M8.5 11.5h1M14.5 11.5h1" />
+    </svg>
+  );
+}
+
+export function TreeDiagram({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <rect x="9" y="3" width="6" height="4.5" rx="1" />
+      <rect x="3" y="16.5" width="6" height="4.5" rx="1" />
+      <rect x="15" y="16.5" width="6" height="4.5" rx="1" />
+      <path d="M12 7.5V12M6 16.5V12h12v4.5" />
+    </svg>
+  );
+}
+
+export function Crosshair({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <circle cx="12" cy="12" r="7" />
+      <line x1="12" y1="2.5" x2="12" y2="6" />
+      <line x1="12" y1="18" x2="12" y2="21.5" />
+      <line x1="2.5" y1="12" x2="6" y2="12" />
+      <line x1="18" y1="12" x2="21.5" y2="12" />
+    </svg>
+  );
+}
+
+export function Maximize({ size = 14, className, style }: IconProps) {
+  return (
+    <svg {...base(size)} className={className} style={style}>
+      <path d="M4 9V5a1 1 0 0 1 1-1h4" />
+      <path d="M20 9V5a1 1 0 0 0-1-1h-4" />
+      <path d="M4 15v4a1 1 0 0 0 1 1h4" />
+      <path d="M20 15v4a1 1 0 0 1-1 1h-4" />
+    </svg>
+  );
+}
+
 export function Settings({ size = 14, className, style }: IconProps) {
   return (
     <svg {...base(size)} className={className} style={style}>

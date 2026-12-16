@@ -82,3 +82,29 @@ export function passwordResetLinkEmail(to: string, name: string, resetUrl: strin
       `<p>Si no solicitaste este cambio, ignora este correo. Tu contraseña actual sigue vigente.</p>`,
   };
 }
+
+/**
+ * Sent to the OLD address when a member's email moves, so a takeover can't go
+ * unnoticed. `sessionsRevoked` is false when an admin changed their own address.
+ */
+export function emailChangedNoticeEmail(
+  to: string,
+  name: string,
+  newEmail: string,
+  { sessionsRevoked }: { sessionsRevoked: boolean },
+): EmailMessage {
+  const who = sessionsRevoked ? "Un administrador de tu empresa cambió" : "Se cambió";
+  const closed = sessionsRevoked ? " Se cerraron tus sesiones abiertas." : "";
+  return {
+    to,
+    subject: `${APP_NAME}: cambiaron el correo de tu cuenta`,
+    text:
+      `Hola ${name},\n\n` +
+      `${who} el correo de tu cuenta de ${APP_NAME} a ${newEmail}.${closed}\n\n` +
+      `Si no esperabas este cambio, contacta a tu empresa de inmediato.`,
+    html:
+      `<p>Hola ${esc(name)},</p>` +
+      `<p>${who} el correo de tu cuenta de <b>${APP_NAME}</b> a ${esc(newEmail)}.${closed}</p>` +
+      `<p>Si no esperabas este cambio, contacta a tu empresa de inmediato.</p>`,
+  };
+}

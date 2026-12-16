@@ -130,6 +130,7 @@ export async function purgePartida(formData: FormData) {
   revalidatePath(`/app/projects/${purged.projectId}`);
   revalidatePath(`/app/partidas/${purged.id}`);
   revalidatePath("/app");
+  revalidatePath("/app/obras");
   await createNotifications(recipientIds.map((userId) => ({
     companyId,
     userId,

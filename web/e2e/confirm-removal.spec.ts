@@ -72,14 +72,14 @@ for (const lang of ["es", "en"] as const) {
         expect((await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).archivedAt).toBeNull();
 
         // And from the obras list.
-        await page.goto("/app");
+        await page.goto("/app/obras");
         await page.waitForLoadState("networkidle");
         const card = page.locator(".project-card").filter({ hasText: name });
         // Archivar lives in the card's Más acciones menu.
         // A dev server now and then leaves a freshly loaded page unhydrated, so
         // nothing on it answers; load it again until the menu does.
         await expect(async () => {
-          await page.goto("/app");
+          await page.goto("/app/obras");
           await page.waitForLoadState("networkidle");
           await card.getByRole("button", { name: t.project.moreActions, exact: true }).click({ timeout: 2000 });
           await card.getByRole("button", { name: t.dash.archive, exact: true }).click({ timeout: 2000 });
