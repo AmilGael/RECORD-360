@@ -28,6 +28,7 @@ type Copy = BudgetFactCopy & {
   decimalDot: string;
   decimalComma: string;
   decimalPreview: string;
+  decimalUnreadable: string;
   sheetsTitle: string;
   sheetHidden: string;
   sheetEmpty: string;
@@ -301,7 +302,7 @@ export function BudgetImportWizard({
             const preview = previewDecimal(sample);
             return (
               <p key={sample} className="text-sm">
-                {t.decimalPreview.replace("{sample}", sample).replace("{value}", `${t.decimalDot} ${preview.dot ?? "—"} / ${t.decimalComma} ${preview.comma ?? "—"}`)}
+                {t.decimalPreview.replace("{sample}", sample).replace("{value}", `${t.decimalDot} ${preview.dot ?? t.decimalUnreadable} / ${t.decimalComma} ${preview.comma ?? t.decimalUnreadable}`)}
               </p>
             );
           })}
