@@ -63,6 +63,15 @@ describe("POST /api/uploads/presign", () => {
     const res = await POST(req({ projectId: "p1", contentType: "image/svg+xml", size: 1000 }));
     expect(res.status).toBe(415);
   });
+  it("rejects a spreadsheet on the registro upload", async () => {
+    const res = await POST(req({
+      projectId: "p1",
+      contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      size: 1000,
+    }));
+    expect(res.status).toBe(415);
+    expect(presignPut).not.toHaveBeenCalled();
+  });
   it("rejects an oversize file with a message", async () => {
     const res = await POST(req({ projectId: "p1", contentType: "application/pdf", size: 31 * 1024 * 1024 }));
     expect(res.status).toBe(413);

@@ -82,7 +82,7 @@ describe("R-22 the app screens carry no hardcoded Spanish", () => {
 
   it("names the media groups instead of printing the file type enum", () => {
     expect(read("components/bloque-spaces-panel.tsx")).not.toContain('<div className="media-group-head">{kind}</div>');
-    expect(dictionaries.es.project.mediaKinds).toEqual({ IMAGE: "Imágenes", VIDEO: "Videos", AUDIO: "Audios", PDF: "PDF" });
-    expect(dictionaries.en.project.mediaKinds).toEqual({ IMAGE: "Images", VIDEO: "Videos", AUDIO: "Audio", PDF: "PDF" });
+    expect(dictionaries.es.project.mediaKinds).toEqual({ IMAGE: "Imágenes", VIDEO: "Videos", AUDIO: "Audios", PDF: "PDF", SPREADSHEET: "Hojas de cálculo" });
+    expect(dictionaries.en.project.mediaKinds).toEqual({ IMAGE: "Images", VIDEO: "Videos", AUDIO: "Audio", PDF: "PDF", SPREADSHEET: "Spreadsheets" });
   });
 });

@@ -124,6 +124,33 @@ describe("purgeProject — ADMIN-only permanent deletion", () => {
     await prisma.project.delete({ where: { id: other.id } });
   });
 
+  it("purges an archived obra that has an import and imported partidas", async () => {
+    asAdmin();
+    const p = await makeArchivedProject("with-import");
+    const document = await prisma.document.create({
+      data: {
+        projectId: p.id,
+        kind: "PRESUPUESTO",
+        fileName: "presupuesto.xlsx",
+        url: "/api/media/presupuesto.xlsx",
+        sha256: "ab",
+        fileType: "SPREADSHEET",
+        uploadedById: adminId,
+      },
+    });
+    const budgetImport = await prisma.budgetImport.create({
+      data: { projectId: p.id, documentId: document.id, importedById: adminId, lineCount: 1 },
+    });
+    await prisma.partida.create({
+      data: { projectId: p.id, name: "Muro importado", budgetImportId: budgetImport.id, budgetCode: "1.01" },
+    });
+    await swallowRedirect(purgeProject(fd(p.id)));
+    expect(await prisma.project.count({ where: { id: p.id } })).toBe(0);
+    expect(await prisma.budgetImport.count({ where: { id: budgetImport.id } })).toBe(0);
+    expect(await prisma.partida.count({ where: { projectId: p.id } })).toBe(0);
+    expect(await prisma.document.count({ where: { id: document.id } })).toBe(0);
+  });
+
   it("refuses when the project has an Informe — returns cannotPurgeObra and keeps project", async () => {
     asAdmin();
     const p = await makeArchivedProject("has-informe");

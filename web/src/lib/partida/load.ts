@@ -24,6 +24,7 @@ export const loadPartida = cache(
           },
         },
         segment: { select: { id: true, name: true, closedAt: true } },
+        budgetImport: { select: { document: { select: { url: true, fileName: true } } } },
       },
     }),
 );

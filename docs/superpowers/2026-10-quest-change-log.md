@@ -390,3 +390,26 @@ One entry per quest PR. Audience: Gamaliel and the next AI agent working in this
   - The sibling cap is 16 KB so 300 photos plus maximum-length descriptions stay under 5.5 MB. Netlify's buffered response is 6 MB (docs.netlify.com/build/functions/configuration/, 2026-09-17).
   - The run leaves sealed supervisions on E2E Obra Demo. Q7b left "Pruebas automáticas" in Sala at 12%.
 
+## Q8: Budget import (feat/budget-import, 2026-12-15)
+
+- **What users will notice:** On an obra, Importar presupuesto takes an Excel or CSV file. The app proposes bloques and partidas. A person reviews them, edits names, and confirms before anything is created. The file stays as evidence. Each partida can show a Presupuesto block: code, the original description, unit, quantity, and a link back to the sheet and row. No prices are stored. An administrator can undo the import until an imported partida has registros, signatures, a linked request, or the bloque has a supervision observation.
+- **What changed in code:**
+  - Parsing runs in the browser, and only the import page loads SheetJS 0.20.3 (the official tarball, not the npm 0.18 package). A code that is not a single letter, plus a unit or a numeric quantity, is an item. An integer code with an empty unit and an empty quantity stays a chapter. On a sheet with no codes, a description plus a unit plus a numeric quantity is an item. On a sheet that already has coded items, those code-less rows stay sub-lines, unchecked and still checkable. A header the synonyms miss leaves the sheet unchecked until the person picks the header row and the columns. The decimal mark is one choice for the whole file. A formula with no cached value stores no quantity and a warning. A row with a broken code and a description stays visible. Continuation lines append to the original description only. A sheet named like a summary, or one whose rows are mostly totals, starts unchecked.
+  - Upload uses a budget-only presign route. Registros still cannot upload a spreadsheet. The evidence file is served as a download.
+- **Migrations:** `web/prisma/migrations/20261215120000_budget_import/migration.sql`. `PRESUPUESTO` on `DocumentKind`, `SPREADSHEET` on `AttachmentType`, `BudgetImport` with RLS and no policies, and the budget columns on `Partida`. No price columns.
+- **Rules for future work:**
+  - Do not add spreadsheet MIME types to the registro allowlist.
+  - Do not store a price. The cap is 1,000 lines, 10 MB, names of 200 characters, and original descriptions of 2,000.
+  - Undo never deletes the evidence file or the `BudgetImport` row.
+  - The real budget files stay in gitignored `web/e2e/fixtures/budgets/`. Do not commit them or quote them.
+- **How to verify:** `npm run lint` (0 errors, 3 pre-existing warnings). `tsc --noEmit` clean. `npm test`: 186 files, 1422 tests. `npm run build` succeeded. Playwright `E2E_PROD=1 --workers=1`: `e2e/budget-import.spec.ts` 2 passed, phone and desktop, each looping es, en, night, and day. `e2e/partida-panel.spec.ts` and `e2e/partida-detail.spec.ts` passed on both projects. `e2e/project-header.spec.ts` reached the unstaffed obra and stopped: this local database has no E2E Obra Equipo.
+- **Local check (not committed):** file 1, 8 bloques from checked sheets, 202 items start checked, 45 chapters, 87 totals. The summary sheet stays unchecked (2 items, 2 totals). File 2, 10 bloques including 3 level breaks, 370 items start checked, 80 chapters, 83 totals. Its summary sheet stays unchecked (7 items). File 3, 1 bloque, 145 items, 14 chapters, 1 total. The analysis sheet and the three sheets with no header stay unchecked. None of the three files asked for a decimal mark, because the quantities are numeric cells.
+- **Known limits:**
+  - File 1, the proposal sheet starts checked. A person unchecks it.
+  - A line marked optional and not included in the total stays visible and starts unchecked. On a sheet that mixes formula codes with typed numbers, a typed code whose chapter number is below the highest already seen starts unchecked, and the next line that continues upward starts checked. A sheet where every code is typed is left alone. The review says why. An integer with no description is a heading.
+  - File 1, one sheet still lists 90 items. 89 start checked. An asterisk note does not open a bloque.
+  - File 2 still lists the survey gaps as items. The optional lines and the pasted trailing pair start unchecked. Rows whose code is an Excel error stay visible and unchecked. Rows with a broken quantity stay items with no quantity. One sheet keeps two different lines that share a code, so its count stays one above the survey.
+  - File 3's chapter count matches the survey's 14. Duplicate codes are kept, with a warning.
+  - Lettered sub-lines start unchecked.
+  - The R2 upload path is the same presign shape as Planos. This run used local disk.
+

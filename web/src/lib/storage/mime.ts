@@ -1,10 +1,10 @@
 import path from "node:path";
-import { ALLOWED } from "./upload-types";
+import { ALLOWED, BUDGET_ALLOWED } from "./upload-types";
 
-export { attachmentKindForType, extensionForType } from "./upload-types";
+export { attachmentKindForType, budgetKindForType, extensionForType } from "./upload-types";
 
 const EXT_TO_TYPE: Record<string, string> = Object.fromEntries(
-  Object.entries(ALLOWED).map(([type, { ext }]) => [ext, type]),
+  [...Object.entries(ALLOWED), ...Object.entries(BUDGET_ALLOWED)].map(([type, { ext }]) => [ext, type]),
 );
 
 /** Content-Type for a stored key, derived from its extension, or undefined. */

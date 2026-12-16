@@ -96,6 +96,37 @@ describe("partida soft delete (ADMIN only)", () => {
     await prisma.segment.delete({ where: { id: seg.id } });
   });
 
+  it("deletes an empty imported partida and leaves the import", async () => {
+    asAdmin();
+    const document = await prisma.document.create({
+      data: {
+        projectId,
+        kind: "PRESUPUESTO",
+        fileName: "presupuesto.xlsx",
+        url: "/api/media/presupuesto.xlsx",
+        sha256: "cd",
+        fileType: "SPREADSHEET",
+        uploadedById: adminId,
+      },
+    });
+    const budgetImport = await prisma.budgetImport.create({
+      data: { projectId, documentId: document.id, importedById: adminId, lineCount: 1 },
+    });
+    const p = await prisma.partida.create({
+      data: { projectId, name: "Muro importado", budgetImportId: budgetImport.id, budgetCode: "1.01" },
+    });
+    try {
+      await deletePartida(fd(p.id));
+      const after = await prisma.partida.findUniqueOrThrow({ where: { id: p.id } });
+      expect(after.deletedAt).not.toBeNull();
+      expect(after.budgetImportId).toBe(budgetImport.id);
+      expect(await prisma.budgetImport.count({ where: { id: budgetImport.id } })).toBe(1);
+    } finally {
+      await prisma.partida.delete({ where: { id: p.id } });
+      await prisma.document.delete({ where: { id: document.id } });
+    }
+  });
+
   it("deletePartida and restorePartida are idempotent with a single audit entry on double submit", async () => {
     asAdmin();
     const p = await prisma.partida.create({ data: { projectId, name: "DoubleSubmit" } });

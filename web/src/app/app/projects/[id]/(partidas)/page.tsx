@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireFreshSession } from "@/lib/auth/session";
 import { notFound, redirect } from "next/navigation";
@@ -391,6 +392,7 @@ export default async function ProjectPage({
               dueDateLabel: P.dueDateLabel, dueLabel: t.pendingWork.dueLabel, overdue: t.pendingWork.overdue,
               signatures: t.signatures.title, noSignatures: t.signatures.none,
               sign: t.signatures.sign, moreActions: P.moreActions,
+              budget: t.budget,
               concludeHint: t.ui.concludeHint,
               progressEntry: t.record.progressEntry,
               history: {
@@ -478,6 +480,9 @@ export default async function ProjectPage({
     </>
   ) : (
     <>
+      {canEditStructure && !project.archivedAt && (
+        <p><Link href={`/app/projects/${project.id}/importar`} className="btn btn-ghost">{P.importBudget}</Link></p>
+      )}
       <BloqueCards
         projectId={project.id}
         bloques={bloqueCards}

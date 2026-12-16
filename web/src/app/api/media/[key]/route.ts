@@ -16,6 +16,12 @@ const BASE_SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
 };
 
+function spreadsheet(contentType: string): boolean {
+  return contentType === "text/csv"
+    || contentType === "application/vnd.ms-excel"
+    || contentType.includes("spreadsheet");
+}
+
 function errorResponse(body: string, status: number): Response {
   return new Response(body, { status, headers: BASE_SECURITY_HEADERS });
 }
@@ -98,7 +104,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ key: string }>
       headers: {
         ...BASE_SECURITY_HEADERS,
         "Content-Type": contentType,
-        "Content-Disposition": `inline; filename="${safeKey}"`,
+        "Content-Disposition": `${spreadsheet(contentType) ? "attachment" : "inline"}; filename="${safeKey}"`,
         // Chrome renders a PDF by wrapping its viewer in a synthetic HTML page;
         // the `sandbox` directive blocks that viewer outright (crbug 413851), so
         // "Ver plano" downloaded or blanked instead of rendering. PDFs get a CSP

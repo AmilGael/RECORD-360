@@ -76,6 +76,18 @@ describe("createChangeRequest", () => {
     expect(revalidatePathMock).toHaveBeenCalledWith("/app", "layout");
   });
 
+  it("rejects a spreadsheet attached to a change request", async () => {
+    authMock.mockResolvedValue({ user: { id: residentId, companyId, role: "RESIDENT" } });
+    const form = fd({ ...VALID, projectId, title: "Con planilla", description: "no", segmentIds: [segmentA], reminderDueAt: "2027-01-15T10:00" });
+    form.append("evidence", new File([new Uint8Array([1, 2, 3])], "presupuesto.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }));
+    const state = await createChangeRequest(INITIAL, form);
+    expect(state.status).toBe("error");
+    expect(state.message).toMatch(/no permitido|isn't allowed/i);
+    expect(await prisma.changeRequest.count({ where: { projectId, title: "Con planilla" } })).toBe(0);
+  });
+
   it("stores kind and severity on creation", async () => {
     authMock.mockResolvedValue({ user: { id: residentId, companyId, role: "RESIDENT" } });
     await createChangeRequest(INITIAL, fd({ ...VALID, kind: "ALERT", severity: "CRITICAL", projectId, title: "Fuga de agua", segmentIds: [segmentA], reminderDueAt: "2027-01-15T10:00" }));

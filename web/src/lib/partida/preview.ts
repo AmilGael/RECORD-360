@@ -38,6 +38,15 @@ export type PartidaPreview = {
   /** Newest first. The role is the stored enum; the view localizes it. */
   signatures: { id: string; signerName: string; signerRole: string; signedAt: string }[];
   progress: PartidaProgress | null;
+  budget?: {
+    code: string;
+    description: string;
+    unit: string;
+    quantity: string | null;
+    source: string;
+    fileUrl: string;
+    fileName: string;
+  } | null;
 };
 
 /** Latest registro time per partida, one groupBy. Missing ids are absent from the map. */
@@ -68,6 +77,12 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       dueDate: true,
       segment: { select: { id: true, name: true, closedAt: true } },
       tags: { select: { tag: { select: { name: true } } } },
+      budgetCode: true,
+      budgetDescription: true,
+      budgetUnit: true,
+      budgetQuantity: true,
+      budgetSource: true,
+      budgetImport: { select: { document: { select: { url: true, fileName: true } } } },
       _count: { select: { registros: true } },
     },
   });
@@ -160,5 +175,16 @@ export async function getPartidaPreview(user: SessionUser, partidaId: string): P
       signedAt: s.signedAt.toISOString(),
     })),
     progress,
+    budget: partida.budgetDescription && partida.budgetImport
+      ? {
+        code: partida.budgetCode ?? "",
+        description: partida.budgetDescription,
+        unit: partida.budgetUnit ?? "",
+        quantity: partida.budgetQuantity?.toString() ?? null,
+        source: partida.budgetSource ?? "",
+        fileUrl: partida.budgetImport.document.url,
+        fileName: partida.budgetImport.document.fileName ?? "",
+      }
+      : null,
   };
 }
