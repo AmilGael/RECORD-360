@@ -32,6 +32,17 @@ export type SyncObservationInput = {
 export type SyncSuccess = { ok: true; id: string; created: boolean };
 export type SyncIncomplete = { ok: false; missing: string[] };
 
+const COPY_BATCH_SIZE = 10;
+
+function isSupervisionIdempotencyConflict(err: unknown): boolean {
+  if (typeof err !== "object" || err === null || (err as { code?: string }).code !== "P2002") return false;
+  const target = (err as { meta?: { target?: unknown } }).meta?.target;
+  if (Array.isArray(target)) {
+    return target.length === 2 && target.includes("projectId") && target.includes("idempotencyKey");
+  }
+  return typeof target === "string" && target.includes("projectId") && target.includes("idempotencyKey");
+}
+
 function parseInstant(value: string, now: number): Date {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) throw new UserError("supervisionFuture");
@@ -90,7 +101,7 @@ export async function syncSupervision(
   const stagedById = new Map(staged.map((row) => [row.clientPhotoId, row]));
   const missing = photoIds.filter((id) => {
     const row = stagedById.get(id);
-    return !row || !row.verifiedAt || !row.sha256 || !row.pdfSha256 || row.bytes == null;
+    return !row || !row.verifiedAt || !row.sha256 || !row.pdfSha256 || row.bytes == null || row.expiresAt.getTime() <= nowMs;
   });
   if (missing.length > 0) return { ok: false, missing };
 
@@ -100,9 +111,52 @@ export async function syncSupervision(
   const signatureBytes = await readObject(author.signatureKey, disk);
   const signatureSha256 = sha256Buffer(signatureBytes);
   const contentType = contentTypeForKey(author.signatureKey) ?? "image/png";
-  const copy = await disk.put({ buffer: signatureBytes, filename: "signature", contentType });
+
+  const copiedKeys: string[] = [];
+  const copiedPhotos = new Map<string, { key: string; pdfKey: string; url: string }>();
 
   try {
+    const copy = await disk.put({ buffer: signatureBytes, filename: "signature", contentType });
+    copiedKeys.push(copy.key);
+
+    // Copy each verified staged object (view and pdf) to a fresh server-minted
+    // key so no previously issued client PUT URL targets a sealed key, and
+    // re-hash the bytes before sealing to detect any post-confirm tampering.
+    for (let i = 0; i < photoIds.length; i += COPY_BATCH_SIZE) {
+      const batch = photoIds.slice(i, i + COPY_BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map(async (clientPhotoId) => {
+          const row = stagedById.get(clientPhotoId)!;
+          let viewBytes: Buffer;
+          let pdfBytes: Buffer;
+          try {
+            [viewBytes, pdfBytes] = await Promise.all([
+              readObject(row.key, disk),
+              readObject(row.pdfKey, disk),
+            ]);
+          } catch {
+            throw new UserError("supervisionPhotoInvalid");
+          }
+          if (sha256Buffer(viewBytes) !== row.sha256 || sha256Buffer(pdfBytes) !== row.pdfSha256) {
+            throw new UserError("supervisionPhotoInvalid");
+          }
+          const viewCopy = await disk.put({ buffer: viewBytes, filename: "photo.jpg", contentType: "image/jpeg" });
+          copiedKeys.push(viewCopy.key);
+          const pdfCopy = await disk.put({ buffer: pdfBytes, filename: "photo-pdf.jpg", contentType: "image/jpeg" });
+          copiedKeys.push(pdfCopy.key);
+          return { clientPhotoId, key: viewCopy.key, pdfKey: pdfCopy.key, url: viewCopy.url };
+        }),
+      );
+      for (const res of results) {
+        if (res.status === "rejected") throw res.reason;
+        copiedPhotos.set(res.value.clientPhotoId, {
+          key: res.value.key,
+          pdfKey: res.value.pdfKey,
+          url: res.value.url,
+        });
+      }
+    }
+
     const id = await prisma.$transaction(async (tx) => {
       const again = await tx.supervision.findUnique({
         where: { projectId_idempotencyKey: { projectId, idempotencyKey } },
@@ -177,11 +231,12 @@ export async function syncSupervision(
               photos: {
                 create: observations[index].photos.map((photo, position) => {
                   const row = stagedById.get(photo.clientPhotoId)!;
+                  const sealedPhoto = copiedPhotos.get(photo.clientPhotoId)!;
                   return {
                     position,
-                    key: row.key,
-                    pdfKey: row.pdfKey,
-                    url: `/api/media/${row.key}`,
+                    key: sealedPhoto.key,
+                    pdfKey: sealedPhoto.pdfKey,
+                    url: sealedPhoto.url,
                     sha256: row.sha256!,
                     pdfSha256: row.pdfSha256!,
                     bytes: row.bytes!,
@@ -214,10 +269,29 @@ export async function syncSupervision(
       );
       return created.id;
     }, { timeout: 30_000, maxWait: 10_000 });
+
+    // Best-effort cleanup of the now-superseded staging objects.
+    for (const row of staged) {
+      try { await disk.remove?.(row.key); } catch (cleanupError) { console.error("[supervision staging cleanup]", cleanupError); }
+      try { await disk.remove?.(row.pdfKey); } catch (cleanupError) { console.error("[supervision staging cleanup]", cleanupError); }
+    }
     return { ok: true, id, created: true };
   } catch (error) {
-    await disk.remove?.(copy.key);
+    for (const key of copiedKeys) {
+      try {
+        await disk.remove?.(key);
+      } catch (cleanupError) {
+        console.error("[supervision sync cleanup]", cleanupError);
+      }
+    }
     if (error instanceof AlreadySealed) return { ok: true, id: error.supervisionId, created: false };
+    if (isSupervisionIdempotencyConflict(error)) {
+      const winner = await prisma.supervision.findUnique({
+        where: { projectId_idempotencyKey: { projectId, idempotencyKey } },
+        select: { id: true },
+      });
+      if (winner) return { ok: true, id: winner.id, created: false };
+    }
     throw error;
   }
 }

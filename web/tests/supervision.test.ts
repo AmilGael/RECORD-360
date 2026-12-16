@@ -372,9 +372,11 @@ describe("supervision sync", () => {
       clientCapturedAt: new Date().toISOString(),
       observations: observationsFor(1, 1),
     })).rejects.toThrow("forced failure");
-    expect(puts.length).toBe(1);
-    expect(removed).toContain(puts[0]);
-    expect(await storage.stat?.(puts[0])).toBeNull();
+    expect(puts.length).toBe(3);
+    for (const putKey of puts) {
+      expect(removed).toContain(putKey);
+      expect(await storage.stat?.(putKey)).toBeNull();
+    }
     expect(await prisma.supervision.count({ where: { idempotencyKey: key } })).toBe(0);
     vi.restoreAllMocks();
   });
@@ -680,28 +682,8 @@ describe("supervision reads, replies, notifications and pdf", () => {
 
   it("builds a 200-observation 300-photo PDF and syncs that supervision", async () => {
     const key = randomUUID();
-    const view = jpeg(8, 8);
-    const pdf = jpeg(8, 8);
-    const facts = inspectViewPhoto(view);
-    const pdfFacts = inspectPdfSibling(pdf, facts);
-    const photoIds = Array.from({ length: 300 }, (_, i) => `big-${i}`);
-    await prisma.supervisionPhotoStaging.createMany({
-      data: photoIds.map((clientPhotoId) => ({
-        projectId,
-        userId: ids.admin,
-        idempotencyKey: key,
-        clientPhotoId,
-        key: `${randomUUID()}.jpg`,
-        pdfKey: `${randomUUID()}.jpg`,
-        sha256: facts.sha256,
-        pdfSha256: pdfFacts.sha256,
-        bytes: facts.bytes,
-        width: facts.width,
-        height: facts.height,
-        verifiedAt: new Date(),
-        expiresAt: new Date(Date.now() + 86_400_000),
-      })),
-    });
+    const stagedRows = await stageVerified(ids.admin, key, 300);
+    const photoIds = stagedRows.map((row) => row.clientPhotoId);
     const observations: SyncObservationInput[] = [];
     let cursor = 0;
     for (let i = 0; i < 200; i++) {
