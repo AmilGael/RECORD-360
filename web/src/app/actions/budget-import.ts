@@ -297,28 +297,85 @@ export async function importBudget(input: {
       });
 
       const base = Date.now();
+      const ids: string[] = [];
+      const names: string[] = [];
+      const segmentIds: string[] = [];
+      const createdAts: string[] = [];
+      const codes: string[] = [];
+      const descriptions: string[] = [];
+      const units: string[] = [];
+      const quantities: Array<string | null> = [];
+      const sources: string[] = [];
+
       for (const [index, row] of placed.entries()) {
-        const partidaId = randomUUID();
-        const createdAt = new Date(base + index);
-        const inserted = await tx.$executeRaw`
-          INSERT INTO "Partida" (
-            "id", "projectId", "name", "segmentId", "createdAt",
-            "budgetImportId", "budgetCode", "budgetDescription", "budgetUnit", "budgetQuantity", "budgetSource"
-          )
-          SELECT ${partidaId}, ${input.projectId}, ${row.line.name}, ${row.segmentId}, ${createdAt},
-            ${budgetImport.id}, ${row.line.code}, ${row.line.description}, ${row.line.unit},
-            ${row.line.quantity}, ${row.line.source}
-          WHERE NOT EXISTS (
-            SELECT 1 FROM "Segment" s WHERE s."id" = ${row.segmentId} AND s."closedAt" IS NOT NULL
-          )`;
-        if (inserted === 0) throw new UserError("blockClosedCreate");
-        for (const tagName of row.line.tags) {
-          const tag = await tx.partidaTag.upsert({
-            where: { projectId_name: { projectId: input.projectId, name: tagName } },
-            create: { projectId: input.projectId, name: tagName },
-            update: {},
-          });
-          await tx.partidaTagOnPartida.create({ data: { partidaId, tagId: tag.id } });
+        ids.push(randomUUID());
+        names.push(row.line.name);
+        segmentIds.push(row.segmentId);
+        createdAts.push(new Date(base + index).toISOString());
+        codes.push(row.line.code);
+        descriptions.push(row.line.description);
+        units.push(row.line.unit);
+        quantities.push(row.line.quantity ? row.line.quantity.toFixed(3) : null);
+        sources.push(row.line.source);
+      }
+
+      const inserted = await tx.$executeRaw`
+        INSERT INTO "Partida" (
+          "id", "projectId", "name", "segmentId", "createdAt",
+          "budgetImportId", "budgetCode", "budgetDescription", "budgetUnit", "budgetQuantity", "budgetSource"
+        )
+        SELECT
+          u.id,
+          ${input.projectId},
+          u.name,
+          u.segment_id,
+          (u.created_at::timestamptz AT TIME ZONE 'UTC'),
+          ${budgetImport.id},
+          u.budget_code,
+          u.budget_description,
+          u.budget_unit,
+          u.budget_quantity::numeric(14,3),
+          u.budget_source
+        FROM UNNEST(
+          ${ids}::text[],
+          ${names}::text[],
+          ${segmentIds}::text[],
+          ${createdAts}::text[],
+          ${codes}::text[],
+          ${descriptions}::text[],
+          ${units}::text[],
+          ${quantities}::text[],
+          ${sources}::text[]
+        ) AS u(
+          id, name, segment_id, created_at,
+          budget_code, budget_description, budget_unit, budget_quantity, budget_source
+        )
+        WHERE NOT EXISTS (
+          SELECT 1 FROM "Segment" s WHERE s."id" = u.segment_id AND s."closedAt" IS NOT NULL
+        )`;
+      if (inserted !== placed.length) throw new UserError("blockClosedCreate");
+
+      const distinctTags = [...new Set(placed.flatMap((row) => row.line.tags))];
+      if (distinctTags.length > 0) {
+        await tx.partidaTag.createMany({
+          data: distinctTags.map((name) => ({ projectId: input.projectId, name })),
+          skipDuplicates: true,
+        });
+        const tagRows = await tx.partidaTag.findMany({
+          where: { projectId: input.projectId, name: { in: distinctTags } },
+          select: { id: true, name: true },
+        });
+        const tagIdByName = new Map(tagRows.map((tag) => [tag.name, tag.id]));
+        const tagLinks: Array<{ partidaId: string; tagId: string }> = [];
+        for (let i = 0; i < placed.length; i += 1) {
+          const partidaId = ids[i];
+          for (const tagName of placed[i].line.tags) {
+            const tagId = tagIdByName.get(tagName);
+            if (tagId) tagLinks.push({ partidaId, tagId });
+          }
+        }
+        if (tagLinks.length > 0) {
+          await tx.partidaTagOnPartida.createMany({ data: tagLinks, skipDuplicates: true });
         }
       }
 
@@ -341,7 +398,7 @@ export async function importBudget(input: {
         link: `/app/projects/${input.projectId}`,
       }, tx);
       return budgetImport.id;
-    });
+    }, { timeout: 30_000, maxWait: 10_000 });
 
     revalidatePath(`/app/projects/${input.projectId}`);
     revalidatePath("/app", "layout");
