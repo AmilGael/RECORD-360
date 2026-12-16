@@ -6,6 +6,7 @@ import { Pin, Check, AlertCircle, FileText } from "@/components/icons";
 import { SealChip } from "@/components/seal-chip";
 import { RecordMediaGrid, type RecordMediaLabels } from "@/components/record-media-grid";
 import { formatCoords } from "@/lib/format/coords";
+import { displayProgressEntry } from "@/lib/progress/text";
 
 type RecordT = {
   synced: string;
@@ -21,6 +22,7 @@ type RecordT = {
   sellado?: string;
   categoryFallback: string;
   replyFallback: string;
+  progressEntry: string;
   categories: Record<string, string>;
   /** Lightbox copy for the photo/video grid; every caller passes it localized. */
   media: Omit<RecordMediaLabels, "tile">;
@@ -28,7 +30,7 @@ type RecordT = {
 type RegistroWithRelations = Registro & {
   attachments: Attachment[];
   location: Location | null;
-  replyTo?: Pick<Registro, "id" | "text" | "hash"> | null;
+  replyTo?: (Pick<Registro, "id" | "text" | "hash"> & { category?: string | null; progressPct?: number | null }) | null;
   clientCapturedAt?: Date | string | null;
 };
 
@@ -109,11 +111,15 @@ export function RecordCard({
         )}
         {r.replyTo && (
           <div className="reply-quote">
-            <span>{r.replyTo.text ?? t.replyFallback}</span>
+            <span>
+              {displayProgressEntry(r.replyTo.text, r.replyTo.category, r.replyTo.progressPct, t.progressEntry) ?? t.replyFallback}
+            </span>
             <SealChip app label={t.sealWord} hash={r.replyTo.hash} />
           </div>
         )}
-        {r.text && <p className="record-note">{r.text}</p>}
+        {r.text && (
+          <p className="record-note">{displayProgressEntry(r.text, r.category, r.progressPct, t.progressEntry)}</p>
+        )}
 
         {visualMedia.length > 0 && (
           <RecordMediaGrid

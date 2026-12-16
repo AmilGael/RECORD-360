@@ -217,8 +217,8 @@ export default async function ProjectPage({
         where: { partida: { projectId: id, segmentId: selectedSpaceBlock, deletedAt: null } },
         orderBy: [{ serverCreatedAt: "desc" }, { id: "desc" }],
         take: 20,
-        select: { id: true, partidaId: true, text: true, serverCreatedAt: true, hash: true, partida: { select: { name: true } } },
-      })).map((r) => ({ id: r.id, partidaId: r.partidaId, text: r.text, serverCreatedAt: r.serverCreatedAt, hash: r.hash, partidaName: r.partida.name }))
+        select: { id: true, partidaId: true, text: true, category: true, progressPct: true, serverCreatedAt: true, hash: true, partida: { select: { name: true } } },
+      })).map((r) => ({ id: r.id, partidaId: r.partidaId, text: r.text, category: r.category, progressPct: r.progressPct, serverCreatedAt: r.serverCreatedAt, hash: r.hash, partidaName: r.partida.name }))
     : [];
   const spaceMedia = inBloqueView && selectedSpaceBlock && selectedSpace === "media"
     ? (await prisma.attachment.findMany({
@@ -244,10 +244,10 @@ export default async function ProjectPage({
         // log (most recently resolved first).
         orderBy: showResolvedReminders ? { reminderResolvedAt: "desc" } : { reminderDueAt: "asc" },
         take: 20,
-        select: { id: true, partidaId: true, text: true, serverCreatedAt: true, hash: true, reminderResolvedAt: true, partida: { select: { name: true } } },
+        select: { id: true, partidaId: true, text: true, category: true, progressPct: true, serverCreatedAt: true, hash: true, reminderResolvedAt: true, partida: { select: { name: true } } },
       })
     : [];
-  const spaceReminders = reminderRows.map((r) => ({ id: r.id, partidaId: r.partidaId, text: r.text, serverCreatedAt: r.serverCreatedAt, hash: r.hash, resolvedAt: r.reminderResolvedAt, partidaName: r.partida.name }));
+  const spaceReminders = reminderRows.map((r) => ({ id: r.id, partidaId: r.partidaId, text: r.text, category: r.category, progressPct: r.progressPct, serverCreatedAt: r.serverCreatedAt, hash: r.hash, resolvedAt: r.reminderResolvedAt, partidaName: r.partida.name }));
   // Shared by the panel's block/space links and the reminders open/resolved
   // toggle, so switching reminder views never drops the selected partida or the
   // active filters (the same invariant space-links.ts exists to protect).
@@ -392,6 +392,22 @@ export default async function ProjectPage({
               signatures: t.signatures.title, noSignatures: t.signatures.none,
               sign: t.signatures.sign, moreActions: P.moreActions,
               concludeHint: t.ui.concludeHint,
+              progressEntry: t.record.progressEntry,
+              history: {
+                title: P.analitica.progressTitle,
+                empty: P.analitica.progressEmpty,
+                since: P.analitica.progressSince,
+                paceDay: P.analitica.paceDay,
+                paceWeek: P.analitica.paceWeek,
+                lastChange: P.analitica.lastChange,
+                lastChangeOne: P.analitica.lastChangeOne,
+                lastChangeToday: P.analitica.lastChangeToday,
+                viewData: t.ui.viewDataTable,
+                day: P.analitica.paceDayColumn,
+                percent: P.analitica.pacePercent,
+                concluded: P.analitica.concludedState,
+                paceNone: P.analitica.paceNone,
+              },
             }}
           />
         </div>
@@ -438,6 +454,7 @@ export default async function ProjectPage({
             spacesNav: P.spacesNav, blocksNav: P.bloquesTitle,
             spaceLog: P.spaceLog, spaceRequests: P.spaceRequests, spaceIdeas: P.spaceIdeas, spaceMedia: P.spaceMedia, spaceReminders: P.spaceReminders,
             notesEmptyBlock: P.notesEmptyBlock, entryNoText: P.entryNoText, remindersNoneDue: P.remindersNoneDue, mediaNone: P.mediaNone,
+            progressEntry: t.record.progressEntry,
             spaceTrail: P.spaceTrail, partidasWord: P.partidasWord, mediaKinds: P.mediaKinds, sealWord: t.signatures.sealLabel,
           }}
         />

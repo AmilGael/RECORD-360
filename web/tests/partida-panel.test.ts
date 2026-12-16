@@ -41,6 +41,22 @@ function panelT(): PanelCopy {
     sign: dictionaries.es.signatures.sign,
     moreActions: dictionaries.es.project.moreActions,
     categories: dictionaries.es.composer.categories,
+    progressEntry: dictionaries.es.record.progressEntry,
+    history: {
+      title: dictionaries.es.project.analitica.progressTitle,
+      empty: dictionaries.es.project.analitica.progressEmpty,
+      since: dictionaries.es.project.analitica.progressSince,
+      paceDay: dictionaries.es.project.analitica.paceDay,
+      paceWeek: dictionaries.es.project.analitica.paceWeek,
+      lastChange: dictionaries.es.project.analitica.lastChange,
+      lastChangeOne: dictionaries.es.project.analitica.lastChangeOne,
+      lastChangeToday: dictionaries.es.project.analitica.lastChangeToday,
+      viewData: dictionaries.es.ui.viewDataTable,
+      day: dictionaries.es.project.analitica.paceDayColumn,
+      percent: dictionaries.es.project.analitica.pacePercent,
+      concluded: dictionaries.es.project.analitica.concludedState,
+      paceNone: dictionaries.es.project.analitica.paceNone,
+    },
   };
 }
 
@@ -69,6 +85,7 @@ const preview: PartidaPreview = {
   tags: [],
   registros: [],
   signatures: [],
+  progress: { points: [], pace: null, lastChange: null, since: null },
 };
 
 const noop = () => {};

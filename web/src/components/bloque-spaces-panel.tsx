@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { AttachmentType, Document, DocumentKind, Registro } from "@prisma/client";
 import type { Lang } from "@/i18n/dictionaries";
 import { formatTimestamp } from "@/lib/format/datetime";
+import { displayProgressEntry } from "@/lib/progress/text";
 import type { ReactNode } from "react";
 import { PlanosUpload } from "@/components/planos-upload";
 import { SubmitButton } from "@/components/submit-button";
@@ -28,7 +29,7 @@ type SegmentSummary = { id: string; name: string; progress: number; count: numbe
 // is still live: "Ideas" uses it.
 export type SpaceKey = "cuaderno" | "solicitudes" | "ideas" | "media" | "recordatorios";
 type MediaItem = { id: string; url: string; fileType: AttachmentType; text: string | null; createdAt: Date };
-type NoteItem = Pick<Registro, "id" | "text" | "serverCreatedAt" | "hash" | "partidaId"> & { partidaName: string };
+type NoteItem = Pick<Registro, "id" | "text" | "serverCreatedAt" | "hash" | "partidaId" | "category" | "progressPct"> & { partidaName: string };
 type ReminderItem = NoteItem & { resolvedAt: Date | null };
 
 const SPACES: { key: SpaceKey; kind?: DocumentKind }[] = [
@@ -78,6 +79,7 @@ export function BloqueSpacesPanel({
     spacesNav: string; blocksNav: string;
     spaceLog: string; spaceRequests: string; spaceIdeas: string; spaceMedia: string; spaceReminders: string;
     notesEmptyBlock: string; entryNoText: string; remindersNoneDue: string; mediaNone: string;
+    progressEntry: string;
     spaceTrail: string; partidasWord: string; mediaKinds: Record<AttachmentType, string>; sealWord: string;
   };
 }) {
@@ -140,7 +142,7 @@ export function BloqueSpacesPanel({
             <DocList docs={docs} lang={lang} t={t} />
           </>
         )}
-        {space.key === "cuaderno" && <NotesList notes={notes} lang={lang} empty={t.notesEmptyBlock} entryNoText={t.entryNoText} sealWord={t.sealWord} />}
+        {space.key === "cuaderno" && <NotesList notes={notes} lang={lang} empty={t.notesEmptyBlock} entryNoText={t.entryNoText} sealWord={t.sealWord} progressEntry={t.progressEntry} />}
         {space.key === "solicitudes" && requestsContent}
         {space.key === "media" && <MediaGroups grouped={grouped} empty={t.mediaNone} kinds={t.mediaKinds} />}
         {space.key === "recordatorios" && (
@@ -160,6 +162,7 @@ export function BloqueSpacesPanel({
               noneDue: t.remindersNoneDue,
               entryNoText: t.entryNoText,
               sealWord: t.sealWord,
+              progressEntry: t.progressEntry,
             }}
           />
         )}
@@ -187,7 +190,7 @@ function DocList({ docs, lang, t }: { docs: Document[]; lang: Lang; t: { emptyDo
   );
 }
 
-function NotesList({ notes, lang, empty, entryNoText, sealWord }: { notes: NoteItem[]; lang: Lang; empty: string; entryNoText: string; sealWord: string }) {
+function NotesList({ notes, lang, empty, entryNoText, sealWord, progressEntry }: { notes: NoteItem[]; lang: Lang; empty: string; entryNoText: string; sealWord: string; progressEntry: string }) {
   return (
     <div className="repo-list">
       {notes.length === 0 && <div className="repo-list-empty">{empty}</div>}
@@ -197,7 +200,7 @@ function NotesList({ notes, lang, empty, entryNoText, sealWord }: { notes: NoteI
             <Link href={`/app/partidas/${n.partidaId}`} className="cr-link">
               <span className="cr-title">{n.partidaName}</span>
               <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)}</span>
-              <span className="block mt-1.5">{n.text ?? entryNoText}</span>
+              <span className="block mt-1.5">{displayProgressEntry(n.text, n.category, n.progressPct, progressEntry) ?? entryNoText}</span>
             </Link>
             <SealChip app label={sealWord} hash={n.hash} />
           </div>
@@ -216,7 +219,7 @@ function RemindersList({
   showingResolved: boolean;
   openHref: string;
   resolvedHref: string;
-  t: { resolve: string; open: string; resolved: string; resolvedEmpty: string; resolvedAt: string; noneDue: string; entryNoText: string; sealWord: string };
+  t: { resolve: string; open: string; resolved: string; resolvedEmpty: string; resolvedAt: string; noneDue: string; entryNoText: string; sealWord: string; progressEntry: string };
 }) {
   return (
     <>
@@ -239,7 +242,7 @@ function RemindersList({
               <Link href={`/app/partidas/${n.partidaId}`} className="cr-link">
                 <span className="cr-title">{n.partidaName}</span>
                 <span className="cr-meta">{formatTimestamp(n.serverCreatedAt, lang)}</span>
-                <span className="block mt-1.5">{n.text ?? t.entryNoText}</span>
+                <span className="block mt-1.5">{displayProgressEntry(n.text, n.category, n.progressPct, t.progressEntry) ?? t.entryNoText}</span>
               </Link>
               <SealChip app label={t.sealWord} hash={n.hash} />
             </div>

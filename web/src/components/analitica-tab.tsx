@@ -17,6 +17,8 @@ import { bloqueAging } from "@/lib/partida/aging";
 import { projectProgress } from "@/lib/project/progress";
 import { projectTabHref } from "@/lib/project/tabs";
 import type { Dict, Lang } from "@/i18n/dictionaries";
+import { ProgressChart, paceSentence, type ProgressChartCopy } from "@/components/progress-chart";
+import type { ProjectPace, SegmentSeries } from "@/lib/progress/history";
 
 type PRow = { id: string; name: string; progressPct: number; completed?: boolean };
 type BRow = {
@@ -152,6 +154,8 @@ function BloquePlate({
   photoPct,
   t,
   lang,
+  series,
+  chart,
 }: {
   index: number;
   href?: string;
@@ -164,6 +168,8 @@ function BloquePlate({
   photoPct: number | null;
   t: AnaliticaT;
   lang: Lang;
+  series: SegmentSeries | null;
+  chart: ProgressChartCopy | null;
 }) {
   const aging = bloqueAging(lastAt?.toISOString() ?? null, { closed, partidas });
   const label = <BloqueLabel name={name} closed={closed} closedLabel={t.blockClosed} />;
@@ -213,6 +219,18 @@ function BloquePlate({
           )}
         </div>
 
+        {series && chart && series.days.length > 0 && (
+          <ProgressChart
+            points={series.days.map((point) => ({ at: `${point.day}T12:00:00.000Z`, pct: point.pct }))}
+            pace={series.pace}
+            lastChange={null}
+            since={series.days[0].day}
+            concluded={false}
+            lang={lang}
+            t={chart}
+          />
+        )}
+
         <PartidaList partidas={partidas} t={t} />
       </div>
       <span className="plate-band-track" aria-hidden="true" />
@@ -231,6 +249,7 @@ export function AnaliticaTab({
   t,
   section = "all",
   updated,
+  pace = null,
 }: {
   projectId: string;
   general: {
@@ -251,8 +270,26 @@ export function AnaliticaTab({
   /** summary paints the first tiles. detail streams the charts. */
   section?: "summary" | "detail" | "all";
   updated?: ReactNode;
+  pace?: ProjectPace | null;
 }) {
   const viewDataLabel = t.viewDataTable ?? t.viewData;
+  const chartCopy: ProgressChartCopy = {
+    title: t.progressTitle,
+    empty: t.progressEmpty,
+    since: t.progressSince,
+    paceDay: t.paceDay,
+    paceWeek: t.paceWeek,
+    lastChange: t.lastChange,
+    lastChangeOne: t.lastChangeOne,
+    lastChangeToday: t.lastChangeToday,
+    viewData: viewDataLabel,
+    day: t.paceDayColumn,
+    percent: t.pacePercent,
+    concluded: t.concludedState,
+    paceNone: t.paceNone,
+  };
+  const seriesFor = (segmentId: string | null): SegmentSeries | null =>
+    pace?.segments.find((series) => series.segmentId === segmentId) ?? null;
   const statusRows: { id: string; name: string; notStarted: number; inProgress: number; concluded: number }[] = !analytics
     ? []
     : [
@@ -386,6 +423,8 @@ export function AnaliticaTab({
               photoPct={photo && photo.total > 0 ? photo.pct : null}
               t={t}
               lang={lang}
+              series={seriesFor(b.id)}
+              chart={chartCopy}
             />
           );
         })}
@@ -403,10 +442,74 @@ export function AnaliticaTab({
               photoPct={ungroupedPhoto && ungroupedPhoto.total > 0 ? ungroupedPhoto.pct : null}
               t={t}
               lang={lang}
+              series={seriesFor(null)}
+              chart={chartCopy}
             />
           );
         })()}
       </section>
+
+      {pace && (
+        <section className="progress-pace flex flex-col gap-3" aria-labelledby="pace-section-title">
+          <h2 id="pace-section-title" className="kicker m-0">{t.paceSection}</h2>
+          {pace.since == null ? (
+            <p className="text-steel text-sm m-0">{t.paceEmpty}</p>
+          ) : (
+            <>
+              <ProgressChart
+                points={pace.obra.map((point) => ({ at: `${point.day}T12:00:00.000Z`, pct: point.pct }))}
+                pace={pace.obraPace}
+                lastChange={null}
+                since={pace.since}
+                concluded={false}
+                lang={lang}
+                t={{ ...chartCopy, title: t.paceObra }}
+              />
+              {pace.fastest.length > 0 && (
+                <div>
+                  <h3 className="kicker">{t.paceFastest}</h3>
+                  <ul className="progress-pace-list">
+                    {pace.fastest.map((row) => (
+                      <li key={row.id}>
+                        <Link href={`/app/partidas/${row.id}`}>{row.name}</Link>
+                        <span className="mono tabular">{paceSentence(row, chartCopy)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {pace.slowest.length > 0 && (
+                <div>
+                  <h3 className="kicker">{t.paceSlowest}</h3>
+                  <ul className="progress-pace-list">
+                    {pace.slowest.map((row) => (
+                      <li key={row.id}>
+                        <Link href={`/app/partidas/${row.id}`}>{row.name}</Link>
+                        <span className="mono tabular">{paceSentence(row, chartCopy)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {pace.stalled.length > 0 && (
+                <div>
+                  <h3 className="kicker">{t.paceStalled}</h3>
+                  <ul className="progress-pace-list">
+                    {pace.stalled.map((row) => (
+                      <li key={row.id}>
+                        <Link href={`/app/partidas/${row.id}`}>{row.name}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {pace.stalledMore > 0 && (
+                    <p className="text-steel text-sm m-0">{t.paceMore.replace("{count}", String(pace.stalledMore))}</p>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       <section className="analitica-alerts flex flex-col gap-2.5 m-0">
         <h2 className="kicker m-0">{t.alertsTitle}</h2>

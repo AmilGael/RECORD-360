@@ -1209,6 +1209,20 @@ body {
   font-size: 0.75rem; letter-spacing: 0.02em;
   color: var(--ink-soft); margin: 8px 0;
 }
+.progress-chart { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.progress-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.progress-chart-summary, .progress-chart-since {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem; letter-spacing: 0.02em;
+  color: var(--ink-soft); margin: 0;
+}
+.progress-chart-since { display: flex; align-items: center; gap: 6px; }
+.progress-chart-svg { display: block; width: 100%; height: auto; max-width: 100%; }
+.progress-chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.progress-chart-line.is-done { stroke: var(--state-active); }
+.progress-pace-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.progress-pace-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; min-width: 0; }
+.progress-pace-list a { color: inherit; min-width: 0; overflow-wrap: anywhere; }
 .analitica-data { margin-top: 6px; }
 .analitica-data summary {
   cursor: pointer;

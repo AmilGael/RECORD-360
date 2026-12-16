@@ -6,6 +6,7 @@ const authMock = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth: authMock }));
 
 import { GET } from "@/app/api/partidas/[id]/preview/route";
+import * as previewMod from "@/lib/partida/preview";
 
 let companyId = "", otherCompanyId = "";
 let managerId = "", unassignedId = "", otherAdminId = "";
@@ -66,5 +67,32 @@ describe("GET /api/partidas/[id]/preview", () => {
   it("401 when unauthenticated", async () => {
     authMock.mockResolvedValue(null);
     expect((await call(partidaId)).status).toBe(401);
+  });
+
+  it("403 when the account is disabled", async () => {
+    await prisma.user.update({ where: { id: managerId }, data: { disabledAt: new Date() } });
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    try {
+      const res = await call(partidaId);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "Forbidden" });
+    } finally {
+      await prisma.user.update({ where: { id: managerId }, data: { disabledAt: null } });
+    }
+  });
+
+  it("logs an unexpected failure and does not return its message", async () => {
+    authMock.mockResolvedValue({ user: { id: managerId, companyId, role: "MANAGER" } });
+    const spy = vi.spyOn(previewMod, "getPartidaPreview").mockRejectedValue(new Error("secret-db-detail"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const res = await call(partidaId);
+      expect(res.status).toBe(404);
+      expect(await res.text()).not.toContain("secret-db-detail");
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+      logged.mockRestore();
+    }
   });
 });
