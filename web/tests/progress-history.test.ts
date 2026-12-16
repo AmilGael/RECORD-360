@@ -121,6 +121,23 @@ describe("pace units", () => {
     expect(paceSentence(dayPace, es)).toBe("Ritmo: +2 pts/día");
   });
 
+  it("measures to now, so an idle partida near the window edge stays slow", () => {
+    const now = new Date("2026-04-30T16:00:00.000Z");
+    const first = new Date(now.getTime() - 20 * DAY);
+    const last = new Date(now.getTime() - 14 * DAY + 60_000);
+    const pace = paceOf([{ at: first, pct: 10 }, { at: last, pct: 50 }], now);
+    expect(pace?.unit).toBe("week");
+    expect(pace?.rounded).toBe(20);
+  });
+
+  it("never counts the span as under one day", () => {
+    const now = new Date("2026-04-30T16:00:00.000Z");
+    const first = new Date(now.getTime() - 20_000);
+    const last = new Date(now.getTime() - 10_000);
+    const pace = paceOf([{ at: first, pct: 10 }, { at: last, pct: 15 }], now);
+    expect(pace).toEqual({ rounded: 5, unit: "day", perDay: 5 });
+  });
+
   it("counts a Santo Domingo midnight as one day and a UTC midnight on the same local date as zero", () => {
     const beforeLocalMidnight = new Date("2026-06-01T03:30:00.000Z");
     const afterLocalMidnight = new Date("2026-06-01T04:30:00.000Z");
