@@ -33,7 +33,7 @@ test("sealed progress shows in the feed, the panel and Analítica", async ({ pag
   await loginAs(page, "admin");
 
   const t = dictionaries.es;
-  await page.goto("/app");
+  await page.goto("/app/obras");
   await follow(page, startsWith(OBRA));
   await follow(page, startsWith(BLOQUE));
   await expectWorkspaceReady(page, t);

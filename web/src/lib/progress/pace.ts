@@ -29,10 +29,13 @@ function valueAt(points: PacePoint[], time: number): number {
 }
 
 /**
- * Net change over the real elapsed span: the last 14 days, or since the first
- * point when the series is shorter. Under 7 days the rate is per day; from
- * 7 days on it is per week. Null with fewer than 2 points, or when the last
- * point is not after the start of that span.
+ * Net change over the real elapsed span up to now: the last 14 days, or since
+ * the first point when the series is shorter. Measuring to now (not to the last
+ * point) keeps an idle partida from reading as fast just because its last save
+ * sits right after the window start; the span is never counted as under one
+ * day, so two quick saves can't read as thousands of points a day. Under 7 days
+ * the rate is per day; from 7 days on it is per week. Null with fewer than 2
+ * points, or when the last point is not after the start of that span.
  */
 export function paceOf(points: PacePoint[], now: Date): Pace | null {
   if (points.length < 2) return null;
@@ -41,8 +44,8 @@ export function paceOf(points: PacePoint[], now: Date): Pace | null {
   const first = ordered[0];
   const windowStart = now.getTime() - 14 * DAY;
   const baselineAt = Math.max(first.at.getTime(), windowStart);
-  const span = last.at.getTime() - baselineAt;
-  if (span <= 0) return null;
+  if (last.at.getTime() <= baselineAt) return null;
+  const span = Math.max(now.getTime() - baselineAt, DAY);
   const delta = last.pct - valueAt(ordered, baselineAt);
   const perDay = delta / (span / DAY);
   if (span < WEEK) {

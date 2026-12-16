@@ -117,8 +117,8 @@ export function ProgressChart({
               </tr>
             </thead>
             <tbody>
-              {points.map((point) => (
-                <tr key={point.at}>
+              {points.map((point, i) => (
+                <tr key={`${point.at}-${i}`}>
                   <td data-label={t.day}>{formatDate(new Date(point.at), lang)}</td>
                   <td data-label={t.percent} className="mono tabular">{point.pct}</td>
                 </tr>
